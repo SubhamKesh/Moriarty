@@ -1,0 +1,59 @@
+@import "tailwindcss";
+@import "@fontsource/special-elite";
+@import "@fontsource-variable/inter";
+
+@theme {
+  /* colors */
+  --color-ink: #0c0c0e; /* page background */
+  --color-board: #17120f; /* alternate section background (dark wood/board) */
+  --color-paper: #e9dfc4; /* case-file paper */
+  --color-paper-dark: #cdbf9c; /* paper shadow / borders */
+  --color-evidence: #c1121f; /* red: thread, stamps, CTA */
+  --color-evidence-glow: #ff3b47;
+  --color-tape: #d9c46a; /* masking tape strips */
+  --color-chalk: #f4f1ea; /* main light text on dark */
+  --color-muted: #9a948a; /* secondary text on dark */
+
+  /* fonts */
+  --font-display: "Special Elite", "Courier New", monospace;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+
+  /* shadows */
+  --shadow-paper: 0 10px 25px -8px rgb(0 0 0 / 0.6);
+
+  /* animations */
+  --animate-marquee: marquee 30s linear infinite;
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-chalk);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* offset anchor jumps for the sticky navbar */
+section[id] {
+  scroll-margin-top: 5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-marquee {
+    animation: none;
+  }
+}
