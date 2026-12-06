@@ -21,8 +21,8 @@ export default function Landing() {
         <Timeline />
         <Prizes />
         <Registration />
-        <FAQ />
         <Sponsors />
+        <FAQ />
       </main>
       <Footer />
     </>

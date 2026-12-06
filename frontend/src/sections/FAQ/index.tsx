@@ -181,11 +181,36 @@ export default function FAQ() {
     setS(idx)
   })
 
+  // slow, custom-eased page turn for taps / arrow keys (browser smooth-scroll speed can't be set)
+  const rafId = useRef(0)
+  const TURN_MS = 1100 // raise = slower
+  useEffect(() => {
+    const stop = () => cancelAnimationFrame(rafId.current)
+    window.addEventListener('wheel', stop, { passive: true })
+    window.addEventListener('touchstart', stop, { passive: true })
+    return () => {
+      window.removeEventListener('wheel', stop)
+      window.removeEventListener('touchstart', stop)
+      cancelAnimationFrame(rafId.current)
+    }
+  }, [])
+
   const goTo = (v: number) => {
     const el = ref.current
     if (!el) return
     const top = el.getBoundingClientRect().top + window.scrollY
-    window.scrollTo({ top: top + v * (el.offsetHeight - window.innerHeight), behavior: reduce ? 'auto' : 'smooth' })
+    const target = top + v * (el.offsetHeight - window.innerHeight)
+    if (reduce) { window.scrollTo({ top: target }); return }
+    cancelAnimationFrame(rafId.current)
+    const from = window.scrollY
+    const t0 = performance.now()
+    const tick = (now: number) => {
+      const k = Math.min((now - t0) / TURN_MS, 1)
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2
+      window.scrollTo(0, from + (target - from) * e)
+      if (k < 1) rafId.current = requestAnimationFrame(tick)
+    }
+    rafId.current = requestAnimationFrame(tick)
   }
   const step = (d: 1 | -1) => {
     const cur = p.get()
@@ -208,7 +233,7 @@ export default function FAQ() {
 
   if (!wide) {
     return (
-      <section id="faq" ref={ref} className="bk-section" style={{ height: `calc(100svh + ${M * 70}svh)` }}>
+      <section id="faq" ref={ref} className="bk-section" style={{ height: `calc(100svh + ${M * 100}svh)` }}>
         <div className="bk-stage">
           <div className="bk-bg" aria-hidden><span className="bk-bg-l">♚</span><span className="bk-bg-r">♞</span></div>
           <p className="bk-eyebrow">Case Archive · Chapter II</p>
@@ -229,7 +254,7 @@ export default function FAQ() {
 
   const m = L + 2
   return (
-    <section id="faq" ref={ref} className="bk-section" style={{ height: `calc(100svh + ${(L + 2) * 85}svh)` }}>
+    <section id="faq" ref={ref} className="bk-section" style={{ height: `calc(100svh + ${(L + 2) * 135}svh)` }}>
       <div className="bk-stage">
         <div className="bk-bg" aria-hidden><span className="bk-bg-l">♚</span><span className="bk-bg-r">♞</span></div>
 
