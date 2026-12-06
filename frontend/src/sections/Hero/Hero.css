@@ -1,0 +1,124 @@
+/* Hero section styles (from moriarty-hero globals.css; navbar + placeholder styles removed) */
+.hero {
+  padding-top: 4rem;
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #080808;
+}
+.binary-canvas { position: absolute; inset: 0; z-index: -2; }
+/* opens bright, then dims back as the logo sequence begins */
+.hero-vignette {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 43%, rgba(8,8,8,.13) 0%, rgba(8,8,8,.42) 48%, #080808 100%),
+    linear-gradient(180deg, rgba(8,8,8,.38), transparent 24%, transparent 70%, #080808 100%);
+}
+.hero-content { width: min(1120px, calc(100% - 48px)); margin: auto; padding: 26px 0 74px; display: flex; flex-direction: column; align-items: center; position: relative; z-index: 1; }
+.logo-stage { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.logo-art-wrap { width: min(100%, 1050px); aspect-ratio: 1600 / 533; position: relative; line-height: 0; }
+/* every logo piece is a transparent PNG cut from the original, positioned in % of the 1600×533 canvas */
+.logo-layer { position: absolute; display: block; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.logo-letters { position: absolute; inset: 0; }
+.lens-pulse { position: absolute; border-radius: 50%; border: 2px solid rgba(214,52,62,.95); box-shadow: 0 0 22px rgba(200,30,42,.7), inset 0 0 18px rgba(200,30,42,.35); pointer-events: none; }
+.fingerprint-box { position: absolute; pointer-events: none; }
+.fingerprint-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fingerprint-scan { position: absolute; left: -4%; right: -4%; height: 2px; background: #e03a43; box-shadow: 0 0 10px 2px rgba(224,58,67,.9); }
+.logo-caption { margin: -4px 0 0; color: rgba(232,216,197,.54); font-size: 9px; letter-spacing: .28em; display: flex; align-items: center; gap: 12px; }
+.logo-caption span { width: 22px; height: 1px; background: #842027; }
+.hero-copy { text-align: center; max-width: 720px; margin-top: 30px; }
+.hero-kicker { color: #b72b32; font-size: 10px; font-weight: 700; letter-spacing: .28em; margin: 0 0 9px; }
+.hero-copy h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; font-size: clamp(29px, 4.1vw, 48px); line-height: 1.06; margin: 0; color: #eadfce; }
+.hero-copy h1 em { color: #b9a18a; font-weight: 400; }
+.hero-description { color: rgba(232,216,197,.61); font-size: 13px; letter-spacing: .025em; margin: 14px 0 22px; }
+.hero-buttons { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.button { min-height: 44px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; gap: 16px; font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; transition: transform .2s ease, background .2s ease, border-color .2s ease; }
+.button:hover { transform: translateY(-2px); }
+.button-primary { background: #741319; border: 1px solid #8d242a; color: #f1e6d8; }
+.button-primary:hover { background: #941e26; }
+.button-primary span { font-size: 15px; }
+.button-secondary { border: 1px solid rgba(232,216,197,.38); color: #e8d8c5; }
+.button-secondary:hover { border-color: #b34a4f; background: rgba(101,16,16,.2); }
+.scroll-cue { position: absolute; bottom: 23px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; color: rgba(232,216,197,.42); font-size: 8px; letter-spacing: .2em; white-space: nowrap; }
+.scroll-cue i { color: #a62a31; font-style: normal; font-size: 18px; animation: nudge 1.8s ease-in-out infinite; }
+@keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+@media (max-width: 700px) {
+  .hero-content { width: calc(100% - 28px); padding: 35px 0 82px; }
+  /* the artwork only fills ~61% of its canvas, so the canvas is wider than the screen (the empty sides are transparent and clipped by .hero) */
+  .logo-art-wrap { width: 150vw; max-width: none; flex: none; }
+  .logo-caption { font-size: 8px; margin-top: -1px; }
+  .hero-copy { margin-top: 27px; }
+  .hero-description { max-width: 310px; margin-left: auto; margin-right: auto; line-height: 1.6; }
+  .button { min-height: 42px; padding: 0 14px; font-size: 9px; }
+  .scroll-cue { bottom: 16px; font-size: 7px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-cue i { animation: none; }
+}
+
+/* 2K27 is written stroke by stroke (K27Brush.tsx): every stroke in the SVG mask draws itself in turn. */
+.logo-k27 { overflow: visible; }
+.k27-stroke {
+  stroke-dasharray: 1 2; /* gap > path length */
+  stroke-dashoffset: 1;
+  opacity: 0; /* a stroke is completely invisible until its own turn (no stray round-cap dots) */
+  animation: k27-draw var(--d, .3s) cubic-bezier(.45, .05, .35, 1) var(--delay, 0s) both;
+}
+@keyframes k27-draw {
+  0%     { stroke-dashoffset: 1; opacity: 0; }
+  0.01%  { stroke-dashoffset: 1; opacity: 1; }
+  100%   { stroke-dashoffset: 0; opacity: 1; }
+}
+.k27-finish { opacity: 0; animation: k27-finish .3s ease-out var(--delay, 0s) forwards; }
+@keyframes k27-finish { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .k27-stroke { animation: none; stroke-dashoffset: 0; opacity: 1; }
+  .k27-finish { animation: none; opacity: 1; }
+}
+
+/* Navbar stays hidden until the hero intro has finished (Hero sets data-hero-intro on <html>).
+   >>> If your navbar uses a different selector, add it to this list. <<< */
+html[data-hero-intro] :is(.navbar, .site-header, .site-nav, header[role='banner'], body > header, #navbar, nav.navbar) {
+  transition: opacity .7s ease, transform .7s ease;
+}
+html[data-hero-intro='playing'] :is(.navbar, .site-header, .site-nav, header[role='banner'], body > header, #navbar, nav.navbar) {
+  opacity: 0;
+  transform: translateY(-14px);
+  pointer-events: none;
+}
+
+/* perf: static shadow instead of an animated filter, and GPU layers for the animated pieces */
+.logo-letter { filter: drop-shadow(0 3px 4px rgba(0,0,0,.65)); }
+.logo-layer, .binary-canvas, .hero-vignette { will-change: transform, opacity; }
+
+/* intro video (plays before the logo sequence) */
+.intro-overlay { position: absolute; inset: 0; z-index: 0; background: #000; }
+.intro-video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.intro-skip {
+  position: absolute; right: 22px; bottom: 22px; padding: 10px 16px;
+  font: 600 10px/1 'DM Sans', Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase;
+  color: rgba(232,216,197,.8); background: rgba(8,8,8,.45); border: 1px solid rgba(232,216,197,.35);
+  cursor: pointer; transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+.intro-skip:hover { background: rgba(101,16,16,.55); border-color: #9d282d; color: #fff; }
+
+/* ---------- preloader: one Sherlock quote on black (max 2s) while the intro video buffers ---------- */
+.preloader {
+  --pre-ink: #eadfce;
+  --pre-dim: rgba(232,216,197,.55);
+  position: fixed; inset: 0; z-index: 1000; background: #000; color: var(--pre-ink);
+  display: flex; align-items: center; justify-content: center;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.pre-stage { width: min(900px, calc(100% - 48px)); text-align: center; }
+.pre-quote { margin: 0; }
+.pre-quote-text { margin: 0; font-size: clamp(22px, 3.4vw, 40px); line-height: 1.35; font-style: italic; font-weight: 400; letter-spacing: .01em; text-shadow: 0 0 28px rgba(183,43,50,.25); }
+.pre-quote-src { margin-top: 22px; display: flex; align-items: center; justify-content: center; gap: 14px; font: 600 10px/1 'DM Sans', Arial, sans-serif; letter-spacing: .28em; text-transform: uppercase; color: var(--pre-dim); }
+.pre-quote-src::before, .pre-quote-src::after { content: ''; width: 26px; height: 1px; background: #842027; }
+.pre-loader { position: absolute; left: 50%; bottom: max(8vh, 40px); transform: translateX(-50%); width: min(320px, 62vw); text-align: center; }
+.pre-track { height: 1px; background: rgba(232,216,197,.18); overflow: hidden; }
+.pre-fill { height: 100%; background: #c4323a; box-shadow: 0 0 8px rgba(224,58,67,.9); transform-origin: left; transition: transform .2s ease-out; }
+.pre-label { margin: 12px 0 0; font: 600 9px/1 'DM Sans', Arial, sans-serif; letter-spacing: .3em; text-transform: uppercase; color: var(--pre-dim); }
