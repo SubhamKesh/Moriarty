@@ -18,7 +18,7 @@ const PL = 1000;
 // (SCREENS_PER_UNIT), so changing a duration also changes how much the user has to scroll.
 
 /** Rest on clue 1 before the camera first moves. */
-const FIRST_DWELL = 0.35;
+const FIRST_DWELL = 0.2;
 /** Camera travel between two clues. */
 const TRAVEL = 0.72;
 /** After a step starts, its text and pin are fully visible at this point. */
@@ -32,7 +32,7 @@ const ZOOM_OUT = 1.9;
 /** Rest on the finished board before the page scrolls on. */
 const FINAL_HOLD = 0.4;
 /** Screens of scrolling per timeline unit. Smaller = snappier (less scrolling per clue). */
-const SCREENS_PER_UNIT = 0.6;
+const SCREENS_PER_UNIT = 0.4;
 
 // ---- Snap knobs ------------------------------------------------------------------------------
 // The board "steps" from clue to clue. The visitor scrolls freely until they have covered SNAP_AT of
@@ -57,7 +57,7 @@ const SNAP_AT = 0.4;
  */
 const GLIDE = { secondsPerUnit: 2, min: 0.6, max: 2, ease: "power2.out" };
 /** Input is ignored while the board moves and for this long after (swallows wheel / key spam). */
-const COOLDOWN_MS = 70;
+const COOLDOWN_MS = 10;
 /** When the visitor stops short of SNAP_AT: wait `delay` seconds, then ease back to the clue. */
 const RETURN = { delay: 0.25, seconds: 0.5, ease: "power2.inOut" };
 
