@@ -7,6 +7,7 @@ import Prizes from "@/sections/Prizes";
 import Registration from "@/sections/Registration";
 import Sponsors from "@/sections/Sponsors";
 import FAQ from "@/sections/FAQ";
+import Organisers from "@/sections/Organisers";
 import Footer from "@/sections/Footer";
 
 // Section ids must match the Navbar links.
@@ -22,6 +23,7 @@ export default function Landing() {
         <Prizes />
         <Registration />
         <Sponsors />
+        <Organisers />
         <FAQ />
       </main>
       <Footer />
