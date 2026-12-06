@@ -121,14 +121,7 @@
 .inv-frame {
   position: absolute;
   border-radius: 8px;
-  background:
-    linear-gradient(
-      135deg,
-      rgba(255, 210, 150, 0.12),
-      transparent 30%,
-      rgba(0, 0, 0, 0.25)
-    ),
-    linear-gradient(90deg, #6a3f23, #4b2a16 35%, #62391f 65%, #3d2211);
+  background: #1c1816;
   box-shadow:
     0 24px 50px rgba(0, 0, 0, 0.65),
     inset 0 0 0 3px rgba(255, 200, 140, 0.08);
@@ -674,4 +667,12 @@
 }
 .inv-lite .inv-thread-shadow {
   display: none;
+}
+/* bg board image  */
+.inv-desk {
+  display: none;
+}
+
+.inv-cork {
+  background: url("../../assets/images/board_v2.webp") 0 0 / 100% 100% no-repeat;
 }

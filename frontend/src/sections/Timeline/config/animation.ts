@@ -73,8 +73,8 @@ export type AnimationSettings = {
 
 export const desktopAnimation: AnimationSettings = {
   pinTopOffset: 64,
-  scrollScreens: 8,
-  scrub: 0.6,
+  scrollScreens: 5,
+  scrub: 0.95,
   focus: { cardWidthFraction: 0.5, cardHeightFraction: 0.7 },
   clampToWorld: false,
   intro: {
@@ -87,7 +87,7 @@ export const desktopAnimation: AnimationSettings = {
     hold: 1.2,
   },
   step: {
-    travel: 2.4,
+    travel: 2,
     travelEase: "power2.inOut",
     travelZoomFactor: 0.62,
     threadStart: 0.08,
@@ -99,7 +99,7 @@ export const desktopAnimation: AnimationSettings = {
     revealDuration: 0.5,
     revealStagger: 0.1,
     settleDuration: 0.5,
-    dwell: 1.3,
+    dwell: 1.5,
   },
   pin: { dropDistance: 22, dropScale: 1.7, ease: "back.out(2.4)" },
   card: { activeScale: 1.04, shadeUnvisited: 0.5, shadeVisited: 0.18 },
@@ -107,17 +107,17 @@ export const desktopAnimation: AnimationSettings = {
     extraLinksDuration: 1.6,
     extraLinksStagger: 0.35,
     pause: 1,
-    zoomOut: 3.2,
+    zoomOut: 2.5,
     zoomOutEase: "power2.inOut",
     fitMargin: 0.98,
-    endHold: 1.4,
+    endHold: 1.2,
   },
 };
 
 /** Mobile: shorter scroll, simpler camera. Anything not listed here is inherited from desktop. */
 export const mobileAnimation: AnimationSettings = {
   ...desktopAnimation,
-  scrollScreens: 6,
+  scrollScreens: 5,
   scrub: 0.3,
   focus: { cardWidthFraction: 0.92, cardHeightFraction: 0.5 },
   clampToWorld: true,
