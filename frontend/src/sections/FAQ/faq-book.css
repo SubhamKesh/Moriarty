@@ -1,0 +1,285 @@
+.bk-section {
+  position: relative;
+  color: #e6ded2;
+  --paper: radial-gradient(ellipse at 30% 0%, rgb(255 244 222 / 0.4), transparent 60%), linear-gradient(145deg, #cbbb9c, #b5a58c 55%, #a39174);
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 58%, rgb(117 27 37 / 0.38), transparent 70%),
+    linear-gradient(180deg, #0b0909, #080808 40%, #0b0707);
+}
+
+/* pinned stage (padding clears the fixed navbar) */
+.bk-stage {
+  position: sticky; top: 0; height: 100svh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+  padding: 5.5rem 1rem 2.5rem;
+  overflow: clip;
+}
+/* blood drips running down from the top edge */
+.bk-stage::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 8rem; pointer-events: none; z-index: 0;
+  background:
+    linear-gradient(#4a0a11, transparent 35%),
+    radial-gradient(ellipse 4px 70px at 14% 0, #751b25 55%, transparent),
+    radial-gradient(ellipse 3px 110px at 31% 0, #5b1119 55%, transparent),
+    radial-gradient(ellipse 5px 60px at 58% 0, #751b25 55%, transparent),
+    radial-gradient(ellipse 3px 90px at 83% 0, #5b1119 55%, transparent);
+}
+.bk-stage > :not(.bk-bg) { position: relative; z-index: 1; }
+
+.bk-eyebrow {
+  margin: 0;
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  font-size: 0.66rem; letter-spacing: 0.22em; text-transform: uppercase; color: #b5a58c;
+}
+.bk-title {
+  margin: 0; text-align: center;
+  font-family: Georgia, "Times New Roman", serif; font-weight: 400;
+  font-size: clamp(1.8rem, 3.4vw, 3rem); letter-spacing: -0.04em; color: #e6ded2;
+}
+.bk-hint {
+  margin: 0;
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  font-size: 0.66rem; letter-spacing: 0.22em; text-transform: uppercase; color: #88704c;
+}
+
+/* background filler */
+.bk-bg { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.bk-bg::before {
+  content: ""; position: absolute; inset: 0; opacity: 0.12;
+  background-image:
+    linear-gradient(rgb(181 165 140 / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(181 165 140 / 0.04) 1px, transparent 1px);
+  background-size: 76px 76px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+}
+.bk-bg::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(118deg, transparent 49.8%, rgb(193 18 31 / 0.4) 50%, transparent 50.2%),
+    linear-gradient(62deg, transparent 49.8%, rgb(193 18 31 / 0.25) 50%, transparent 50.2%);
+}
+.bk-bg-l, .bk-bg-r {
+  position: absolute; line-height: 1; color: #751b25; opacity: 0.09; font-variant-emoji: text;
+  font-size: clamp(18rem, 42vw, 40rem);
+}
+.bk-bg-l { left: -4vw; bottom: -6rem; }
+.bk-bg-r { right: -4vw; top: 2rem; }
+
+/* side index and inspector's note (wide screens only) */
+.bk-rail, .bk-note { display: none; }
+.bk-rail {
+  position: absolute !important; left: 2rem; top: 50%; transform: translateY(-50%);
+  margin: 0; padding: 0; list-style: none;
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  font-size: 0.62rem; letter-spacing: 0.2em; text-transform: uppercase; color: #77716d;
+}
+.bk-rail li { display: flex; align-items: center; gap: 0.7rem; padding: 0.4rem 0; transition: color 0.4s; }
+.bk-rail li::before { content: ""; width: 1.2rem; height: 1px; background: currentColor; transition: width 0.4s, background 0.4s; }
+.bk-rail li.is-on { color: #e6ded2; }
+.bk-rail li.is-on::before { width: 2.4rem; background: #c1121f; }
+.bk-note {
+  position: absolute !important; right: 2rem; top: 50%; width: 13rem;
+  transform: translateY(-50%) rotate(2.5deg);
+  padding: 1.6rem 1.2rem 1.2rem; background: var(--paper); color: #1c1412;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.6);
+}
+.bk-note::before {
+  content: ""; position: absolute; top: 0.5rem; left: 50%; width: 0.9rem; height: 0.9rem; transform: translateX(-50%);
+  border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff6b75, #c1121f 55%, #5a0000);
+}
+.bk-note-text { margin: 0.8rem 0 2.2rem; font-family: Georgia, serif; font-size: 1rem; line-height: 1.4; }
+.bk-note .bk-stamp { right: 0.9rem; bottom: 0.9rem; font-size: 0.6rem; }
+
+/* book */
+.bk {
+  position: relative;
+  width: min(94vw, 1300px, calc((100svh - 15rem) * 1.45));
+  aspect-ratio: 1.45;
+  container-type: inline-size;
+  cursor: pointer; outline: none;
+}
+.bk:focus-visible { outline: 2px solid #88704c; outline-offset: 12px; }
+.bk-ground {
+  position: absolute; left: 4%; right: 4%; bottom: -3cqw; height: 6cqw;
+  background: radial-gradient(ellipse at center, rgb(0 0 0 / 0.8), transparent 70%);
+  filter: blur(8px);
+}
+.bk-leaf, .bk-base { position: absolute; top: 0; left: 50%; width: 50%; height: 100%; }
+.bk-base { z-index: 0; box-shadow: 0 2cqw 4cqw rgb(0 0 0 / 0.6); }
+.bk-leaf { transform-origin: left center; transform-style: preserve-3d; }
+.bk-face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.bk-back { transform: rotateY(180deg); }
+
+/* pages */
+.bk-page {
+  position: absolute; inset: 0; overflow: hidden;
+  padding: 4.2cqw 4cqw 3.4cqw;
+  color: #1c1412; font-family: Georgia, "Times New Roman", serif;
+}
+.bk-page-r { background: linear-gradient(90deg, rgb(25 8 8 / 0.5), transparent 12%), var(--paper); }
+.bk-page-l { background: linear-gradient(270deg, rgb(25 8 8 / 0.5), transparent 12%), var(--paper); }
+.bk-no {
+  margin: 0; color: #751b25;
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  font-size: max(9px, 0.95cqw); letter-spacing: 0.2em; text-transform: uppercase;
+}
+.bk-q {
+  margin: 1.4cqw 0 0; font-weight: 400; color: #1c1412;
+  font-size: max(15px, 2.3cqw); line-height: 1.15; letter-spacing: -0.02em;
+}
+.bk-rule { display: block; width: 30%; height: 1px; margin: 1.6cqw 0; background: rgb(117 27 37 / 0.7); }
+.bk-a { margin: 0; color: #2a1f1b; font-family: var(--font-sans, Georgia, serif); font-size: max(12px, 1.3cqw); line-height: 1.7; }
+.bk-folio { position: absolute; bottom: 2.2cqw; right: 3.6cqw; color: #751b25; font-size: max(10px, 1cqw); letter-spacing: 0.15em; }
+.bk-page-l .bk-folio { right: auto; left: 3.6cqw; }
+.bk-stamp {
+  position: absolute; right: 4cqw; bottom: 5cqw; transform: rotate(-12deg);
+  padding: 0.3cqw 1cqw; border: 2px solid #8b1220; color: #8b1220; opacity: 0.8;
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  font-size: max(10px, 1.2cqw); letter-spacing: 0.2em; text-transform: uppercase;
+}
+.bk-stain {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(circle at 86% 88%, rgb(117 27 37 / 0.4) 0 2.5%, transparent 9%),
+    radial-gradient(circle at 90% 80%, rgb(117 27 37 / 0.3) 0 0.8%, transparent 2%),
+    radial-gradient(circle at 12% 94%, rgb(117 27 37 / 0.2) 0 1.5%, transparent 6%);
+}
+
+/* cover */
+.bk-cover {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4cqw; text-align: center;
+  background:
+    radial-gradient(ellipse at 30% 15%, rgb(117 27 37 / 0.55), transparent 60%),
+    linear-gradient(150deg, #430d15, #2a090d 55%, #160607);
+  box-shadow: inset 0 0 6cqw rgb(0 0 0 / 0.6), 0 3cqw 6cqw rgb(0 0 0 / 0.7);
+}
+.bk-cover::before { content: ""; position: absolute; inset: 2.2cqw; border: 1px solid rgb(136 112 76 / 0.6); pointer-events: none; }
+.bk-cover::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 30%; pointer-events: none;
+  background:
+    radial-gradient(ellipse 0.5cqw 9cqw at 22% 100%, #8b1220 50%, transparent),
+    radial-gradient(ellipse 0.4cqw 6cqw at 61% 100%, #751b25 50%, transparent),
+    radial-gradient(ellipse 0.6cqw 11cqw at 84% 100%, #8b1220 50%, transparent);
+}
+.bk-c { position: absolute; width: 4cqw; height: 4cqw; background: linear-gradient(135deg, #d9bf86, #88704c); }
+.bk-c1 { top: 0; left: 0; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.bk-c2 { top: 0; right: 0; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.bk-c3 { bottom: 0; left: 0; clip-path: polygon(0 0, 0 100%, 100% 100%); }
+.bk-c4 { bottom: 0; right: 0; clip-path: polygon(100% 0, 0 100%, 100% 100%); }
+.bk-cover p { margin: 0; }
+.bk-cover-eyebrow, .bk-cover-sub, .bk-cover-hint {
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  text-transform: uppercase; letter-spacing: 0.2em; color: #b5a58c;
+}
+.bk-cover-eyebrow { font-size: max(8px, 1cqw); color: #88704c; }
+.bk-cover-title { font-family: Georgia, "Times New Roman", serif; font-size: 13cqw; line-height: 1; letter-spacing: -0.06em; color: #e6ded2; }
+.bk-cover-sub { font-size: max(9px, 1.1cqw); }
+.bk-cover-hint { font-size: max(8px, 0.9cqw); color: #88704c; }
+.bk-seal {
+  display: grid; place-items: center; width: 6cqw; height: 6cqw; border-radius: 50%;
+  font-family: Georgia, serif; font-size: 3cqw; color: #d9bf86;
+  background: radial-gradient(circle at 35% 30%, #c1121f, #751b25 60%, #3d0a10);
+  box-shadow: 0 0.6cqw 1.2cqw rgb(0 0 0 / 0.6), inset 0 0 0 0.3cqw rgb(0 0 0 / 0.25);
+}
+
+/* narrow screens: simple stacked case files */
+.bk-flat { padding: 5rem 1.25rem 4rem; display: grid; gap: 1.25rem; justify-items: center; }
+.bk-flat-title { margin: 0 0 1rem; font-family: Georgia, serif; font-weight: 400; font-size: 2.4rem; letter-spacing: -0.04em; text-align: center; }
+.bk-card { position: relative; width: 100%; max-width: 32rem; padding: 1.5rem; background: var(--paper); color: #1c1412; border-left: 3px solid #751b25; box-shadow: 0 12px 30px rgb(0 0 0 / 0.5); }
+.bk-card .bk-q { font-size: 1.25rem; }
+.bk-card .bk-a { font-size: 0.95rem; }
+.bk-card .bk-no { font-size: 0.65rem; }
+
+/* side panels need room: show them from 1280px and narrow the book to fit */
+@media (min-width: 1280px) {
+  .bk-rail, .bk-note { display: block; }
+  .bk { width: min(calc(100vw - 30rem), 1100px, calc((100svh - 15rem) * 1.45)); }
+}
+/* back cover (closed book, seen from behind) */
+.bk-backcover { justify-content: flex-start; gap: 0; padding: 6cqw 5cqw 4cqw; }
+.bk-backcover::after { display: none; }
+.bk-spine {
+  position: absolute; top: 0; bottom: 0; right: 0; width: 3.2cqw; pointer-events: none;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0), rgb(0 0 0 / 0.55));
+  border-left: 1px solid rgb(136 112 76 / 0.35);
+}
+.bk-quotes { display: grid; gap: 2.2cqw; margin-top: 3cqw; max-width: 78%; text-align: center; }
+.bk-quotes figure { margin: 0; }
+.bk-quotes blockquote { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: max(10px, 1.45cqw); line-height: 1.45; color: #e6ded2; }
+.bk-quotes figcaption {
+  margin-top: 0.6cqw; color: #b5a58c;
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  font-size: max(8px, 0.85cqw); letter-spacing: 0.14em; text-transform: uppercase;
+}
+.bk-logo {
+  display: flex; align-items: center; gap: 1cqw; margin-top: auto; color: #b5a58c;
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  font-size: max(9px, 1.1cqw); letter-spacing: 0.3em;
+}
+.bk-logo .bk-seal { width: 3.2cqw; height: 3.2cqw; font-size: 1.6cqw; }
+.bk-barcode { align-self: flex-end; margin: 2cqw 3cqw 0 0; padding: 0.8cqw 1cqw; background: #f5f0e8; color: #111; }
+.bk-bars {
+  display: block; width: 12cqw; height: 4cqw;
+  background: repeating-linear-gradient(90deg, #111 0 0.18cqw, transparent 0.18cqw 0.36cqw, #111 0.36cqw 0.46cqw, transparent 0.46cqw 0.8cqw);
+}
+.bk-code {
+  display: block; margin-top: 0.4cqw; text-align: center;
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  font-size: max(7px, 0.7cqw); letter-spacing: 0.12em;
+}
+/* dark inside of the back cover */
+.bk-endpaper {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 0.55), transparent 14%),
+    radial-gradient(ellipse at 70% 20%, rgb(117 27 37 / 0.45), transparent 60%),
+    linear-gradient(150deg, #2a090d, #160607);
+  box-shadow: inset 0 0 5cqw rgb(0 0 0 / 0.6);
+}
+.bk-endpaper::before { content: ""; position: absolute; inset: 2cqw; border: 1px solid rgb(136 112 76 / 0.45); }
+/* ===== mobile: one page at a time ===== */
+.bk.bk-m {
+  width: min(88vw, calc((100svh - 13rem) * 0.72));
+  aspect-ratio: 0.72;
+}
+.bk-base-s { left: 0; width: 100%; box-shadow: 0 3cqw 6cqw rgb(0 0 0 / 0.6); }
+.bk-wrap-s { position: absolute; inset: 0; }
+.bk-leaf.bk-leaf-s { left: 0; width: 100%; }
+
+.bk-m .bk-page { padding: 9cqw 8cqw 8cqw; }
+.bk-m .bk-no { font-size: max(10px, 2.7cqw); }
+.bk-m .bk-q { font-size: max(19px, 6cqw); margin-top: 3.5cqw; }
+.bk-m .bk-rule { margin: 4cqw 0; }
+.bk-m .bk-a { font-size: max(14px, 3.9cqw); line-height: 1.65; }
+.bk-m .bk-folio { bottom: 5cqw; right: 7cqw; font-size: max(11px, 2.8cqw); }
+.bk-m .bk-stamp { right: 7cqw; bottom: 10cqw; padding: 0.8cqw 2.4cqw; font-size: max(10px, 3cqw); }
+.bk-m .bk-endpage { padding: 8cqw; }
+.bk-m .bk-endpage .bk-a { max-width: 100%; }
+.bk-m .bk-endpage .bk-stamp { position: static; margin-top: 5cqw; }
+.bk-m .bk-seal { width: 15cqw; height: 15cqw; font-size: 7cqw; }
+.bk-m .bk-seal-end { margin-top: 6cqw; }
+
+.bk-m .bk-cover { gap: 3.5cqw; }
+.bk-m .bk-cover::before { inset: 5cqw; }
+.bk-m .bk-c { width: 9cqw; height: 9cqw; }
+.bk-m .bk-cover-eyebrow { font-size: max(9px, 2.5cqw); }
+.bk-m .bk-cover-title { font-size: 30cqw; }
+.bk-m .bk-cover-sub { font-size: max(10px, 3cqw); }
+.bk-m .bk-cover-hint { font-size: max(9px, 2.5cqw); }
+
+.bk-m .bk-backcover { padding: 12cqw 9cqw 8cqw; }
+.bk-m .bk-spine { width: 7cqw; }
+.bk-m .bk-quotes { max-width: 100%; gap: 5cqw; margin-top: 4cqw; }
+.bk-m .bk-quotes blockquote { font-size: max(12px, 3.6cqw); }
+.bk-m .bk-quotes figcaption { font-size: max(9px, 2.4cqw); margin-top: 1.4cqw; }
+.bk-m .bk-logo { gap: 2.4cqw; font-size: max(10px, 2.8cqw); }
+.bk-m .bk-logo .bk-seal { width: 8cqw; height: 8cqw; font-size: 4cqw; }
+.bk-m .bk-barcode { margin: 4cqw 4cqw 0 0; padding: 1.6cqw 2cqw; }
+.bk-m .bk-bars { width: 28cqw; height: 9cqw; }
+.bk-m .bk-code { font-size: max(7px, 1.8cqw); margin-top: 1cqw; }
+
+/* mobile stage: leave room for the fixed navbar */
+@media (max-width: 819px) {
+  .bk-stage { padding: 5rem 0.75rem 2rem; gap: 0.75rem; }
+  .bk-title { font-size: clamp(1.5rem, 7vw, 2rem); }
+}

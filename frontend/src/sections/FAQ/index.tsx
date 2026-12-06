@@ -1,205 +1,267 @@
-import "./faq.css";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, useReducedMotion } from "motion/react";
-import { faqs } from "@/data/faqs";
-import Container from "@/components/ui/Container";
-import { FAQInkFilters } from "./FAQDecor";
-import FAQAtmosphere from "./FAQAtmosphere";
-import FAQFolder from "./FAQFolder";
-import FAQDocument from "./FAQDocument";
+import './faq-book.css'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { easeInOut, motion, useMotionTemplate, useMotionValueEvent, useReducedMotion, useScroll, useTransform, type MotionValue } from 'motion/react'
+import { faqs } from '@/data/faqs'
 
-type Phase = "closed" | "opening" | "open" | "closing";
+type E = { k: 'intro' } | { k: 'faq'; n: number; q: string; a: string } | { k: 'note' } | { k: 'end' } | null
+const pad = (n: number) => String(n).padStart(2, '0')
+const faqPages: E[] = faqs.map((f, i) => ({ k: 'faq' as const, n: i + 1, q: f.question, a: f.answer }))
 
-const OPEN_MS = 1450;
-const CLOSE_MS = 1150;
-const TURN_LOCK_MS = 380;
-const TOTAL_PAGES = faqs.length + 1; // faqs + final "end of document" page
+/* ---------- desktop (two-page spread) ---------- */
+// An odd FAQ count would leave one page blank, so a note page fills the gap.
+const content: E[] = [...faqPages, ...(faqPages.length % 2 === 1 ? [{ k: 'note' as const }] : [])]
+const pairs = Array.from({ length: content.length / 2 }, (_, i) => [content[2 * i], content[2 * i + 1]] as [E, E])
+const L = pairs.length
+const C0 = 0.05 // front cover starts opening
+const C1 = 0.3 // front cover fully open
+const P1 = 0.82 // last content page turned (End page now on the right)
+const P2 = 0.94 // End page turns, back cover shut, book closed
+const SEG = (P1 - C1) / L
+const stopsD = [0, C1, ...pairs.map((_, j) => C1 + (j + 1) * SEG), P2]
+
+/* ---------- mobile (one page at a time) ---------- */
+const itemsM: E[] = [{ k: 'intro' }, ...faqPages, { k: 'end' }]
+const M = itemsM.length + 1 // cover + pages
+const CM = 0.03
+const SEGM = (0.97 - CM) / M
+const aM = (j: number) => CM + j * SEGM
+const stopsM = [0, ...Array.from({ length: M }, (_, j) => aM(j) + SEGM)]
+
+// Back cover text. Edit these freely.
+const quotes: [string, string][] = [
+  ['“Every answer filed here was earned. Read carefully.”', 'Inspector, Baker Street Division'],
+  ['“A clever mind leaves no question unanswered.”', 'Archivist, Moriarty Intelligence Department'],
+  ['“If it isn’t on file, ask. Nothing escapes the record.”', 'Chief Clerk, Case Archive'],
+]
+
+function useWide() {
+  const q = '(min-width: 820px)'
+  const [w, setW] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
+  useEffect(() => {
+    const m = window.matchMedia(q)
+    const f = () => setW(m.matches)
+    m.addEventListener('change', f)
+    return () => m.removeEventListener('change', f)
+  }, [])
+  return w
+}
+
+function Page({ e, side }: { e: E; side: 'l' | 'r' }) {
+  return (
+    <div className={`bk-page bk-page-${side}`}>
+      {e?.k === 'intro' && (
+        <>
+          <p className="bk-no">Moriarty Intelligence Department</p>
+          <h3 className="bk-q">Case File: Questions</h3>
+          <i className="bk-rule" />
+          <p className="bk-a">Everything the inspector is asked most often, filed in order. Turn the page.</p>
+          <span className="bk-stamp">Confidential</span>
+        </>
+      )}
+      {e?.k === 'faq' && (
+        <>
+          <p className="bk-no">File {pad(e.n)}</p>
+          <h3 className="bk-q">{e.q}</h3>
+          <i className="bk-rule" />
+          <p className="bk-a">{e.a}</p>
+          <span className="bk-folio">{pad(e.n)}</span>
+        </>
+      )}
+      {e?.k === 'note' && (
+        <>
+          <p className="bk-no">Further inquiries</p>
+          <h3 className="bk-q">Still have a question?</h3>
+          <i className="bk-rule" />
+          <p className="bk-a">Can’t find your answer in the file? Ask the organisers directly and it will be added to the case.</p>
+          <span className="bk-stamp">Unsolved</span>
+        </>
+      )}
+      {e?.k === 'end' && (
+        <div className="bk-endpage">
+          <p className="bk-no">Moriarty Intelligence Department</p>
+          <h3 className="bk-q">End of FAQs</h3>
+          <i className="bk-rule" />
+          <p className="bk-a">Every question on file has been answered. The case is now closed.</p>
+          <span className="bk-seal bk-seal-end">M</span>
+          <span className="bk-stamp">Case Closed</span>
+        </div>
+      )}
+      <span className="bk-stain" aria-hidden />
+    </div>
+  )
+}
+
+const Corners = () => (
+  <>
+    <span className="bk-c bk-c1" /><span className="bk-c bk-c2" /><span className="bk-c bk-c3" /><span className="bk-c bk-c4" />
+  </>
+)
+
+const Cover = () => (
+  <div className="bk-cover">
+    <Corners />
+    <p className="bk-cover-eyebrow">Moriarty Intelligence Department</p>
+    <p className="bk-cover-title">FAQ</p>
+    <p className="bk-cover-sub">Frequently Asked Questions</p>
+    <span className="bk-seal">M</span>
+    <p className="bk-cover-hint">▸ Scroll or tap to open ◂</p>
+  </div>
+)
+
+// dark inside of the front cover (seen mid-turn on mobile)
+const Endpaper = () => <div className="bk-endpaper" />
+
+const BackCover = () => (
+  <div className="bk-cover bk-backcover">
+    <Corners />
+    <span className="bk-spine" />
+    <div className="bk-quotes">
+      {quotes.map(([q, a]) => (
+        <figure key={a}>
+          <blockquote>{q}</blockquote>
+          <figcaption>— {a}</figcaption>
+        </figure>
+      ))}
+    </div>
+    <div className="bk-logo"><span className="bk-seal">M</span><span>MORIARTY 2K27</span></div>
+    <div className="bk-barcode"><span className="bk-bars" /><span className="bk-code">FAQ-001 · 2K27</span></div>
+  </div>
+)
+
+function Leaf({ i, m, a, b, p, front, back }: { i: number; m: number; a: number; b: number; p: MotionValue<number>; front: ReactNode; back: ReactNode }) {
+  const rot = useTransform(p, [a, b], [0, -180], { ease: easeInOut })
+  const transform = useMotionTemplate`perspective(2600px) rotateY(${rot}deg)`
+  const zIndex = useTransform(p, (v) => (v > (a + b) / 2 ? i : m - i) + 1)
+  return (
+    <motion.div className="bk-leaf" style={{ transform, zIndex }}>
+      <div className="bk-face">{front}</div>
+      <div className="bk-face bk-back">{back}</div>
+    </motion.div>
+  )
+}
+
+// mobile: a full-width page hinged on the left that turns away and fades out
+function LeafS({ i, m, a, b, p, front, back }: { i: number; m: number; a: number; b: number; p: MotionValue<number>; front: ReactNode; back: ReactNode }) {
+  const rot = useTransform(p, [a, b], [0, -180], { ease: easeInOut })
+  const transform = useMotionTemplate`perspective(1800px) rotateY(${rot}deg)`
+  const opacity = useTransform(p, [a + (b - a) * 0.8, b], [1, 0])
+  return (
+    <motion.div className="bk-wrap-s" style={{ opacity, zIndex: m - i + 1 }}>
+      <motion.div className="bk-leaf bk-leaf-s" style={{ transform }}>
+        <div className="bk-face">{front}</div>
+        <div className="bk-face bk-back">{back}</div>
+      </motion.div>
+    </motion.div>
+  )
+}
 
 export default function FAQ() {
-  const reduce = useReducedMotion();
-  const sectionRef = useRef<HTMLElement>(null);
-  const hasAutoOpenedRef = useRef(false);
-  const turnLockRef = useRef(false);
-  const turnTimerRef = useRef<number | null>(null);
-  const lastScrollYRef = useRef(0);
-  const programmaticScrollRef = useRef(false);
-  const programmaticScrollTimerRef = useRef<number | null>(null);
+  const ref = useRef<HTMLElement>(null)
+  const reduce = useReducedMotion()
+  const wide = useWide()
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start start', 'end end'] })
 
-  const [phase, setPhase] = useState<Phase>("closed");
-  const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState<1 | -1>(1);
+  // desktop: closed -> open -> closed again; the book re-centres each time
+  const x = useTransform(p, [C0, C1, P1, P2], ['-25%', '0%', '0%', '25%'], { ease: easeInOut })
+  const rx = useTransform(p, [0, C1], [14, 0], { ease: easeInOut })
+  const ry = useTransform(p, [0, C1], [-12, 0], { ease: easeInOut })
+  const transformD = useMotionTemplate`perspective(2200px) rotateX(${rx}deg) rotateY(${ry}deg) translateX(${x})`
+  // mobile: slight tilt that settles as the cover opens
+  const rxm = useTransform(p, [0, aM(0) + SEGM], [12, 0], { ease: easeInOut })
+  const transformM = useMotionTemplate`perspective(1800px) rotateX(${rxm}deg)`
+  const hintOpacity = useTransform(p, [0, 0.04], [1, 0])
+  // the blank right-hand page under the leaves fades away as the book closes
+  const baseOpacity = useTransform(p, [P1 - 0.04, P1], [1, 0])
 
-  const lockTurn = useCallback(() => {
-    if (reduce) return;
-    turnLockRef.current = true;
-    if (turnTimerRef.current) window.clearTimeout(turnTimerRef.current);
-    turnTimerRef.current = window.setTimeout(() => {
-      turnLockRef.current = false;
-    }, TURN_LOCK_MS);
-  }, [reduce]);
+  const stops = wide ? stopsD : stopsM
+  const [s, setS] = useState(0)
+  useMotionValueEvent(p, 'change', (v) => {
+    let idx = 0
+    stopsD.forEach((st, i) => { if (Math.abs(st - v) < Math.abs(stopsD[idx] - v)) idx = i })
+    setS(idx)
+  })
 
-  const markProgrammaticScroll = useCallback(() => {
-    programmaticScrollRef.current = true;
-    if (programmaticScrollTimerRef.current) {
-      window.clearTimeout(programmaticScrollTimerRef.current);
-    }
-    programmaticScrollTimerRef.current = window.setTimeout(() => {
-      programmaticScrollRef.current = false;
-    }, 650);
-  }, []);
+  const goTo = (v: number) => {
+    const el = ref.current
+    if (!el) return
+    const top = el.getBoundingClientRect().top + window.scrollY
+    window.scrollTo({ top: top + v * (el.offsetHeight - window.innerHeight), behavior: reduce ? 'auto' : 'smooth' })
+  }
+  const step = (d: 1 | -1) => {
+    const cur = p.get()
+    let idx = 0
+    stops.forEach((st, i) => { if (Math.abs(st - cur) < Math.abs(stops[idx] - cur)) idx = i })
+    goTo(stops[Math.min(Math.max(idx + d, 0), stops.length - 1)])
+  }
+  const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const rel = (e.clientX - r.left) / r.width
+    if (wide) step(rel < 0.5 && p.get() > C1 - 0.02 ? -1 : 1)
+    else step(rel < 0.33 ? -1 : 1)
+  }
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); step(1) }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1) }
+  }
 
-  useEffect(() => {
-    return () => {
-      if (turnTimerRef.current) window.clearTimeout(turnTimerRef.current);
-      if (programmaticScrollTimerRef.current) window.clearTimeout(programmaticScrollTimerRef.current);
-    };
-  }, []);
+  const label = 'FAQ case file. Scroll, tap, or use the arrow keys to turn pages.'
 
-  // Transition timers for opening / closing states
-  useEffect(() => {
-    if (phase !== "opening" && phase !== "closing") return;
-    const id = window.setTimeout(
-      () => setPhase(phase === "opening" ? "open" : "closed"),
-      phase === "opening" ? OPEN_MS : CLOSE_MS,
-    );
-    return () => window.clearTimeout(id);
-  }, [phase]);
+  if (!wide) {
+    return (
+      <section id="faq" ref={ref} className="bk-section" style={{ height: `calc(100svh + ${M * 70}svh)` }}>
+        <div className="bk-stage">
+          <div className="bk-bg" aria-hidden><span className="bk-bg-l">♚</span><span className="bk-bg-r">♞</span></div>
+          <p className="bk-eyebrow">Case Archive · Chapter II</p>
+          <h2 className="bk-title">Questions for the Inspector</h2>
+          <motion.div className="bk bk-m" style={{ transform: transformM }} role="group" tabIndex={0} aria-label={label} onClick={onClick} onKeyDown={onKey}>
+            <span className="bk-ground" aria-hidden />
+            <div className="bk-base bk-base-s"><BackCover /></div>
+            <LeafS i={0} m={M} a={aM(0)} b={aM(0) + SEGM} p={p} front={<Cover />} back={<Endpaper />} />
+            {itemsM.map((e, j) => (
+              <LeafS key={j} i={j + 1} m={M} a={aM(j + 1)} b={aM(j + 1) + SEGM} p={p} front={<Page e={e} side="r" />} back={<Page e={null} side="l" />} />
+            ))}
+          </motion.div>
+          <motion.p className="bk-hint" style={{ opacity: hintOpacity }}>Scroll down to open the file</motion.p>
+        </div>
+      </section>
+    )
+  }
 
-  const scrollToSection = useCallback(() => {
-    markProgrammaticScroll();
-    sectionRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-  }, [markProgrammaticScroll, reduce]);
-
-  const openFile = useCallback(() => {
-    if (phase === "open" || phase === "opening") return;
-    hasAutoOpenedRef.current = true;
-    setIndex(0);
-    setDirection(1);
-    setPhase(reduce ? "open" : "opening");
-    scrollToSection();
-  }, [phase, reduce, scrollToSection]);
-
-  const closeFile = useCallback(() => {
-    setIndex(0);
-    setDirection(-1);
-    turnLockRef.current = false;
-    setPhase(reduce ? "closed" : "closing");
-    scrollToSection();
-  }, [reduce, scrollToSection]);
-
-  const go = useCallback(
-    (next: number, options?: { fromScroll?: boolean }) => {
-      const clamped = Math.min(Math.max(next, 0), faqs.length);
-      if (clamped === index) return;
-      if (!options?.fromScroll && turnLockRef.current) return;
-
-      setDirection(clamped > index ? 1 : -1);
-      setIndex(clamped);
-      lockTurn();
-    },
-    [index, lockTurn],
-  );
-
-  // Scroll-driven opening when scrolling down into the FAQ section + smooth scroll-driven page progression
-  useEffect(() => {
-    lastScrollYRef.current = window.scrollY;
-
-    const onScroll = () => {
-      const currentY = window.scrollY;
-      const scrollingDown = currentY > lastScrollYRef.current + 2;
-      const scrollingUp = currentY < lastScrollYRef.current - 2;
-      lastScrollYRef.current = currentY;
-
-      const section = sectionRef.current;
-      if (!section) return;
-
-      const rect = section.getBoundingClientRect();
-      const vh = window.innerHeight || 1;
-
-      // Auto-open once when scrolling down into the resting closed file
-      if (
-        phase === "closed" &&
-        scrollingDown &&
-        !hasAutoOpenedRef.current &&
-        rect.top <= vh * 0.45 &&
-        rect.bottom >= vh * 0.25
-      ) {
-        hasAutoOpenedRef.current = true;
-        setIndex(0);
-        setDirection(1);
-        setPhase(reduce ? "open" : "opening");
-        return;
-      }
-
-      // While open, map user scroll progress through the FAQ section to page turns
-      if (phase === "open" && !programmaticScrollRef.current && (scrollingDown || scrollingUp)) {
-        const scrollableSpan = Math.max(rect.height - vh * 0.55, 1);
-        const travelled = Math.min(Math.max(-rect.top, 0), scrollableSpan);
-        const progress = travelled / scrollableSpan;
-        const targetIndex = Math.min(
-          faqs.length,
-          Math.max(0, Math.floor(progress * TOTAL_PAGES)),
-        );
-
-        if (targetIndex !== index) {
-          go(targetIndex, { fromScroll: true });
-        }
-      }
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [phase, index, go, reduce]);
-
-  // Left / right arrow keys turn pages while the document is open
-  useEffect(() => {
-    if (phase !== "open") return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      const el = e.target as HTMLElement | null;
-      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
-      if (e.key === "ArrowRight") {
-        e.preventDefault();
-        go(index + 1);
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        go(index - 1);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [phase, index, go]);
-
+  const m = L + 2
   return (
-    <section
-      id="faq"
-      ref={sectionRef}
-      className="faq-scope faq-env flex min-h-svh items-center"
-    >
-      <FAQInkFilters />
-      <FAQAtmosphere dim={phase === "open"} />
-      <Container className="faq-book-container relative z-10">
-        {phase !== "open" && <h2 className="sr-only">Frequently asked questions</h2>}
-        <AnimatePresence mode="wait" initial={false}>
-          {phase === "open" ? (
-            <FAQDocument
-              key="document"
-              index={index}
-              direction={direction}
-              onGo={(next) => go(next)}
-              onClose={closeFile}
-            />
-          ) : (
-            <FAQFolder
-              key="folder"
-              open={phase === "opening"}
-              startOpen={phase === "closing"}
-              interactive={phase === "closed"}
-              onOpen={openFile}
-            />
-          )}
-        </AnimatePresence>
-      </Container>
+    <section id="faq" ref={ref} className="bk-section" style={{ height: `calc(100svh + ${(L + 2) * 85}svh)` }}>
+      <div className="bk-stage">
+        <div className="bk-bg" aria-hidden><span className="bk-bg-l">♚</span><span className="bk-bg-r">♞</span></div>
+
+        <ol className="bk-rail" aria-hidden>
+          {faqs.map((_, i) => {
+            const n = i + 1
+            return <li key={n} className={n === 2 * s - 2 || n === 2 * s - 1 ? 'is-on' : ''}>File {pad(n)}</li>
+          })}
+        </ol>
+
+        <aside className="bk-note" aria-hidden>
+          <p className="bk-no">Inspector’s note</p>
+          <p className="bk-note-text">Can’t find your answer? Ask the organisers directly.</p>
+          <span className="bk-stamp">Unsolved</span>
+        </aside>
+
+        <p className="bk-eyebrow">Case Archive · Chapter II</p>
+        <h2 className="bk-title">Frequently Asked Questions</h2>
+
+        <motion.div className="bk" style={{ transform: transformD }} role="group" tabIndex={0} aria-label={label} onClick={onClick} onKeyDown={onKey}>
+          <span className="bk-ground" aria-hidden />
+          <motion.div className="bk-base" style={{ opacity: baseOpacity }}><Page e={null} side="r" /></motion.div>
+          <Leaf i={0} m={m} a={C0} b={C1} p={p} front={<Cover />} back={<Page e={{ k: 'intro' }} side="l" />} />
+          {pairs.map(([f, b], j) => (
+            <Leaf key={j} i={j + 1} m={m} a={C1 + j * SEG} b={C1 + (j + 1) * SEG} p={p} front={<Page e={f} side="r" />} back={<Page e={b} side="l" />} />
+          ))}
+          {/* End of FAQs is the front of the last leaf; turning it closes the book */}
+          <Leaf i={L + 1} m={m} a={P1} b={P2} p={p} front={<Page e={{ k: 'end' }} side="r" />} back={<BackCover />} />
+        </motion.div>
+
+        <motion.p className="bk-hint" style={{ opacity: hintOpacity }}>Scroll down to open the file</motion.p>
+      </div>
     </section>
-  );
+  )
 }

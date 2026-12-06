@@ -51,8 +51,12 @@ export default function Theme() {
       <div className="ts-inner">
         <header className="ts-header">
           <p className="ts-eyebrow"><span className="ts-line" />Case Archive · Chapter I</p>
-          <h2 id="ts-heading" className="ts-heading">Themes</h2>
-          <p className="ts-desc">Six case threads from the Moriarty archive. Keep scrolling and each new file lands on top of the last.</p>
+          <h2 id="ts-heading" className="ts-heading">Hackathon Themes</h2>
+          <p className="ts-desc">
+            Explore six hackathon themes from the Moriarty archive.
+            Choose a domain, investigate challenges and build solutions
+            that make an impact.
+          </p>
         </header>
         {reduce ? (
           <div className="ts-list">
