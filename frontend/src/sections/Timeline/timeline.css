@@ -265,6 +265,7 @@
   font-size: 19px;
   line-height: 1.25;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 .inv-columns {
   position: absolute;
@@ -345,6 +346,7 @@
   margin-top: 8px;
   font-size: 21px;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 /* ---------- polaroid ------------------------------------------------------------------------ */
@@ -405,6 +407,7 @@
   margin: 0;
   font-size: 23px;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 /* ---------- telegram ------------------------------------------------------------------------ */
@@ -457,6 +460,7 @@
   font-size: 18px;
   line-height: 1.4;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 .inv-stamp {
   position: absolute;
@@ -502,6 +506,7 @@
   font-family: var(--inv-fell);
   font-size: 19px;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 .inv-card--certificate .inv-label {
   right: 9%;
