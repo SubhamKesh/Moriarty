@@ -1,0 +1,87 @@
+.ts-section {
+  position: relative;
+  /* clip, not hidden: overflow:hidden would break position:sticky */
+  overflow: clip;
+  padding: clamp(5.5rem, 9vw, 8.5rem) 0 clamp(4rem, 8vw, 6rem);
+  color: #e6ded2;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(53 16 18 / 0.35), transparent 45%),
+    linear-gradient(180deg, #090909 0%, #080808 55%, #0b0909 100%);
+}
+.ts-section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.13;
+  background-image:
+    linear-gradient(rgb(181 165 140 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(181 165 140 / 0.035) 1px, transparent 1px);
+  background-size: 76px 76px;
+  mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 80%, transparent);
+}
+.ts-inner { position: relative; max-width: 64rem; margin: 0 auto; padding: 0 1.25rem; }
+.ts-header { padding-bottom: clamp(2.5rem, 5vw, 4rem); max-width: 40rem; }
+.ts-eyebrow, .ts-index, .ts-subtitle {
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  text-transform: uppercase;
+}
+.ts-eyebrow { display: flex; align-items: center; gap: 0.75rem; margin: 0; color: #b5a58c; font-size: 0.66rem; letter-spacing: 0.19em; }
+.ts-line { width: 2.15rem; height: 1px; background: #751b25; }
+.ts-heading {
+  margin: 1.4rem 0 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  font-size: clamp(3.25rem, 7vw, 6rem);
+  letter-spacing: -0.06em;
+  line-height: 0.95;
+  color: #e6ded2;
+}
+.ts-desc { margin: 1.4rem 0 0; color: #aaa29a; line-height: 1.9; }
+
+.ts-sticky { position: sticky; top: 0; display: flex; height: 100vh; align-items: flex-start; padding-top: 6rem; }
+.ts-list { display: grid; gap: 1.5rem; }
+.ts-card {
+  position: relative;
+  width: 100%;
+  height: 24rem;
+  overflow: hidden;
+  padding: 1.75rem;
+  border: 1px solid rgb(136 112 76 / 0.32);
+  border-radius: 2px;
+  box-shadow: 0 -22px 60px -24px #000, 0 18px 48px rgb(0 0 0 / 0.35);
+}
+.ts-card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 2px;
+  background: #751b25;
+  transform: scaleX(0.18);
+  transform-origin: left;
+}
+.ts-card-static { height: auto; min-height: 20rem; }
+@media (min-width: 640px) { .ts-card { height: 26rem; padding: 3rem; } }
+
+.ts-glyph {
+  position: absolute;
+  right: 1rem; bottom: -2.5rem;
+  font-size: 15rem; line-height: 1;
+  color: #88704c; opacity: 0.1;
+  font-variant-emoji: text;
+  pointer-events: none; user-select: none;
+}
+@media (min-width: 640px) { .ts-glyph { font-size: 19rem; } }
+.ts-index { margin: 0; color: #88704c; font-size: 0.62rem; letter-spacing: 0.17em; }
+.ts-title {
+  margin: 0.8rem 0 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  font-size: clamp(2rem, 4.6vw, 3.4rem);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: #e6ded2;
+}
+.ts-subtitle { margin: 0.9rem 0 0; color: #b5a58c; font-size: 0.7rem; letter-spacing: 0.22em; }
+.ts-copy { margin: 1.6rem 0 0; max-width: 28rem; color: #aaa29a; line-height: 1.85; }
+.ts-dim { position: absolute; inset: 0; background: #080808; pointer-events: none; }

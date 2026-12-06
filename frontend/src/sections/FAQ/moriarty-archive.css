@@ -1,0 +1,230 @@
+/* =============================================================================
+   MORIARTY — Unified Theme & FAQ Scroll Architecture
+   Shared Victorian blood-noir charcoal backdrop, crimson/burgundy depth,
+   antique paper grain/stains, and viewport-safe responsive sizing.
+   ============================================================================= */
+
+.moriarty-archive-shell {
+  --noir-void: #0e0d0f;
+  --noir-charcoal: #1c1b1d;
+  --noir-slate: #2d2b2d;
+  --noir-burgundy: #28080e;
+  --noir-crimson: var(--color-evidence, #c1121f);
+  --noir-crimson-deep: #7b0912;
+  --noir-crimson-glow: var(--color-evidence-glow, #ff3b47);
+  --noir-chalk: var(--color-chalk, #f4f1ea);
+  --noir-muted: #b5aba2;
+  --noir-font: var(--font-display, "Special Elite", "Courier New", monospace);
+
+  --noir-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .12 0 0 0 0 .14 0 0 0 .45 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --noir-filigree: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23c1121f' stroke-opacity='0.08' stroke-width='1'%3E%3Ccircle cx='80' cy='80' r='54'/%3E%3Cpath d='M80 12 L80 148 M12 80 L148 80'/%3E%3Cpath d='M36 36 Q80 56 124 36 Q104 80 124 124 Q80 104 36 124 Q56 80 36 36 Z'/%3E%3C/g%3E%3C/svg%3E");
+
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+  background:
+    radial-gradient(ellipse 78% 55% at 50% 18%, rgb(193 18 31 / 0.14), transparent 68%),
+    radial-gradient(ellipse 85% 65% at 50% 55%, var(--noir-slate) 0%, var(--noir-charcoal) 52%, var(--noir-void) 100%);
+}
+
+.moriarty-archive-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image: var(--noir-grain);
+  opacity: 0.16;
+  mix-blend-mode: screen;
+}
+
+.moriarty-archive-shell::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--noir-filigree);
+  background-size: clamp(8rem, 14vw, 12rem) clamp(8rem, 14vw, 12rem);
+  opacity: 0.65;
+}
+
+.moriarty-chapter-seam {
+  position: relative;
+  width: 100%;
+  padding-block: clamp(1.5rem, 4vw, 3.25rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.moriarty-chapter-seam::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(88%, 56rem);
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(193 18 31 / 0.45) 25%,
+    rgb(244 241 234 / 0.22) 50%,
+    rgb(193 18 31 / 0.45) 75%,
+    transparent 100%
+  );
+}
+.moriarty-chapter-tag {
+  position: relative;
+  z-index: 1;
+  padding: 0.35rem 1rem;
+  font-family: var(--noir-font);
+  font-size: clamp(0.62rem, 0.58rem + 0.18vw, 0.72rem);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--noir-muted);
+  background: color-mix(in srgb, var(--noir-charcoal) 88%, var(--noir-burgundy));
+  border: 1px solid rgb(193 18 31 / 0.35);
+}
+
+/* =============================================================================
+   THEME SECTION — SCROLL-REVEALED VICTORIAN BLOOD-NOIR CARDS
+   ============================================================================= */
+.moriarty-theme-section {
+  position: relative;
+  width: 100%;
+  padding-block: clamp(3rem, 7vw, 6rem) clamp(1.5rem, 3.5vw, 3rem);
+}
+
+.moriarty-theme-inner {
+  width: min(100%, 78rem);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 2.5rem);
+}
+
+.moriarty-theme-header {
+  max-width: 52rem;
+  margin-inline: auto;
+  text-align: center;
+  margin-bottom: clamp(2rem, 4.5vw, 3.5rem);
+}
+
+.moriarty-theme-eyebrow {
+  font-family: var(--noir-font);
+  font-size: clamp(0.68rem, 0.62rem + 0.22vw, 0.8rem);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--noir-crimson-glow);
+  opacity: 0.88;
+}
+
+.moriarty-theme-title {
+  margin-top: clamp(0.5rem, 1.4vw, 0.9rem);
+  font-family: var(--noir-font);
+  font-size: clamp(1.9rem, 1.2rem + 3.1vw, 3.5rem);
+  line-height: 1.08;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--noir-chalk);
+}
+
+.moriarty-theme-desc {
+  margin-top: clamp(0.85rem, 2vw, 1.35rem);
+  margin-inline: auto;
+  max-width: 60ch;
+  font-size: clamp(0.92rem, 0.86rem + 0.3vw, 1.1rem);
+  line-height: 1.75;
+  color: var(--noir-muted);
+}
+
+.moriarty-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
+  gap: clamp(1.1rem, 2.5vw, 1.85rem);
+  align-items: stretch;
+}
+
+@media (min-width: 1024px) {
+  .moriarty-theme-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.moriarty-theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: clamp(13rem, 24svh, 18rem);
+  padding: clamp(1.25rem, 2.6vw, 1.85rem);
+  background:
+    linear-gradient(160deg, rgb(193 18 31 / 0.1) 0%, rgb(24 18 20 / 0.86) 42%, rgb(13 12 14 / 0.95) 100%);
+  border: 1px solid rgb(244 241 234 / 0.14);
+  border-radius: clamp(0.35rem, 0.8vw, 0.65rem);
+  box-shadow:
+    0 0.75rem 1.75rem rgb(0 0 0 / 0.45),
+    inset 0 1px 0 rgb(244 241 234 / 0.08);
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.32s ease,
+    box-shadow 0.32s ease,
+    background-color 0.32s ease;
+  will-change: transform, opacity;
+}
+
+.moriarty-theme-card::before {
+  content: "";
+  position: absolute;
+  inset: clamp(0.35rem, 0.8vw, 0.55rem);
+  border: 1px solid rgb(193 18 31 / 0.18);
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color 0.32s ease;
+}
+
+.moriarty-theme-card:hover {
+  transform: translateY(-0.35rem);
+  border-color: color-mix(in srgb, var(--noir-crimson) 72%, var(--noir-chalk));
+  box-shadow:
+    0 1.25rem 2.4rem rgb(0 0 0 / 0.62),
+    0 0 1.35rem rgb(193 18 31 / 0.24),
+    inset 0 1px 0 rgb(244 241 234 / 0.14);
+}
+
+.moriarty-theme-card:hover::before {
+  border-color: rgb(193 18 31 / 0.42);
+}
+
+.moriarty-theme-card-index {
+  font-family: var(--noir-font);
+  font-size: clamp(0.68rem, 0.64rem + 0.15vw, 0.76rem);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--noir-crimson-glow);
+}
+
+.moriarty-theme-card-title {
+  margin-top: 0.6rem;
+  font-family: var(--noir-font);
+  font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.65rem);
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: var(--noir-chalk);
+}
+
+.moriarty-theme-card-subtitle {
+  margin-top: 0.35rem;
+  font-family: var(--noir-font);
+  font-size: clamp(0.68rem, 0.64rem + 0.18vw, 0.78rem);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--noir-crimson-glow) 68%, var(--noir-muted));
+}
+
+.moriarty-theme-card-copy {
+  margin-top: clamp(0.85rem, 1.8vw, 1.15rem);
+  font-size: clamp(0.88rem, 0.84rem + 0.2vw, 0.98rem);
+  line-height: 1.7;
+  color: var(--noir-muted);
+}

@@ -1,0 +1,626 @@
+.moriarty-theme-section {
+  --moriarty-black: #080808;
+  --moriarty-charcoal: #101010;
+  --moriarty-graphite: #171717;
+  --moriarty-mahogany: #211412;
+  --moriarty-oxblood: #351012;
+  --moriarty-burgundy: #430d15;
+  --moriarty-crimson: #751b25;
+  --moriarty-brass: #88704c;
+  --moriarty-parchment: #b5a58c;
+  --moriarty-ivory: #e6ded2;
+  --moriarty-muted: #918a82;
+  --moriarty-copy: #aaa29a;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(5.5rem, 9vw, 8.5rem) 0 clamp(5rem, 8vw, 7.5rem);
+  color: var(--moriarty-ivory);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(53 16 18 / 0.19), transparent 43%),
+    linear-gradient(180deg, #090909 0%, #080808 55%, #0b0909 100%);
+}
+
+.moriarty-theme-section::before,
+.moriarty-theme-section::after {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  content: "";
+}
+
+.moriarty-theme-section::before {
+  inset: 0;
+  opacity: 0.13;
+  background-image:
+    linear-gradient(rgb(181 165 140 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(181 165 140 / 0.035) 1px, transparent 1px);
+  background-size: 76px 76px;
+  mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 80%, transparent);
+}
+
+.moriarty-theme-section::after {
+  top: 0;
+  left: 50%;
+  width: min(82vw, 1120px);
+  height: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, rgb(136 112 76 / 0.45), transparent);
+}
+
+.theme-atmosphere,
+.atmosphere-grain {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.atmosphere-glow {
+  position: absolute;
+  width: 34rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(100px);
+  opacity: 0.11;
+}
+
+.atmosphere-glow-left {
+  top: 24rem;
+  left: -25rem;
+  background: #5b1119;
+}
+
+.atmosphere-glow-right {
+  top: 58rem;
+  right: -26rem;
+  background: #3d1711;
+}
+
+.atmosphere-grain {
+  opacity: 0.075;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.23'/%3E%3C/svg%3E");
+}
+
+.theme-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(17rem, 0.7fr);
+  align-items: end;
+  gap: clamp(2.5rem, 7vw, 7rem);
+  padding-bottom: clamp(3rem, 6vw, 5.25rem);
+  border-bottom: 1px solid rgb(136 112 76 / 0.26);
+}
+
+.theme-eyebrow,
+.theme-kicker,
+.theme-section-name,
+.aside-index,
+.theme-grid-heading,
+.dossier-topline,
+.dossier-identity,
+.dossier-subtitle,
+.dossier-footer,
+.art-index,
+.art-coordinate,
+.closing-attribution {
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  text-transform: uppercase;
+}
+
+.theme-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--moriarty-parchment);
+  font-size: 0.66rem;
+  letter-spacing: 0.19em;
+}
+
+.eyebrow-line {
+  display: inline-block;
+  width: 2.15rem;
+  height: 1px;
+  background: var(--moriarty-crimson);
+}
+
+.eyebrow-code {
+  color: var(--moriarty-crimson);
+}
+
+.theme-kicker {
+  margin: 2.25rem 0 0.55rem;
+  color: var(--moriarty-muted);
+  font-size: 0.65rem;
+  letter-spacing: 0.22em;
+}
+
+.theme-title {
+  max-width: 13ch;
+  margin: 0;
+  color: var(--moriarty-ivory);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(3.25rem, 7.1vw, 6.8rem);
+  font-weight: 400;
+  letter-spacing: -0.065em;
+  line-height: 0.94;
+  text-wrap: balance;
+}
+
+.theme-title em {
+  color: #b6a18e;
+  font-weight: 400;
+}
+
+.theme-section-name {
+  margin: 1.5rem 0 0;
+  color: var(--moriarty-brass);
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+}
+
+.theme-intro-aside {
+  max-width: 27rem;
+  justify-self: end;
+  padding-bottom: 0.35rem;
+}
+
+.aside-index {
+  color: var(--moriarty-brass);
+  font-size: 0.59rem;
+  letter-spacing: 0.14em;
+}
+
+.theme-intro-aside > p {
+  margin: 1.1rem 0 1.5rem;
+  color: var(--moriarty-copy);
+  font-size: clamp(0.9rem, 1.2vw, 1.02rem);
+  line-height: 1.9;
+}
+
+.intro-signature {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: var(--moriarty-muted);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.92rem;
+  font-style: italic;
+}
+
+.intro-signature > span:first-child {
+  width: 1.65rem;
+  height: 1px;
+  background: var(--moriarty-crimson);
+}
+
+.theme-grid-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1.65rem 0 1rem;
+  color: #786d60;
+  font-size: 0.59rem;
+  letter-spacing: 0.17em;
+}
+
+.theme-domain-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: clamp(1rem, 2.1vw, 1.65rem);
+}
+
+.moriarty-dossier {
+  --motif-color: #88704c;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  padding: clamp(1.2rem, 2vw, 1.65rem);
+  border: 1px solid rgb(136 112 76 / 0.28);
+  border-radius: 2px;
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 0.018), transparent 34%),
+    radial-gradient(ellipse at 80% 25%, rgb(53 16 18 / 0.22), transparent 56%),
+    #11100f;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.24), inset 0 0 0 1px rgb(255 255 255 / 0.012);
+  transition:
+    transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    border-color 420ms ease,
+    box-shadow 420ms ease,
+    background-color 420ms ease;
+}
+
+.moriarty-dossier::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  content: "";
+  transform: scaleX(0.13);
+  transform-origin: left;
+  background: var(--moriarty-crimson);
+  opacity: 0.8;
+  transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.moriarty-dossier::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgb(255 255 255 / 0.018);
+  content: "";
+  pointer-events: none;
+}
+
+.moriarty-dossier:hover {
+  transform: translateY(-5px);
+  border-color: rgb(117 27 37 / 0.68);
+  box-shadow: 0 24px 55px rgb(0 0 0 / 0.38), 0 0 28px rgb(70 13 21 / 0.12);
+}
+
+.moriarty-dossier:hover::before {
+  transform: scaleX(1);
+}
+
+.dossier-topline {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  color: var(--moriarty-brass);
+  font-size: 0.57rem;
+  letter-spacing: 0.14em;
+}
+
+.dossier-classification {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #88766a;
+  font-size: 0.52rem;
+  letter-spacing: 0.16em;
+}
+
+.classification-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #76232b;
+  box-shadow: 0 0 7px rgb(117 27 37 / 0.3);
+}
+
+.dossier-art {
+  position: relative;
+  display: grid;
+  min-height: clamp(8.7rem, 13vw, 11.5rem);
+  place-items: center;
+  margin: 1.1rem 0 0.8rem;
+  overflow: hidden;
+  border-top: 1px solid rgb(136 112 76 / 0.12);
+  border-bottom: 1px solid rgb(136 112 76 / 0.12);
+  background:
+    linear-gradient(90deg, transparent 49.8%, rgb(136 112 76 / 0.07) 50%, transparent 50.2%),
+    linear-gradient(0deg, transparent 49.8%, rgb(136 112 76 / 0.06) 50%, transparent 50.2%);
+}
+
+.dossier-art::before {
+  position: absolute;
+  inset: 12% 20%;
+  border: 1px solid rgb(136 112 76 / 0.12);
+  border-radius: 50%;
+  content: "";
+  transform: rotate(-22deg) scaleX(1.45);
+}
+
+.dossier-art::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: radial-gradient(ellipse, rgb(53 16 18 / 0.16), transparent 65%);
+}
+
+.domain-engraving {
+  position: relative;
+  z-index: 1;
+  color: var(--motif-color);
+  opacity: 0.64;
+  filter: drop-shadow(0 5px 16px rgb(0 0 0 / 0.65));
+  transition: transform 650ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 450ms ease;
+}
+
+.moriarty-dossier:hover .domain-engraving {
+  transform: scale(1.055) rotate(-3deg);
+  opacity: 0.88;
+}
+
+.art-index,
+.art-coordinate {
+  position: absolute;
+  z-index: 2;
+  color: #756755;
+  font-size: 0.48rem;
+  letter-spacing: 0.12em;
+  opacity: 0.7;
+}
+
+.art-index {
+  top: 0.75rem;
+  left: 0.8rem;
+}
+
+.art-coordinate {
+  right: 0.8rem;
+  bottom: 0.7rem;
+  font-size: 0.43rem;
+}
+
+.art-orbit {
+  position: absolute;
+  z-index: 0;
+  width: 7rem;
+  height: 7rem;
+  border: 1px solid rgb(136 112 76 / 0.1);
+  border-radius: 50%;
+}
+
+.art-orbit-one {
+  transform: scaleX(1.6) rotate(25deg);
+}
+
+.art-orbit-two {
+  transform: scaleX(0.72) rotate(-42deg);
+}
+
+.motif-botanical { --motif-color: #77785c; }
+.motif-mechanical { --motif-color: #8a8275; }
+.motif-illusion { --motif-color: #927c5d; }
+.motif-intelligence { --motif-color: #956d63; }
+.motif-cipher { --motif-color: #9a8664; }
+.motif-security { --motif-color: #8b716b; }
+
+.dossier-heading {
+  position: relative;
+  z-index: 1;
+  min-height: 6.3rem;
+}
+
+.dossier-identity {
+  margin: 0 0 0.45rem;
+  color: #9a8064;
+  font-size: 0.59rem;
+  letter-spacing: 0.14em;
+}
+
+.dossier-heading h3 {
+  margin: 0;
+  color: var(--moriarty-ivory);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.55rem, 2.3vw, 2.15rem);
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+}
+
+.dossier-subtitle {
+  margin: 0.48rem 0 0;
+  color: #82786d;
+  font-size: 0.56rem;
+  letter-spacing: 0.13em;
+}
+
+.dossier-rule {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0.85rem 0 0.9rem;
+  color: #755a45;
+}
+
+.dossier-rule > span:not(.rule-ornament) {
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, rgb(136 112 76 / 0.36), rgb(136 112 76 / 0.08));
+}
+
+.rule-ornament {
+  font-size: 0.62rem;
+  line-height: 1;
+}
+
+.dossier-description {
+  flex: 1;
+  margin: 0;
+  color: var(--moriarty-copy);
+  font-size: 0.82rem;
+  line-height: 1.8;
+}
+
+.dossier-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-top: 1.45rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid rgb(136 112 76 / 0.2);
+  color: #766d62;
+  font-size: 0.48rem;
+  letter-spacing: 0.08em;
+}
+
+.dossier-explore {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+  color: #a08a70;
+  transition: color 250ms ease, gap 250ms ease;
+}
+
+.moriarty-dossier:hover .dossier-explore {
+  gap: 0.55rem;
+  color: #c1a98a;
+}
+
+.dossier-corner {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+.dossier-corner-tl {
+  top: 7px;
+  left: 7px;
+  border-top: 1px solid var(--moriarty-brass);
+  border-left: 1px solid var(--moriarty-brass);
+}
+
+.dossier-corner-br {
+  right: 7px;
+  bottom: 7px;
+  border-right: 1px solid var(--moriarty-brass);
+  border-bottom: 1px solid var(--moriarty-brass);
+}
+
+.theme-closing-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1rem;
+  margin-top: clamp(3.5rem, 6vw, 5.5rem);
+  color: #a89a88;
+  text-align: center;
+}
+
+.theme-closing-note p {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1rem, 1.7vw, 1.3rem);
+  font-style: italic;
+}
+
+.closing-attribution {
+  align-self: center;
+  color: #75614d;
+  font-size: 0.48rem;
+  letter-spacing: 0.13em;
+  white-space: nowrap;
+}
+
+.closing-rule {
+  width: clamp(1rem, 4vw, 3.5rem);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(136 112 76 / 0.5));
+}
+
+.closing-rule:last-child {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 900px) {
+  .theme-intro {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.8fr);
+    gap: 2.5rem;
+  }
+
+  .theme-domain-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dossier-heading {
+    min-height: 5.8rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .moriarty-theme-section {
+    padding-top: 5rem;
+  }
+
+  .theme-intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    padding-bottom: 2.5rem;
+  }
+
+  .theme-title {
+    font-size: clamp(3.1rem, 15vw, 5rem);
+  }
+
+  .theme-intro-aside {
+    justify-self: start;
+    max-width: 34rem;
+  }
+
+  .theme-grid-heading {
+    font-size: 0.5rem;
+    letter-spacing: 0.11em;
+  }
+
+  .theme-domain-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .moriarty-dossier {
+    padding: 1.25rem;
+  }
+
+  .dossier-art {
+    min-height: 9rem;
+  }
+
+  .dossier-heading {
+    min-height: 0;
+  }
+
+  .dossier-description {
+    font-size: 0.85rem;
+  }
+
+  .theme-closing-note {
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+
+  .theme-closing-note p {
+    flex-basis: 100%;
+    order: 0;
+  }
+
+  .closing-attribution {
+    order: 1;
+  }
+
+  .closing-rule {
+    width: 1.5rem;
+    order: 1;
+  }
+}
+
+@media (hover: none) {
+  .moriarty-dossier:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moriarty-dossier,
+  .moriarty-dossier::before,
+  .domain-engraving,
+  .dossier-explore {
+    transition: none !important;
+  }
+
+  .moriarty-dossier:hover {
+    transform: none;
+  }
+}
