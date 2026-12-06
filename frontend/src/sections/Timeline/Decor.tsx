@@ -51,9 +51,13 @@ export function CorkScraps({ layout }: { layout: BoardLayout }) {
   );
 }
 
-/** Lamp, magnifying glass, notebook and ink bottles on the desk below the board. */
+/** A lamp on the frame, plus props on the desk below the board. */
 export function DeskProps({ layout }: { layout: BoardLayout }) {
   const deskTop = layout.frame.y + layout.frame.h;
+  const lampWidth = 190;
+  const lampCenterX =
+    layout.placements[0]?.cx ?? layout.frame.x + layout.frame.w * 0.2;
+
   return (
     <div className="inv-fore" aria-hidden="true">
       <div
@@ -61,13 +65,15 @@ export function DeskProps({ layout }: { layout: BoardLayout }) {
         style={{ top: deskTop, height: layout.height - deskTop }}
       />
 
-      {/* Lamp, left of the board */}
       <svg
         className="inv-prop"
-        style={{ left: 0, top: 560 }}
-        width="190"
-        height="360"
-        viewBox="0 0 190 360"
+        style={{
+          left: lampCenterX - lampWidth / 2,
+          top: layout.frame.y - 60,
+        }}
+        width={lampWidth}
+        height="120"
+        viewBox="0 0 190 160"
       >
         <defs>
           <linearGradient id="inv-lampShade" x1="0" y1="0" x2="1" y2="0">
@@ -81,7 +87,6 @@ export function DeskProps({ layout }: { layout: BoardLayout }) {
           fill="url(#inv-lampShade)"
         />
         <rect x="8" y="146" width="182" height="8" fill="#b88a34" />
-        <rect x="90" y="154" width="12" height="200" fill="#6e5120" />
       </svg>
 
       {/* Magnifying glass */}
