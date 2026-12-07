@@ -1,0 +1,293 @@
+/* About section: typewriter paper, blood bloom, Moriarty, floating chess + corner web.
+   Numbers that are meant to be tuned live in config.ts and arrive here as --ab-* variables.
+   Rules for staying light: only transform / opacity are animated, no filters, no blend modes,
+   no SVG filters, no will-change (the animations promote their own layers while they run),
+   and everything infinite is paused while the section is off screen. */
+
+.ab-section {
+  --ab-paper: #e8dcba;
+  --ab-ink: #2b1d12;
+  --ab-piece: #e2d3a6;
+  --ab-type: Courier, "Courier New", monospace;
+
+  --ab-fig-h: var(--ab-fig-h-m);
+  --ab-fig-w: calc(var(--ab-fig-h) * 0.366); /* moriarty.webp is 277 x 756 */
+  --ab-piece-scale: 0.78;
+
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 5rem 0 calc(var(--ab-fig-h) * 0.62);
+}
+
+@media (min-width: 768px) {
+  .ab-section {
+    --ab-fig-h: var(--ab-fig-h-d);
+    --ab-piece-scale: 1;
+    padding: 7rem 0;
+  }
+}
+
+/* ---------- the paper ------------------------------------------------------------------------ */
+.ab-body {
+  position: relative;
+  z-index: 2;
+}
+@media (min-width: 768px) {
+  /* Keep the sheet clear of Moriarty. */
+  .ab-body {
+    padding-right: calc(var(--ab-fig-w) + 2.5rem);
+  }
+}
+
+.ab-sheet {
+  position: relative;
+  max-width: 44rem;
+  margin-inline: auto;
+  padding: clamp(1.4rem, 4vw, 2.6rem) clamp(1.2rem, 4vw, 2.8rem);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(120, 80, 30, 0.1)),
+    var(--ab-paper);
+  color: var(--ab-ink);
+  border-radius: 2px;
+  transform: rotate(-0.5deg);
+  box-shadow:
+    0 16px 34px rgba(0, 0, 0, 0.55),
+    inset 0 0 44px rgba(110, 70, 20, 0.28);
+}
+/* a strip of tape */
+.ab-sheet::before {
+  content: "";
+  position: absolute;
+  top: -0.7rem;
+  left: 50%;
+  width: 6rem;
+  height: 1.5rem;
+  margin-left: -3rem;
+  background: rgba(214, 196, 140, 0.55);
+  transform: rotate(2deg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.ab-text {
+  margin: 0;
+  font-family: var(--ab-type);
+  font-size: clamp(0.92rem, 0.35vw + 0.85rem, 1.12rem);
+  line-height: 1.8;
+  letter-spacing: 0.01em;
+  text-align: left;
+  hyphens: none;
+  /* slightly bled ink */
+  text-shadow: 0 0 0.6px rgba(43, 29, 18, 0.55);
+}
+/* Letters still to come: same font and size so line breaks are final from frame one. */
+.ab-rest {
+  color: transparent;
+  text-shadow: none;
+  user-select: none;
+}
+
+/* Zero-width caret so it never changes the line breaks; the bar is drawn over the next letter. */
+.ab-caret {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 1em;
+  vertical-align: text-bottom;
+}
+.ab-caret::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.08em;
+  width: 0.6em;
+  height: 1.1em;
+  background: var(--ab-ink);
+  opacity: 0;
+}
+.ab-caret.is-typing::before,
+.ab-caret.is-idle::before {
+  opacity: 0.8;
+  animation: ab-blink var(--ab-caret-blink) steps(1) infinite;
+}
+.ab-section:not(.is-visible) .ab-caret::before {
+  animation-play-state: paused;
+}
+@keyframes ab-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ---------- blood + Moriarty ----------------------------------------------------------------- */
+.ab-anchor {
+  position: absolute;
+  right: var(--ab-fig-right);
+  bottom: 0;
+  width: var(--ab-fig-w);
+  height: var(--ab-fig-h);
+  pointer-events: none;
+}
+.ab-anchor--bloom {
+  z-index: 1; /* under the paper */
+}
+.ab-anchor--figure {
+  z-index: 3; /* over the paper */
+}
+
+.ab-figure {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transform-origin: 50% 100%;
+  transform: translate3d(0, var(--ab-rise), 0) scale(var(--ab-fig-from));
+}
+.is-in .ab-figure {
+  animation: ab-rise var(--ab-fig-ms) cubic-bezier(0.2, 0.9, 0.25, 1.08) var(--ab-fig-delay) both;
+}
+@keyframes ab-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, var(--ab-rise), 0) scale(var(--ab-fig-from));
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.ab-splat {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: calc(var(--ab-fig-h) * var(--ab-bloom-size));
+  height: calc(var(--ab-fig-h) * var(--ab-bloom-size));
+  margin: calc(var(--ab-fig-h) * var(--ab-bloom-size) / -2) 0 0 calc(var(--ab-fig-h) * var(--ab-bloom-size) / -2);
+  max-width: none;
+  opacity: 0;
+  transform-origin: 50% 50%;
+}
+.is-in .ab-splat--core {
+  animation: ab-bloom var(--ab-bloom-ms) cubic-bezier(0.16, 0.9, 0.3, 1.12) var(--ab-bloom-delay) both;
+}
+.is-in .ab-splat--spray {
+  --ab-bloom-from: var(--ab-spray-from);
+  animation: ab-bloom var(--ab-spray-ms) cubic-bezier(0.1, 0.8, 0.3, 1.05) var(--ab-spray-delay) both;
+}
+@keyframes ab-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(var(--ab-bloom-from)) rotate(var(--ab-bloom-rot));
+  }
+  18% {
+    opacity: var(--ab-bloom-op);
+  }
+  100% {
+    opacity: var(--ab-bloom-op);
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+/* ---------- web ------------------------------------------------------------------------------ */
+.ab-web {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  width: min(80vw, calc(var(--ab-fig-h) * var(--ab-web-size)));
+  height: auto;
+  max-width: none;
+  opacity: var(--ab-web-op);
+  transform-origin: 100% 100%;
+  animation: ab-sway var(--ab-web-sway-sec) ease-in-out infinite alternate;
+  animation-play-state: paused;
+  pointer-events: none;
+}
+.ab-section.is-visible .ab-web {
+  animation-play-state: running;
+}
+@keyframes ab-sway {
+  from {
+    transform: rotate(calc(var(--ab-web-sway) * -1));
+  }
+  to {
+    transform: rotate(var(--ab-web-sway));
+  }
+}
+
+/* ---------- floating chess pieces ------------------------------------------------------------ */
+.ab-zone {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: min(100vw, calc(var(--ab-fig-h) * 2.2));
+  height: calc(var(--ab-fig-h) * 1.6);
+  pointer-events: none;
+}
+.ab-floater {
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+  width: calc(var(--s) * var(--ab-piece-scale) * 1px);
+  height: calc(var(--s) * var(--ab-piece-scale) * 1px);
+  color: var(--ab-piece);
+  opacity: 0;
+  transform: rotate(var(--r));
+  transition: opacity 900ms ease calc(700ms + var(--i) * 140ms);
+}
+.is-in .ab-floater {
+  opacity: var(--op);
+}
+.ab-piece {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: ab-float var(--dur) ease-in-out var(--delay) infinite alternate;
+  animation-play-state: paused;
+}
+.ab-section.is-in.is-visible .ab-piece {
+  animation-play-state: running;
+}
+@keyframes ab-float {
+  from {
+    transform: translate3d(0, calc(var(--drift) * -1), 0) rotate(calc(var(--tilt) * -1));
+  }
+  to {
+    transform: translate3d(0, var(--drift), 0) rotate(var(--tilt));
+  }
+}
+
+/* ---------- weak devices: no endless animation at all --------------------------------------- */
+.ab-section.is-lite .ab-piece,
+.ab-section.is-lite .ab-web {
+  animation: none;
+}
+
+/* ---------- reduced motion: finished picture, nothing moves ---------------------------------- */
+.ab-section.is-reduced *,
+.ab-section.is-reduced *::before {
+  animation: none !important;
+  transition: none !important;
+}
+.ab-section.is-reduced .ab-figure,
+.ab-section.is-reduced .ab-splat {
+  opacity: var(--ab-bloom-op);
+  transform: none;
+}
+.ab-section.is-reduced .ab-figure {
+  opacity: 1;
+}
+.ab-section.is-reduced .ab-floater {
+  opacity: var(--op);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ab-piece,
+  .ab-web {
+    animation: none;
+  }
+}
