@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { useReducedMotion } from "motion/react";
 import Container from "@/components/ui/Container";
 import SectionHeading from "@/components/ui/SectionHeading";
-import moriartyUrl from "./assets/moriarty.webp";
+import moriartyUrl from "./assets/moriarty2.webp";
 import splatCoreUrl from "./assets/splat-core.svg";
 import splatSprayUrl from "./assets/splat-spray.svg";
 import webUrl from "./assets/web.svg";

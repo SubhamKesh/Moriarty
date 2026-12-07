@@ -1,71 +1,48 @@
-# Timeline: detective investigation board
+# Timeline: cinematic detective board
 
-A scroll-driven, pinned scene. The visitor follows a red thread from clue to clue across a Victorian
-investigation board; the camera travels to each clue, then pulls back to reveal the whole board.
+A pinned, scroll-scrubbed scene. The camera follows a zigzag trail across a black investigation
+board, visiting each clue once, then pulls back to reveal the whole web of strings.
 
-## Change the events
+## Where things are
 
-Everything the visitor reads comes from **`src/data/timeline.ts`**. Edit the array, nothing else:
-
-```ts
-{
-  id: "t2",                       // unique
-  title: "Hacking begins",
-  date: "Day 1, 11:00",           // shown exactly as written ("TBA" is fine)
-  description: "The clock starts. Build something worth investigating.",
-  kind: "polaroid",               // optional look (see below)
-  label: "Exhibit C",             // optional handwritten annotation
-  image: "/photo.webp",           // optional, used by "polaroid" instead of the default sketch
-  placeholder: true,              // optional marker for stand-in entries
-}
-```
-
-Entries marked `placeholder: true` ("Registration opens", "Results announced") still need real details.
-
-## Add or remove clues
-
-Add or delete an object in the array. That's it. Layout, thread paths, camera stops, scroll length and
-the "Exhibit 03 / 06" counter are all derived from `timeline.length`. 5 to 8 clues look best; beyond
-that cards shrink automatically so same-row cards never overlap.
-
-`kind` is one of `parchment`, `gazette`, `envelope`, `polaroid`, `telegram`, `certificate`. If you leave
-it out, kinds cycle in that order.
-
-## How it is organised
-
-| File | Responsibility |
+| File | Job |
 |---|---|
-| `src/data/timeline.ts` | Content only |
-| `layout.ts` | Pure maths: card positions, pins, thread paths, camera zoom. No DOM, no GSAP |
-| `Board.tsx`, `Evidence.tsx`, `BrassPin.tsx`, `Decor.tsx`, `paper.ts`, `timeline.css` | Presentation (static markup + CSS) |
-| `useInvestigationTimeline.ts` | **All** motion: one pinned, scrubbed GSAP timeline + ScrollTrigger |
-| `useBoardMode.ts` | Portrait detection and low-end device detection |
-| `useStaticFit.ts` | Scales the finished board for reduced-motion users |
-| `index.tsx` | Wires the above together |
+| `config.ts` | **Every tunable**: colours, board and card sizes, zoom levels, timing, scroll length, snap, thread look |
+| `layout.ts` | Pure maths: card positions, pins, string paths, camera zoom and focus point. No DOM, no GSAP |
+| `useBoardCamera.ts` | **All motion**: one pinned, scrubbed GSAP timeline + one virtual camera |
+| `InvestigationBoard.tsx` | The single coordinate system: cards (HTML) + one SVG layer for strings and pins |
+| `TimelineCard.tsx`, `EvidenceThread.tsx` | One card, one string (+ amber comet + junction pin) |
+| `index.tsx` | Wires it together; reduced-motion fallback |
+| `timeline.css` | Paper, pins, strings, HUD (colours come from `config.ts`) |
+| `useBoardMode.ts` | Portrait and low-end device detection |
 
-Animation hooks that CSS and the timeline share (keep these names): `.inv-ra` (title + date),
-`.inv-rb` (description), `[data-shade]` (focus dimming), `[data-clue]`, `[data-pin]`, `[data-seg]`.
+Content comes from `src/data/timeline.ts` (`id`, `title`, `date`, `description`). Add or remove entries
+and the route, zoom stops, scroll length and counter all follow. Extra fields (`kind`, `image`,
+`label`) are ignored.
 
-## Tuning the feel
+## Tuning the feel (all in `config.ts`)
 
-All in `useInvestigationTimeline.ts`:
+- Scroll distance: `SCROLL.screensPerUnit` (smaller = snappier); smoothing: `SCROLL.scrub`.
+- Zoom on a clue: `CAMERA.closeWidthFrac`, `maxZoom`; pull-back between clues: `CAMERA.travelDip`;
+  left/right alternation: `CAMERA.focusOffsetX`; overview margin: `CAMERA.fitMargin`.
+- Pace: `TIMING.travel`, `dwell`, `lastDwell` (rest on the last clue), `zoomOut`, `finalHold`.
+- Zigzag: `BOARD.landscape.rows`, `stepX`, jitter arrays; `CARD.rotations`.
+- Strings: `THREAD.*` (width, sag, glow length, junction pins, `webSkip`); colours: `COLORS`.
 
-- `BEAT` : timeline length of one clue (arrive, reveal, dwell).
-- `dip` : how far the camera pulls back while travelling between clues (smaller = bigger arc).
-- `scrollScreens` : how many screens of scrolling the whole scene takes.
-- `STUB` : how much of the first thread is already drawn as a loose end on entry.
+## How the camera works
 
-Zoom levels live in `closeZoom` / `fitZoom` in `layout.ts`. Card positions, rotations and the board
-size are in `computeLayout` (landscape and portrait variants).
+`cam = { cx, cy, z }` (board point to look at + zoom) is tweened by the timeline; one transform
+(`translate3d` + `scale`) is written to `.tc-board` per update. No React state per frame, and the
+viewport is measured only when ScrollTrigger refreshes (load / resize), so resizing re-centres the
+camera correctly. Cards dim and brighten with `opacity`; strings are laid with `stroke-dashoffset`.
 
-## Performance and accessibility notes
+## Performance and accessibility
 
-- Only `transform`, `opacity` and `stroke-dashoffset` change at runtime. Textures, shadows and
-  clip-paths are static and painted once. No React state changes per frame.
-- Mobile / portrait uses a separate vertical zigzag board; the camera follows it the same way.
-- "Lite" mode (4 or fewer cores, 4 GB or less memory, or data-saver) drops parallax and the costliest
-  static effects and shortens the scroll distance.
-- `prefers-reduced-motion`: no pinning or scrubbing; the finished board is shown with a readable list.
-- The board is `aria-hidden`; every event is also in an ordered list in the DOM (screen-reader-only
-  while animating, visible in reduced-motion mode). A "Skip timeline animation" link is provided.
-- Fonts used here: IM Fell English and Caveat (via `@fontsource`), plus the existing Special Elite.
+- Only `transform`, `opacity` and `stroke-dashoffset` change at runtime. `will-change` is applied to
+  the board only while the section is on screen. No filters, blurs, canvas or WebGL.
+- Native scrolling is never intercepted. When scrolling stops, ScrollTrigger's own `snap` eases to the
+  nearest clue (more than halfway commits); wheel and touch input are not blocked.
+- Phones / portrait use a compact two-column zigzag, and descriptions fade out in the overview.
+- "Lite" mode (<= 4 cores, <= 4 GB, or data-saver) drops grain, the glow halo and card shadows.
+- `prefers-reduced-motion`: no pinning or scrubbing; a plain readable grid of the same cards.
+- Cards are real HTML in an ordered list; the SVG is `aria-hidden`; a skip link is provided.
