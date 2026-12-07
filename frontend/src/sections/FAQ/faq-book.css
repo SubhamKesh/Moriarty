@@ -1,7 +1,6 @@
 .bk-section {
   position: relative;
   color: #e6ded2;
-  --paper: radial-gradient(ellipse at 30% 0%, rgb(255 244 222 / 0.4), transparent 60%), linear-gradient(145deg, #cbbb9c, #b5a58c 55%, #a39174);
   background:
     radial-gradient(ellipse 70% 50% at 50% 58%, rgb(117 27 37 / 0.38), transparent 70%),
     linear-gradient(180deg, #0b0909, #080808 40%, #0b0707);
@@ -65,8 +64,35 @@
 .bk-bg-l { left: -4vw; bottom: -6rem; }
 .bk-bg-r { right: -4vw; top: 2rem; }
 
-/* side index and inspector's note (wide screens only) */
+/* side index (clickable) and inspector's note (wide screens only) */
 .bk-rail, .bk-note { display: none; }
+.bk-rail {
+  position: absolute !important; left: 2rem; top: 50%; transform: translateY(-50%);
+  margin: 0; padding: 0;
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  font-size: 0.62rem; letter-spacing: 0.2em; text-transform: uppercase;
+}
+.bk-rail ol { margin: 0; padding: 0; list-style: none; }
+.bk-rail button {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: flex; align-items: center; gap: 0.7rem; width: 100%;
+  padding: clamp(0.16rem, 0.7svh, 0.4rem) 0.5rem clamp(0.16rem, 0.7svh, 0.4rem) 0;
+  color: #77716d; transition: color 0.3s, transform 0.3s;
+  -webkit-tap-highlight-color: transparent;
+}
+/* the line is always 2.4rem wide and only scales, so the labels never shift sideways */
+.bk-rail button::before {
+  content: ""; flex: none; width: 2.4rem; height: 1px; background: currentColor;
+  transform: scaleX(0.5); transform-origin: left center;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s;
+}
+.bk-rail button:hover { color: #d9bf86; transform: translateX(4px); }
+.bk-rail button:hover::before { transform: scaleX(0.8); background: #c1121f; }
+.bk-rail button:active { transform: translateX(2px) scale(0.98); }
+.bk-rail button:focus-visible { outline: 1px dashed #88704c; outline-offset: 3px; }
+.bk-rail button.is-on { color: #e6ded2; }
+.bk-rail button.is-on::before { transform: scaleX(1); background: #c1121f; }
+.bk-note { display: none; }
 .bk-rail {
   position: absolute !important; left: 2rem; top: 50%; transform: translateY(-50%);
   margin: 0; padding: 0; list-style: none;
@@ -80,7 +106,8 @@
 .bk-note {
   position: absolute !important; right: 2rem; top: 50%; width: 13rem;
   transform: translateY(-50%) rotate(2.5deg);
-  padding: 1.6rem 1.2rem 1.2rem; background: var(--paper); color: #1c1412;
+  padding: 1.6rem 1.2rem 1.2rem; color: #2b190b;
+  background: url('./assets/paper-grain.webp') 0 0 / 192px 192px, linear-gradient(145deg, #ecd28f, #d9b062 55%, #c79a50);
   box-shadow: 0 18px 40px rgb(0 0 0 / 0.6);
 }
 .bk-note::before {
@@ -110,14 +137,21 @@
 .bk-face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .bk-back { transform: rotateY(180deg); }
 
-/* pages */
+/* pages: the paper itself is a WebP (the torn outline lives in its alpha channel) */
 .bk-page {
-  position: absolute; inset: 0; overflow: hidden;
-  padding: 4.2cqw 4cqw 3.4cqw;
-  color: #1c1412; font-family: Georgia, "Times New Roman", serif;
+  position: absolute; inset: 0; overflow: hidden; isolation: isolate;
+  padding: 4.6cqw 4.4cqw 3.8cqw;
+  color: #2b190b; font-family: Georgia, "Times New Roman", serif;
 }
-.bk-page-r { background: linear-gradient(90deg, rgb(25 8 8 / 0.5), transparent 12%), var(--paper); }
-.bk-page-l { background: linear-gradient(270deg, rgb(25 8 8 / 0.5), transparent 12%), var(--paper); }
+.bk-paper {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: center / 100% 100% no-repeat;
+}
+.bk-v0 .bk-paper { background-image: url('./assets/page-1.webp'); }
+.bk-v1 .bk-paper { background-image: url('./assets/page-2.webp'); }
+.bk-v2 .bk-paper { background-image: url('./assets/page-3.webp'); }
+/* the textures are drawn for a right-hand page (spine on the left); mirror them for left pages */
+.bk-page-l .bk-paper { transform: scaleX(-1); }
 .bk-no {
   margin: 0; color: #751b25;
   font-family: var(--font-display, "Special Elite", "Courier New", monospace);
@@ -136,13 +170,6 @@
   padding: 0.3cqw 1cqw; border: 2px solid #8b1220; color: #8b1220; opacity: 0.8;
   font-family: var(--font-display, "Special Elite", "Courier New", monospace);
   font-size: max(10px, 1.2cqw); letter-spacing: 0.2em; text-transform: uppercase;
-}
-.bk-stain {
-  position: absolute; inset: 0; pointer-events: none;
-  background:
-    radial-gradient(circle at 86% 88%, rgb(117 27 37 / 0.4) 0 2.5%, transparent 9%),
-    radial-gradient(circle at 90% 80%, rgb(117 27 37 / 0.3) 0 0.8%, transparent 2%),
-    radial-gradient(circle at 12% 94%, rgb(117 27 37 / 0.2) 0 1.5%, transparent 6%);
 }
 
 /* cover */
@@ -185,7 +212,7 @@
 /* narrow screens: simple stacked case files */
 .bk-flat { padding: 5rem 1.25rem 4rem; display: grid; gap: 1.25rem; justify-items: center; }
 .bk-flat-title { margin: 0 0 1rem; font-family: Georgia, serif; font-weight: 400; font-size: 2.4rem; letter-spacing: -0.04em; text-align: center; }
-.bk-card { position: relative; width: 100%; max-width: 32rem; padding: 1.5rem; background: var(--paper); color: #1c1412; border-left: 3px solid #751b25; box-shadow: 0 12px 30px rgb(0 0 0 / 0.5); }
+.bk-card { position: relative; width: 100%; max-width: 32rem; padding: 1.5rem; background: url('./assets/paper-grain.webp') 0 0 / 192px 192px, linear-gradient(145deg, #ecd28f, #d9b062 55%, #c79a50); color: #2b190b; border-left: 3px solid #751b25; box-shadow: 0 12px 30px rgb(0 0 0 / 0.5); }
 .bk-card .bk-q { font-size: 1.25rem; }
 .bk-card .bk-a { font-size: 0.95rem; }
 .bk-card .bk-no { font-size: 0.65rem; }
@@ -285,196 +312,30 @@
 }
 
 /* =============================================================================
-   FAQ — OLD TORN BOOK PAGES
-   Loaded AFTER faq-book.css (see index.tsx). Pure CSS, no new markup needed.
-   Gives every page: aged parchment, foxing + water stains, burnt edges,
-   torn/deckled outer edges, a visible stack of page edges, and soft creases.
+   INK ON OLD PAPER
+   (page texture, torn edges, stains, creases and blood marks are all baked into
+    ./assets/page-1..3.webp — no SVG, no clip-path)
    ============================================================================= */
-
-.bk-section {
-  /* paper textures (inline SVG noise, no image files required) */
-  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .30 0 0 0 0 .18 0 0 0 0 .06 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E") 0 0 / 300px 300px;
-  --paper-mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .01' numOctaves='5' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .25 0 0 0 0 .07 1.7 0 0 0 -.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E") 0 0 / 700px 700px;
-  --paper-fibres: repeating-linear-gradient(0deg, rgb(110 70 25 / 0.035) 0 1px, transparent 1px 4px);
-
-  --paper:
-    radial-gradient(ellipse at 28% 0%, rgb(255 243 206 / 0.45), transparent 58%),
-    var(--paper-mottle),
-    var(--paper-grain),
-    var(--paper-fibres),
-    linear-gradient(145deg, #dcc9a0, #cdb78a 50%, #bda173);
-}
-
-/* ---------- the page itself ---------- */
-.bk-page { color: #2b190b; }
-.bk-page-r {
-  background:
-    linear-gradient(90deg, rgb(70 36 8 / 0.55), rgb(70 36 8 / 0.12) 5%, transparent 13%),
-    var(--paper);
-  clip-path: polygon(0% 0%, 3% 0.14%, 6.29242962990362% 0.48%, 8.843220813876343% 0.46%, 10.540709525825504% 0.06%, 12.376563360519553% 0.74%, 14.29844845950863% 0.56%, 18.362491709896844% 0.36%, 22.500754984438437% 0.77%, 24.853739128900795% 0.11%, 27.255791871565826% 0.27%, 30.367952297088237% 0.34%, 33.39208790793309% 0.05%, 35.527580561263335% 0.38%, 37.94436320424299% 0.41%, 40.32375739608857% 0.63%, 42.55840832396616% 0.47%, 46.433765812457075% 0.26%, 50.58222041593779% 0.38%, 54.15078683280744% 0.44%, 55.85272570113078% 0.69%, 58.94259314585198% 0.47%, 62.350361098163496% 0.52%, 65.13649495954716% 1.42%, 67.96915063683824% 0.05%, 71.39302989222973% 0.89%, 75.130034337415% 0.35%, 78.46853139871389% 0.42%, 80.5054571838709% 0.05%, 84.10286295389946% 0.22%, 86.71933218204585% 0.12%, 89.48721942451411% 0.8%, 93.21734700288704% 0.42%, 95.89711794763745% 0.8%, 99.98721907794383% 0.16%, 99.72% 0.58%, 99.74% 3%, 99.63% 4.812280810155192%, 98.76% 8.311304481274368%, 99.32% 11.657778780486703%, 98.6% 13.619757460158073%, 99.29% 18.043297012561503%, 99.37% 21.040233509522324%, 99.79% 23.026976974378385%, 99.95% 25.31388653769468%, 99.9% 27.11458638339875%, 99.13% 30.005416149502462%, 99.75% 33.6476231128679%, 99.88% 36.489791751029%, 99.16% 40.83660253048285%, 99.9% 44.08810649973166%, 99.17% 46.916014014460664%, 99.05% 49.200329846039956%, 99.46% 52.58510203116633%, 99.02% 54.466229505432835%, 99.74% 58.85620459630184%, 99.23% 61.75630397158538%, 99.41% 65.15408116406402%, 98.23% 67.62320618337358%, 98.53% 71.98109257961356%, 99.48% 76.0007116407407%, 99.97% 78.86739927080558%, 99.31% 81.50565488795267%, 99.06% 86.17520011697668%, 99.34% 90.93931429158526%, 99.8% 93.40070126057398%, 99.1% 95.81382135040265%, 99.42% 99.22%, 97% 99.92%, 93.68247730946727% 98.67%, 90.13211211390808% 99.84%, 86.48035999325536% 99.28%, 82.35405104190176% 99.64%, 78.29237882509304% 99.85%, 76.3620790701186% 99.19%, 72.66517391683489% 99.26%, 68.51637846387261% 99.68%, 65.48986234950699% 99.99%, 61.36554788868881% 99.53%, 57.3381233955395% 99.22%, 53.59011974081992% 99.77%, 51.228406443877354% 99.47%, 48.95405797617481% 99.88%, 44.98801362975436% 99.59%, 41.871306822445554% 99.28%, 37.88523200315463% 99.52%, 34.924114880628% 99.6%, 32.84803437372028% 99.28%, 30.799932921965315% 99.35%, 27.75309629721956% 99.53%, 24.70894742253092% 99.9%, 21.652177475212643% 99.75%, 18.044298618448373% 99.49%, 14.46831644771433% 99.25%, 11.275743948418732% 99.54%, 7.874643341793337% 99.52%, 5.031748914909916% 98.81%, 1.1527566622803733% 99.56%, 0% 100%);
-}
-.bk-page-l {
-  background:
-    linear-gradient(270deg, rgb(70 36 8 / 0.55), rgb(70 36 8 / 0.12) 5%, transparent 13%),
-    var(--paper);
-  clip-path: polygon(100% 0%, 97% 0.5%, 93.0% 0.46%, 89.87% 0.46%, 86.63% 0.08%, 84.24% 0.73%, 80.84% 0.88%, 76.73% 0.55%, 74.72% 0.48%, 72.97% 0.22%, 71.29% 0.4%, 67.5% 0.58%, 64.6% 0.41%, 62.28% 1.49%, 58.49% 0.28%, 56.29% 0.06%, 52.7% 0.76%, 50.1% 1.27%, 48.5% 0.82%, 45.67% 0.6%, 43.88% 0.7%, 41.58% 0.3%, 37.48% 0.11%, 35.24% 0.05%, 31.56% 0.5%, 28.8% 0.66%, 26.86% 0.1%, 24.17% 0.24%, 20.04% 0.46%, 16.14% 0.35%, 12.32% 0.09%, 8.15% 0.23%, 4.54% 0.27%, 2.75% 0.52%, 0.52% 0.33%, 1.15% 0.58%, 0.87% 3%, 0.91% 5.348483147336056%, 0.19% 9.601888995715%, 0.35% 13.620162165164954%, 1.09% 18.27056972209089%, 0.04% 21.334941393932965%, 0.7% 26.02298592829981%, 1.07% 28.593930123260748%, 0.72% 31.27423616271496%, 0.56% 33.280564535217295%, 0.28% 37.63776416124294%, 0.02% 42.18984469672067%, 0.06% 44.79742648080719%, 0.57% 47.12618780692564%, 0.89% 49.32092336880743%, 0.69% 54.06240363282214%, 0.04% 57.61572443736267%, 1.26% 59.46940702856537%, 0.64% 64.15772006945238%, 0.32% 67.40442723768736%, 0.55% 72.20250011683262%, 1.33% 76.2135166014314%, 1.65% 80.12458845915673%, 0.9% 82.9800907490985%, 0.79% 87.39339452646453%, 0.62% 91.78381254858883%, 0.61% 94.73081313063958%, 0.99% 96.77141921713171%, 0.87% 99.53%, 3% 99.48%, 5.75% 99.86%, 9.3% 99.46%, 12.15% 99.37%, 15.04% 99.17%, 17.3% 99.73%, 20.67% 99.85%, 24.62% 99.6%, 28.54% 99.4%, 30.66% 99.27%, 34.63% 99.35%, 37.75% 99.88%, 40.64% 98.56%, 44.09% 99.53%, 46.13% 99.75%, 48.29% 99.44%, 51.17% 99.24%, 55.32% 99.93%, 57.01% 99.93%, 60.45% 99.72%, 64.11% 99.88%, 66.89% 99.25%, 69.11% 99.96%, 72.34% 99.43%, 75.64% 98.37%, 79.02% 99.57%, 81.09% 99.58%, 84.55% 99.75%, 87.04% 99.53%, 90.24% 99.65%, 93.9% 99.85%, 97.93% 99.88%, 100% 100%);
-}
-
-/* creases + sun-faded patches */
-.bk-page::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: 0.55;
-  background:
-    linear-gradient(112deg, transparent 38%, rgb(255 245 215 / 0.35) 38.3%, rgb(90 50 15 / 0.22) 38.6%, transparent 39.4%),
-    linear-gradient(74deg, transparent 61%, rgb(255 245 215 / 0.25) 61.2%, rgb(90 50 15 / 0.16) 61.5%, transparent 62.2%),
-    radial-gradient(ellipse 40% 28% at 70% 22%, rgb(255 240 200 / 0.28), transparent 70%),
-    radial-gradient(ellipse 45% 35% at 20% 80%, rgb(120 70 20 / 0.18), transparent 70%);
-}
-/* stack of page edges along the outer side */
-.bk-page::after {
-  content: ""; position: absolute; top: 0; bottom: 0; width: 1.5cqw; pointer-events: none;
-  background:
-    repeating-linear-gradient(90deg, rgb(70 40 12 / 0.38) 0 1px, transparent 1px 3px),
-    linear-gradient(90deg, transparent, rgb(110 70 25 / 0.28));
-}
-.bk-page-r::after { right: 0; }
-.bk-page-l::after { left: 0; transform: scaleX(-1); }
-
-/* foxing spots, tide-mark water stain, burnt/browned edges */
-.bk-stain {
-  background:
-    radial-gradient(circle at 18% 22%, rgb(120 64 18 / 0.30) 0 0.6%, transparent 1.6%),
-    radial-gradient(circle at 74% 14%, rgb(120 64 18 / 0.26) 0 0.5%, transparent 1.4%),
-    radial-gradient(circle at 52% 66%, rgb(120 64 18 / 0.22) 0 0.7%, transparent 1.8%),
-    radial-gradient(circle at 33% 90%, rgb(120 64 18 / 0.28) 0 0.5%, transparent 1.5%),
-    radial-gradient(circle at 90% 56%, rgb(120 64 18 / 0.24) 0 0.6%, transparent 1.6%),
-    radial-gradient(circle at 82% 84%, transparent 0 11%, rgb(135 82 30 / 0.30) 12.5%, rgb(135 82 30 / 0.10) 15%, transparent 19%),
-    radial-gradient(circle at 82% 84%, rgb(150 95 35 / 0.22), transparent 12%),
-    radial-gradient(circle at 12% 94%, rgb(117 27 37 / 0.14) 0 1.5%, transparent 6%);
-  box-shadow:
-    inset 0 0 5cqw 0.6cqw rgb(105 58 14 / 0.55),
-    inset 0 0 1.2cqw rgb(60 30 5 / 0.55);
-}
-.bk-m .bk-stain { box-shadow: inset 0 0 12cqw 1.5cqw rgb(105 58 14 / 0.55), inset 0 0 3cqw rgb(60 30 5 / 0.55); }
-.bk-m .bk-page::after { width: 3.4cqw; }
-
-/* ---------- ink on old paper ---------- */
-.bk-q { font-style: italic; color: #24130a; text-shadow: 0 0 0.5px rgb(36 19 10 / 0.6); }
-.bk-a { font-family: Georgia, "Times New Roman", serif; color: #33200f; text-shadow: 0 0 0.4px rgb(51 32 15 / 0.5); }
+.bk-q { font-style: italic; color: #24130a; }
+.bk-a { font-family: Georgia, "Times New Roman", serif; color: #33200f; }
 .bk-no, .bk-folio { color: #6b2a1c; }
 .bk-rule { background: rgb(107 42 28 / 0.65); }
-.bk-stamp { mix-blend-mode: multiply; opacity: 0.72; border-color: #7a2a1a; color: #7a2a1a; }
+.bk-stamp { opacity: 0.8; border-color: #7a2a1a; color: #7a2a1a; }
+/* page numbers sit a little inward so the blood pools never cover them */
+.bk-folio { bottom: 2.6cqw; right: 9cqw; }
+.bk-page-l .bk-folio { left: 9cqw; right: auto; }
+/* keep the (torn) outer edge clear of the text on narrow single pages */
+.bk-m .bk-page { padding: 10cqw 9cqw 9cqw; }
+.bk-m .bk-folio { right: 9cqw; }
+.bk-m .bk-stamp { right: 9cqw; }
 
-/* sticky note + stacked cards share the same paper */
-.bk-note, .bk-card { color: #2b190b; }
-
-/* printing: keep it readable */
-@media print { .bk-page { clip-path: none; } .bk-page::before, .bk-page::after { display: none; } }
-
-
-/* =============================================================================
-   MORIARTY BLOOD THEME — every page keeps the crimson crime-scene marks
-   (drips from the top edge, splatter, a dried blood pool, a bloody fingerprint)
-   ============================================================================= */
-.bk-stain { --u: 1cqw; }
-.bk-m .bk-stain { --u: 2cqw; }
-.bk-stain::before, .bk-stain::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
-}
-.bk-stain::after { opacity: 0.85; }
-.bk-page-r .bk-stain::before { background:
-    radial-gradient(ellipse calc(var(--u)*0.45) calc(var(--u)*3.3) at 12% 0, #c1121f 55%, transparent),
-    radial-gradient(circle calc(var(--u)*0.6) at 12% calc(var(--u)*3.3), #c1121f 88%, transparent),
-    radial-gradient(ellipse calc(var(--u)*0.45) calc(var(--u)*2.3) at 37% 0, #c1121f 55%, transparent),
-    radial-gradient(circle calc(var(--u)*0.6) at 37% calc(var(--u)*2.3), #c1121f 88%, transparent),
-    radial-gradient(ellipse calc(var(--u)*0.45) calc(var(--u)*3.6) at 71% 0, #c1121f 55%, transparent),
-    radial-gradient(circle calc(var(--u)*0.6) at 71% calc(var(--u)*3.6), #c1121f 88%, transparent),
-    radial-gradient(ellipse calc(var(--u)*0.45) calc(var(--u)*2.7) at 90% 0, #c1121f 55%, transparent),
-    radial-gradient(circle calc(var(--u)*0.6) at 90% calc(var(--u)*2.7), #c1121f 88%, transparent),
-    radial-gradient(circle calc(var(--u)*0.55) at 78% 33%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.25) at 82% 36%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.2) at 74% 30%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.4) at 26% 58%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.2) at 23% 61%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.3) at 60% 72%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.3) at 88% 52%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.25) at 15% 40%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.22) at 48% 18%, #a80f1d 85%, transparent); }
-.bk-page-r .bk-stain::after {
-  background:
-    radial-gradient(ellipse calc(var(--u)*7) calc(var(--u)*5) at 100% 100%, rgb(140 8 22 / 0.85), transparent 70%),
-    radial-gradient(ellipse calc(var(--u)*15) calc(var(--u)*11) at 100% 100%, rgb(193 18 31 / 0.55), rgb(160 14 28 / 0.32) 55%, transparent 72%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='154' viewBox='0 0 120 154'%3E%3Cg fill='none' stroke='%23b3101f' stroke-width='2.4' stroke-linecap='round'%3E%3Cellipse cx='60' cy='76' rx='7' ry='8' stroke-dasharray='30 5'/%3E%3Cellipse cx='60' cy='76' rx='14' ry='17' stroke-dasharray='44 7 18 6'/%3E%3Cellipse cx='60' cy='76' rx='21' ry='26' stroke-dasharray='60 8 26 5'/%3E%3Cellipse cx='60' cy='76' rx='28' ry='35' stroke-dasharray='80 9 30 7'/%3E%3Cellipse cx='60' cy='76' rx='35' ry='44' stroke-dasharray='96 8 40 6'/%3E%3Cellipse cx='60' cy='76' rx='42' ry='53' stroke-dasharray='110 10 44 8'/%3E%3Cellipse cx='60' cy='76' rx='49' ry='62' stroke-dasharray='130 9 52 7'/%3E%3C/g%3E%3C/svg%3E") no-repeat 72% 74% / calc(var(--u)*7) auto;
-}
-.bk-page-l .bk-stain::before { background:
-    radial-gradient(ellipse calc(var(--u)*0.45) calc(var(--u)*3.3) at 88% 0, #c1121f 55%, transparent),
-    radial-gradient(circle calc(var(--u)*0.6) at 88% calc(var(--u)*3.3), #c1121f 88%, transparent),
-    radial-gradient(ellipse calc(var(--u)*0.45) calc(var(--u)*2.3) at 63% 0, #c1121f 55%, transparent),
-    radial-gradient(circle calc(var(--u)*0.6) at 63% calc(var(--u)*2.3), #c1121f 88%, transparent),
-    radial-gradient(ellipse calc(var(--u)*0.45) calc(var(--u)*3.6) at 29% 0, #c1121f 55%, transparent),
-    radial-gradient(circle calc(var(--u)*0.6) at 29% calc(var(--u)*3.6), #c1121f 88%, transparent),
-    radial-gradient(ellipse calc(var(--u)*0.45) calc(var(--u)*2.7) at 10% 0, #c1121f 55%, transparent),
-    radial-gradient(circle calc(var(--u)*0.6) at 10% calc(var(--u)*2.7), #c1121f 88%, transparent),
-    radial-gradient(circle calc(var(--u)*0.55) at 22% 33%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.25) at 18% 36%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.2) at 26% 30%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.4) at 74% 58%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.2) at 77% 61%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.3) at 40% 72%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.3) at 12% 52%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.25) at 85% 40%, #a80f1d 85%, transparent),
-    radial-gradient(circle calc(var(--u)*0.22) at 52% 18%, #a80f1d 85%, transparent); }
-.bk-page-l .bk-stain::after {
-  background:
-    radial-gradient(ellipse calc(var(--u)*7) calc(var(--u)*5) at 0% 100%, rgb(140 8 22 / 0.85), transparent 70%),
-    radial-gradient(ellipse calc(var(--u)*15) calc(var(--u)*11) at 0% 100%, rgb(193 18 31 / 0.55), rgb(160 14 28 / 0.32) 55%, transparent 72%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='154' viewBox='0 0 120 154'%3E%3Cg fill='none' stroke='%23b3101f' stroke-width='2.4' stroke-linecap='round'%3E%3Cellipse cx='60' cy='76' rx='7' ry='8' stroke-dasharray='30 5'/%3E%3Cellipse cx='60' cy='76' rx='14' ry='17' stroke-dasharray='44 7 18 6'/%3E%3Cellipse cx='60' cy='76' rx='21' ry='26' stroke-dasharray='60 8 26 5'/%3E%3Cellipse cx='60' cy='76' rx='28' ry='35' stroke-dasharray='80 9 30 7'/%3E%3Cellipse cx='60' cy='76' rx='35' ry='44' stroke-dasharray='96 8 40 6'/%3E%3Cellipse cx='60' cy='76' rx='42' ry='53' stroke-dasharray='110 10 44 8'/%3E%3Cellipse cx='60' cy='76' rx='49' ry='62' stroke-dasharray='130 9 52 7'/%3E%3C/g%3E%3C/svg%3E") no-repeat 28% 74% / calc(var(--u)*7) auto;
-}
-/* the fingerprint smear sits on the outer side, away from the spine */
-.bk-note::after {
-  content: ""; position: absolute; right: 0.6rem; top: 0.4rem; width: 0.55rem; height: 1.6rem;
-  background: radial-gradient(ellipse 50% 60% at 50% 0, #c1121f 60%, transparent);
+@media (prefers-reduced-motion: reduce) {
+  .bk-rail button, .bk-rail button::before { transition: none; }
 }
 
-
-/* =============================================================================
-   VIBRANT + BLUSHED PASS — richer golden paper, soft bleeding blood
-   ============================================================================= */
-.bk-section {
-  --paper:
-    radial-gradient(ellipse at 28% 0%, rgb(255 236 170 / 0.6), transparent 58%),
-    radial-gradient(ellipse at 100% 100%, rgb(214 120 40 / 0.35), transparent 60%),
-    var(--paper-mottle),
-    var(--paper-grain),
-    var(--paper-fibres),
-    linear-gradient(145deg, #f2d98f, #e6bf6e 50%, #d3a050);
-}
-.bk-page-r { background:
-  linear-gradient(90deg, rgb(110 45 5 / 0.55), rgb(110 45 5 / 0.12) 5%, transparent 13%), var(--paper); }
-.bk-page-l { background:
-  linear-gradient(270deg, rgb(110 45 5 / 0.55), rgb(110 45 5 / 0.12) 5%, transparent 13%), var(--paper); }
-
-/* blood bleeds softly into the fibres instead of sitting as hard dots */
-.bk-stain::before { filter: blur(calc(var(--u)*0.22)); }
-.bk-stain::after  { filter: blur(calc(var(--u)*0.45)); opacity: 0.9; }
-.bk-stain {
-  background:
-    /* soft blood blushes */
-    radial-gradient(ellipse 22% 14% at 80% 36%, rgb(193 18 31 / 0.30), rgb(193 18 31 / 0.10) 55%, transparent 75%),
-    radial-gradient(ellipse 18% 12% at 24% 60%, rgb(193 18 31 / 0.26), rgb(193 18 31 / 0.08) 55%, transparent 75%),
-    radial-gradient(ellipse 60% 9% at 50% 0, rgb(193 18 31 / 0.28), transparent 80%),
-    radial-gradient(ellipse 45% 30% at 100% 100%, rgb(170 14 28 / 0.38), rgb(170 14 28 / 0.12) 55%, transparent 80%),
-    /* foxing + tide mark, warmer */
-    radial-gradient(circle at 18% 22%, rgb(160 70 10 / 0.34) 0 0.6%, transparent 1.8%),
-    radial-gradient(circle at 74% 14%, rgb(160 70 10 / 0.30) 0 0.5%, transparent 1.6%),
-    radial-gradient(circle at 52% 66%, rgb(160 70 10 / 0.26) 0 0.7%, transparent 2%),
-    radial-gradient(circle at 82% 84%, transparent 0 11%, rgb(170 90 20 / 0.34) 12.5%, rgb(170 90 20 / 0.10) 15%, transparent 19%),
-    radial-gradient(circle at 82% 84%, rgb(200 120 40 / 0.24), transparent 12%);
-  box-shadow:
-    inset 0 0 5cqw 0.6cqw rgb(150 70 10 / 0.6),
-    inset 0 0 1.2cqw rgb(90 35 5 / 0.55);
-}
-.bk-page-l .bk-stain {
-  background-position: 0 0;
-  transform: none;
-}
-.bk-m .bk-stain { box-shadow: inset 0 0 12cqw 1.5cqw rgb(150 70 10 / 0.6), inset 0 0 3cqw rgb(90 35 5 / 0.55); }
+/* ---------- performance ---------- */
+/* each leaf is rasterised once on its own GPU layer, then only composited while turning */
+.bk-leaf { will-change: transform; }
+.bk-face { contain: paint; }
+.bk { will-change: transform; }
+.bk-paper { will-change: auto; }

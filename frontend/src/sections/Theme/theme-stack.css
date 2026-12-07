@@ -1,33 +1,43 @@
+/* Moriarty 2K27 — Dark Crimson Detective / Vintage Noir
+   bg #080808 · crimson #741319 · accent #D51E2A · text #E8DFD0 · secondary #77716D
+   card #141011 · border rgba(180,35,45,.35) */
 .ts-section {
+  --m-bg: #080808;
+  --m-crimson: #741319;
+  --m-red: #d51e2a;
+  --m-text: #e8dfd0;
+  --m-muted: #77716d;
+  --m-card: #141011;
+  --m-border: rgb(180 35 45 / 0.35);
   position: relative;
   /* clip, not hidden: overflow:hidden would break position:sticky */
   overflow: clip;
   padding: clamp(5.5rem, 9vw, 8.5rem) 0 clamp(4rem, 8vw, 6rem);
-  color: #e6ded2;
+  color: var(--m-text);
   background:
-    radial-gradient(ellipse at 50% 0%, rgb(53 16 18 / 0.35), transparent 45%),
-    linear-gradient(180deg, #090909 0%, #080808 55%, #0b0909 100%);
+    radial-gradient(ellipse at 50% 0%, rgb(116 19 25 / 0.32), transparent 48%),
+    linear-gradient(180deg, #090909 0%, var(--m-bg) 55%, #0a0707 100%);
 }
 .ts-section::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.13;
+  opacity: 0.16;
   background-image:
-    linear-gradient(rgb(181 165 140 / 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(181 165 140 / 0.035) 1px, transparent 1px);
+    linear-gradient(rgb(180 35 45 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(180 35 45 / 0.05) 1px, transparent 1px);
   background-size: 76px 76px;
   mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 80%, transparent);
 }
 .ts-inner { position: relative; max-width: 64rem; margin: 0 auto; padding: 0 1.25rem; }
 .ts-header { padding-bottom: clamp(2.5rem, 5vw, 4rem); max-width: 40rem; }
-.ts-eyebrow, .ts-index, .ts-subtitle {
+.ts-eyebrow, .ts-index, .ts-subtitle, .ts-class, .ts-foot {
   font-family: var(--font-display, "Special Elite", "Courier New", monospace);
   text-transform: uppercase;
 }
-.ts-eyebrow { display: flex; align-items: center; gap: 0.75rem; margin: 0; color: #b5a58c; font-size: 0.66rem; letter-spacing: 0.19em; }
-.ts-line { width: 2.15rem; height: 1px; background: #751b25; }
+.ts-eyebrow { display: flex; align-items: center; gap: 0.75rem; margin: 0; color: var(--m-red); font-size: 0.66rem; letter-spacing: 0.22em; }
+.ts-line { width: 2.15rem; height: 1px; background: var(--m-crimson); }
 .ts-heading {
   margin: 1.4rem 0 0;
   font-family: Georgia, "Times New Roman", serif;
@@ -35,53 +45,162 @@
   font-size: clamp(3.25rem, 7vw, 6rem);
   letter-spacing: -0.06em;
   line-height: 0.95;
-  color: #e6ded2;
+  color: var(--m-text);
 }
-.ts-desc { margin: 1.4rem 0 0; color: #aaa29a; line-height: 1.9; }
+.ts-desc { margin: 1.4rem 0 0; color: var(--m-muted); line-height: 1.9; }
 
+/* ---------- stacking layout (animation depends on these — unchanged) ---------- */
 .ts-sticky { position: sticky; top: 0; display: flex; height: 100vh; align-items: flex-start; padding-top: 6rem; }
 .ts-list { display: grid; gap: 1.5rem; }
+
+/* ---------- card: photo 45% | dossier 55% ---------- */
 .ts-card {
   position: relative;
   width: 100%;
-  height: 24rem;
+  height: 36rem;
   overflow: hidden;
-  padding: 1.75rem;
-  border: 1px solid rgb(136 112 76 / 0.32);
+  display: grid;
+  grid-template-rows: 16rem 1fr;
+  border: 1px solid var(--m-border);
   border-radius: 2px;
-  box-shadow: 0 -22px 60px -24px #000, 0 18px 48px rgb(0 0 0 / 0.35);
+  box-shadow: 0 -22px 60px -24px #000, 0 18px 48px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(0 0 0 / 0.6);
 }
 .ts-card::before {
   content: "";
   position: absolute;
+  z-index: 3;
   top: 0; left: 0;
   width: 100%; height: 2px;
-  background: #751b25;
+  background: var(--m-red);
   transform: scaleX(0.18);
   transform-origin: left;
 }
 .ts-card-static { height: auto; min-height: 20rem; }
-@media (min-width: 640px) { .ts-card { height: 26rem; padding: 3rem; } }
-
-.ts-glyph {
-  position: absolute;
-  right: 1rem; bottom: -2.5rem;
-  font-size: 15rem; line-height: 1;
-  color: #88704c; opacity: 0.1;
-  font-variant-emoji: text;
-  pointer-events: none; user-select: none;
+@media (min-width: 720px) {
+  .ts-card { height: 26rem; grid-template-rows: none; grid-template-columns: 45% 55%; }
 }
-@media (min-width: 640px) { .ts-glyph { font-size: 19rem; } }
-.ts-index { margin: 0; color: #88704c; font-size: 0.62rem; letter-spacing: 0.17em; }
+
+/* ---------- photograph ---------- */
+.ts-photo { position: relative; overflow: hidden; background: #050303; border-bottom: 1px solid var(--m-border); }
+@media (min-width: 720px) { .ts-photo { border-bottom: 0; border-right: 1px solid var(--m-border); } }
+.ts-scene, .ts-scene > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* vintage polaroid: shown as-is, tilted, pinned to the noir board */
+.ts-polaroid {
+  position: absolute; z-index: 2;
+  top: 50%; left: 50%;
+  height: calc(100% - 1.75rem);
+  aspect-ratio: 720 / 975;
+  transform: translate(-50%, -50%) rotate(var(--tilt, -3deg));
+  filter: drop-shadow(0 14px 22px rgb(0 0 0 / 0.65));
+  transition: transform 0.5s cubic-bezier(.2,.7,.2,1);
+}
+.ts-polaroid img { display: block; width: 100%; height: 100%; }
+.ts-card:hover .ts-polaroid { transform: translate(-50%, -50%) rotate(0deg) scale(1.03); }
+@media (min-width: 720px) { .ts-polaroid { height: calc(100% - 2.5rem); } }
+@media (prefers-reduced-motion: reduce) { .ts-polaroid { transition: none; } }
+
+/* vibrant red push-pin holding the polaroid to the board */
+.ts-pin {
+  position: absolute; z-index: 3;
+  top: 0.15rem; left: 50%;
+  width: 1.35rem; height: 1.35rem;
+  margin-left: -0.675rem;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, #fff 0 7%, rgb(255 255 255 / 0) 22%),
+    radial-gradient(circle at 38% 34%, #ff5a6e 0%, #ff1736 38%, #d4001f 72%, #8c0014 100%);
+  box-shadow:
+    inset -2px -3px 4px rgb(90 0 10 / 0.55),
+    0 0 12px rgb(255 23 54 / 0.5),
+    3px 5px 6px rgb(0 0 0 / 0.55);
+}
+/* tiny dark ring where the pin meets the paper */
+.ts-pin::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+@media (min-width: 720px) { .ts-pin { width: 1.6rem; height: 1.6rem; margin-left: -0.8rem; top: 0.2rem; } }
+/* crimson / burgundy colour grade */
+.ts-tone {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(160deg, rgb(116 19 25 / 0.9), rgb(40 6 10 / 0.75) 60%, rgb(8 8 8 / 0.9));
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+}
+/* red rim light from the upper right */
+.ts-rim {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 70% 60% at 100% 0%, rgb(213 30 42 / 0.32), transparent 65%);
+  mix-blend-mode: screen;
+}
+/* film grain */
+.ts-grain {
+  position: absolute; inset: 0; pointer-events: none;
+  opacity: 0.32;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+/* deep black vignette + blend into the dossier side */
+.ts-vig {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(to bottom, transparent 55%, var(--m-card) 100%),
+    radial-gradient(ellipse at 50% 50%, transparent 40%, rgb(0 0 0 / 0.85) 100%);
+}
+@media (min-width: 720px) {
+  .ts-vig {
+    background:
+      linear-gradient(to right, transparent 70%, var(--m-card) 100%),
+      radial-gradient(ellipse at 50% 50%, transparent 40%, rgb(0 0 0 / 0.85) 100%);
+  }
+}
+
+/* ---------- dossier panel ---------- */
+.ts-panel {
+  position: relative;
+  display: flex; flex-direction: column;
+  min-height: 0;
+  padding: 1.25rem 1.5rem 1.25rem;
+  overflow: hidden;
+}
+@media (min-width: 720px) { .ts-panel { padding: 2.25rem 2.5rem 1.75rem 2rem; } }
+
+.ts-meta { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.ts-index { margin: 0; color: var(--m-red); font-size: 0.62rem; letter-spacing: 0.24em; }
+.ts-index b { font-weight: 400; color: var(--m-text); }
+.ts-class { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--m-muted); font-size: 0.56rem; letter-spacing: 0.24em; }
+.ts-class i { width: 5px; height: 5px; border-radius: 50%; background: var(--m-red); box-shadow: 0 0 8px var(--m-red); }
+
 .ts-title {
-  margin: 0.8rem 0 0;
+  margin: 0.9rem 0 0;
   font-family: Georgia, "Times New Roman", serif;
   font-weight: 400;
-  font-size: clamp(2rem, 4.6vw, 3.4rem);
-  letter-spacing: -0.04em;
-  line-height: 1;
-  color: #e6ded2;
+  font-size: clamp(1.7rem, 3.6vw, 2.9rem);
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  color: var(--m-text);
 }
-.ts-subtitle { margin: 0.9rem 0 0; color: #b5a58c; font-size: 0.7rem; letter-spacing: 0.22em; }
-.ts-copy { margin: 1.6rem 0 0; max-width: 28rem; color: #aaa29a; line-height: 1.85; }
-.ts-dim { position: absolute; inset: 0; background: #080808; pointer-events: none; }
+.ts-subtitle { margin: 0.8rem 0 0; color: var(--m-red); font-size: 0.66rem; letter-spacing: 0.24em; }
+.ts-sep { display: block; width: 100%; height: 1px; margin: 1.15rem 0 0; background: linear-gradient(90deg, var(--m-crimson), var(--m-border) 40%, transparent); }
+.ts-copy { margin: 1.1rem 0 0; max-width: 28rem; color: rgb(232 223 208 / 0.68); font-size: 0.9rem; line-height: 1.75; }
+.ts-foot {
+  margin-top: auto;
+  padding-top: 0.9rem;
+  display: flex; justify-content: space-between; gap: 1rem;
+  border-top: 1px solid rgb(180 35 45 / 0.18);
+  color: var(--m-muted); font-size: 0.55rem; letter-spacing: 0.22em;
+}
+.ts-num {
+  position: absolute; right: 1.25rem; bottom: 2.4rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 7rem; line-height: 1; letter-spacing: -0.06em;
+  color: var(--m-crimson); opacity: 0.16;
+  pointer-events: none; user-select: none;
+}
+@media (max-width: 719px) {
+  .ts-copy { font-size: 0.84rem; line-height: 1.6; }
+  .ts-num { font-size: 4.5rem; bottom: 2.2rem; }
+  .ts-title { margin-top: 0.7rem; }
+}
+
+.ts-dim { position: absolute; inset: 0; z-index: 4; background: #080808; pointer-events: none; }
