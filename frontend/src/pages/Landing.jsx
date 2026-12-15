@@ -2,30 +2,49 @@ import Navbar from "@/components/layout/Navbar";
 import Hero from "@/sections/Hero";
 import About from "@/sections/About";
 import Theme from "@/sections/Theme";
+import NoticesSection from "@/sections/Notices";
 import Timeline from "@/sections/Timeline";
 import Prizes from "@/sections/Prizes";
 import Registration from "@/sections/Registration";
 import Sponsors from "@/sections/Sponsors";
-import FAQ from "@/sections/FAQ";
+import GallerySection from "@/sections/Gallery";
 import Organisers from "@/sections/Organisers";
+import HowToReachSection from "@/sections/HowToReach";
+import ContactSection from "@/sections/Contact";
 import Footer from "@/sections/Footer";
-function Landing() {
-  return <>
+import { useBootstrap } from "@/context/BootstrapContext";
+
+const SECTION_MAP = {
+  hero: Hero,
+  about: About,
+  themes: Theme,
+  notices: NoticesSection,
+  timeline: Timeline,
+  prizes: Prizes,
+  registration: Registration,
+  sponsors: Sponsors,
+  gallery: GallerySection,
+  organisers: Organisers,
+  how_to_reach: HowToReachSection,
+  contact: ContactSection,
+};
+
+export default function Landing() {
+  const { siteSections } = useBootstrap();
+  const ordered = [...(siteSections || [])]
+    .filter((s) => s.visible !== false)
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+
+  return (
+    <>
       <Navbar />
       <main>
-        <Hero />
-        <About />
-        <Theme />
-        <Timeline />
-        <Prizes />
-        <Registration />
-        <Sponsors />
-        <Organisers />
-        <FAQ />
+        {ordered.map((sec) => {
+          const Component = SECTION_MAP[sec.key];
+          return Component ? <Component key={sec.key} /> : null;
+        })}
       </main>
       <Footer />
-    </>;
+    </>
+  );
 }
-export {
-  Landing as default
-};
