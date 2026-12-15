@@ -63,6 +63,7 @@
   grid-template-rows: 16rem 1fr;
   border: 1px solid var(--m-border);
   border-radius: 2px;
+  cursor: pointer;
   box-shadow: 0 -22px 60px -24px #000, 0 18px 48px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(0 0 0 / 0.6);
 }
 .ts-card::before {
@@ -89,12 +90,12 @@
   position: absolute; z-index: 2;
   top: 50%; left: 50%;
   height: calc(100% - 1.75rem);
-  aspect-ratio: 720 / 975;
+  aspect-ratio: 399 / 600;
   transform: translate(-50%, -50%) rotate(var(--tilt, -3deg));
   filter: drop-shadow(0 14px 22px rgb(0 0 0 / 0.65));
   transition: transform 0.5s cubic-bezier(.2,.7,.2,1);
 }
-.ts-polaroid img { display: block; width: 100%; height: 100%; }
+.ts-polaroid img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ts-card:hover .ts-polaroid { transform: translate(-50%, -50%) rotate(0deg) scale(1.03); }
 @media (min-width: 720px) { .ts-polaroid { height: calc(100% - 2.5rem); } }
 @media (prefers-reduced-motion: reduce) { .ts-polaroid { transition: none; } }
@@ -204,3 +205,128 @@
 }
 
 .ts-dim { position: absolute; inset: 0; z-index: 4; background: #080808; pointer-events: none; }
+
+/* ---------- track picker (hidden-until-chosen) ---------- */
+.ts-picker {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+  margin-bottom: clamp(1.25rem, 3vw, 2rem);
+  scroll-margin-top: 1.5rem;
+}
+@media (min-width: 720px) { .ts-picker { grid-template-columns: 1fr 1fr; gap: 1.25rem; } }
+
+.ts-choice {
+  position: relative;
+  display: flex; flex-direction: column; gap: 0.55rem;
+  padding: 1.15rem 1.4rem 1.3rem;
+  text-align: left;
+  cursor: pointer;
+  color: var(--m-text);
+  background: radial-gradient(ellipse at 85% 0%, rgb(116 19 25 / 0.18), transparent 60%), var(--m-card);
+  border: 1px solid var(--m-border);
+  border-radius: 2px;
+  transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+}
+.ts-choice::before {
+  content: "";
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 2px;
+  background: var(--m-red);
+  transform: scaleX(0.18);
+  transform-origin: left;
+  transition: transform 0.45s cubic-bezier(.2,.7,.2,1);
+}
+.ts-choice:hover, .ts-choice:focus-visible { border-color: var(--m-red); transform: translateY(-2px); }
+.ts-choice:hover::before, .ts-choice:focus-visible::before { transform: scaleX(0.5); }
+.ts-choice:focus-visible { outline: 2px solid var(--m-red); outline-offset: 3px; }
+.ts-choice[aria-pressed="true"] {
+  border-color: var(--m-red);
+  box-shadow: 0 0 0 1px rgb(213 30 42 / 0.35), 0 14px 40px rgb(0 0 0 / 0.55);
+}
+.ts-choice[aria-pressed="true"]::before { transform: scaleX(1); }
+.ts-choice-kicker {
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  text-transform: uppercase;
+  font-size: 0.6rem; letter-spacing: 0.24em;
+  color: var(--m-red);
+}
+.ts-choice-label {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.35rem, 2.6vw, 1.9rem);
+  letter-spacing: -0.03em; line-height: 1.1;
+}
+.ts-hint {
+  margin: 0;
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  text-transform: uppercase; font-size: 0.62rem; letter-spacing: 0.22em;
+  color: var(--m-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-choice, .ts-choice::before { transition: none; }
+  .ts-choice:hover, .ts-choice:focus-visible { transform: none; }
+}
+
+/* ---------- empty track ---------- */
+.ts-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.6rem;
+  min-height: 14rem;
+  padding: 2rem 1.5rem;
+  text-align: center;
+  background: radial-gradient(ellipse at 85% 0%, rgb(116 19 25 / 0.18), transparent 60%), var(--m-card);
+  border: 1px dashed var(--m-border);
+  border-radius: 2px;
+}
+.ts-empty-title {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+  letter-spacing: -0.03em; color: var(--m-text);
+}
+.ts-empty-copy {
+  margin: 0;
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  text-transform: uppercase; font-size: 0.62rem; letter-spacing: 0.22em;
+  color: var(--m-muted);
+}
+
+
+/* ---------- click-to-reveal description ---------- */
+.ts-toggle {
+  align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 0.6rem;
+  margin: 1.1rem 0 0; padding: 0;
+  background: none; border: 0; cursor: pointer;
+  font-family: var(--font-display, "Special Elite", "Courier New", monospace);
+  text-transform: uppercase; font-size: 0.62rem; letter-spacing: 0.22em;
+  color: var(--m-red);
+}
+.ts-toggle:focus-visible { outline: 2px solid var(--m-red); outline-offset: 4px; }
+.ts-toggle-icon {
+  position: relative; width: 1.15rem; height: 1.15rem;
+  border: 1px solid var(--m-border);
+  transition: border-color 0.25s, background 0.25s;
+}
+.ts-toggle-icon::before, .ts-toggle-icon::after {
+  content: ""; position: absolute; top: 50%; left: 50%;
+  width: 0.5rem; height: 1px; background: currentColor;
+  transform: translate(-50%, -50%);
+  transition: transform 0.35s cubic-bezier(.2,.7,.2,1);
+}
+.ts-toggle-icon::after { transform: translate(-50%, -50%) rotate(90deg); }
+.ts-card:hover .ts-toggle-icon { border-color: var(--m-red); }
+.ts-card[data-open="true"] .ts-toggle-icon::after { transform: translate(-50%, -50%) rotate(0deg); }
+
+.ts-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.45s cubic-bezier(.2,.7,.2,1), opacity 0.35s ease;
+}
+.ts-reveal > div { min-height: 0; overflow: hidden; }
+.ts-card[data-open="true"] .ts-reveal { grid-template-rows: 1fr; opacity: 1; }
+.ts-reveal .ts-copy { margin-top: 0.8rem; }
+@media (prefers-reduced-motion: reduce) {
+  .ts-reveal, .ts-toggle-icon::before, .ts-toggle-icon::after { transition: none; }
+}

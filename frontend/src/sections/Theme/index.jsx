@@ -1,23 +1,27 @@
-import { useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { SCENES } from "./ThemeScenes";
+import { DEFAULT_THEMES, TRACKS, normalizeThemes } from "./themeData";
 import "./theme-stack.css";
-const THEMES = [
-  { title: "Artificial Intelligence", subtitle: "Moriarty's Intelligence Engine", ref: "MOR-AI", scene: "ai", photo: "/themes/ai.webp", desc: "Develop intelligent solutions using AI, machine learning and automation to solve complex real-world challenges." },
-  { title: "Cybersecurity", subtitle: "The Shadow Protocol", ref: "MOR-CY", scene: "cyber", photo: "/themes/cybersecurity.webp", desc: "Engineer advanced security solutions to identify vulnerabilities, protect digital systems and strengthen cyber defence." },
-  { title: "Blockchain & Web3", subtitle: "The Decentralized Network", ref: "MOR-BC", scene: "chain", photo: "/themes/blockchain.webp", desc: "Build secure decentralized applications and explore innovative blockchain-powered digital ecosystems." },
-  { title: "Robotics & IoT", subtitle: "The Automation Syndicate", ref: "MOR-RB", scene: "robot", photo: "/themes/robotics.webp", desc: "Connect intelligent machines, smart devices and embedded systems to create next-generation automation solutions." },
-  { title: "FinTech & Data Science", subtitle: "The Algorithm of Power", ref: "MOR-FD", scene: "fin", photo: "/themes/fintech.webp", desc: "Transform financial technology through predictive analytics, intelligent algorithms and data-driven innovation." },
-  { title: "Sustainable Technology", subtitle: "The Green Intelligence Initiative", ref: "MOR-ST", scene: "earth", photo: "/themes/sustainable.webp", desc: "Create technology-driven solutions for environmental challenges, resource optimization and sustainable development." }
-];
+
+/*
+  Props:
+    themes  Array of theme objects from the API (see themeData.js for the shape).
+            - undefined / null  -> built-in DEFAULT_THEMES (offline fallback)
+            - []                -> "No themes announced" in both tracks
+*/
+
 const face = (_t) => ({
   background: "radial-gradient(ellipse at 85% 0%, rgb(116 19 25 / 0.22), transparent 55%), #141011"
 });
+
 function Photo({ t, i }) {
-  const [ok, setOk] = useState(true);
+  const [ok, setOk] = useState(Boolean(t.photo));
   const tilt = i % 2 === 0 ? "-3deg" : "3deg";
+  /* scene is looked up in our own map only: unknown keys fall back to "generic", never raw HTML from the API */
+  const scene = SCENES[t.scene] ?? SCENES.generic;
   return <div className="ts-photo" aria-hidden style={{ "--tilt": tilt }}>
-      <span className="ts-scene" dangerouslySetInnerHTML={{ __html: SCENES[t.scene] }} />
+      <span className="ts-scene" dangerouslySetInnerHTML={{ __html: scene }} />
       <span className="ts-tone" />
       <span className="ts-rim" />
       <span className="ts-grain" />
@@ -28,19 +32,29 @@ function Photo({ t, i }) {
         </div>}
     </div>;
 }
-function Body({ t, i }) {
-  const no = String(i + 1).padStart(2, "0");
+
+function Body({ t, i, total, open }) {
+  const pad = (v) => String(v).padStart(2, "0");
+  const no = pad(i + 1);
+  const copyId = useId();
   return <>
       <Photo t={t} i={i} />
       <div className="ts-panel">
         <div className="ts-meta">
-          <p className="ts-index">Dossier <b>{no}</b> / 06</p>
+          <p className="ts-index">Dossier <b>{no}</b> / {pad(total)}</p>
           <span className="ts-class"><i />Classified</span>
         </div>
         <h3 className="ts-title">{t.title}</h3>
-        <p className="ts-subtitle">{t.subtitle}</p>
+        {t.subtitle && <p className="ts-subtitle">{t.subtitle}</p>}
         <span className="ts-sep" aria-hidden />
-        <p className="ts-copy">{t.desc}</p>
+        {/* the whole card toggles on click (click bubbles up from this button too, so keyboard users get it as well) */}
+        <button type="button" className="ts-toggle" aria-expanded={open} aria-controls={copyId}>
+          <span className="ts-toggle-icon" aria-hidden />
+          {open ? "Close case file" : "Open case file"}
+        </button>
+        <div className="ts-reveal" id={copyId}>
+          <div><p className="ts-copy">{t.desc}</p></div>
+        </div>
         <div className="ts-foot">
           <span>Ref {t.ref}-{no}</span>
           <span>Moriarty 2K27</span>
@@ -49,40 +63,88 @@ function Body({ t, i }) {
       </div>
     </>;
 }
+
+/* the scroll animation below is unchanged from the original */
 function StackCard({ t, i, n, progress }) {
+  const [open, setOpen] = useState(false);
   const scale = useTransform(progress, [i / n, 1], [1, 1 - (n - 1 - i) * 0.05]);
   const dim = useTransform(progress, [i / n, (i + 1) / n], [0, 0.6]);
   return <div className="ts-sticky">
-      <motion.article className="ts-card" style={{ ...face(t), scale, top: i * 26, transformOrigin: "top center" }}>
-        <Body t={t} i={i} />
+      <motion.article className="ts-card" data-open={open} onClick={() => setOpen((o) => !o)} style={{ ...face(t), scale, top: i * 26, transformOrigin: "top center" }}>
+        <Body t={t} i={i} total={n} open={open} />
         <motion.div className="ts-dim" aria-hidden style={{ opacity: dim }} />
       </motion.article>
     </div>;
 }
-function Theme() {
+
+function StaticCard({ t, i, n }) {
+  const [open, setOpen] = useState(false);
+  return <article className="ts-card ts-card-static" data-open={open} onClick={() => setOpen((o) => !o)} style={face(t)}>
+      <Body t={t} i={i} total={n} open={open} />
+    </article>;
+}
+
+function ThemeStack({ items }) {
   const ref = useRef(null);
   const reduce = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const n = THEMES.length;
+  const n = items.length;
+  return reduce ? <div className="ts-list">
+        {items.map((t, i) => <StaticCard key={t.key} t={t} i={i} n={n} />)}
+      </div> : <div ref={ref} style={{ height: `${n * 100}vh` }}>
+        {items.map((t, i) => <StackCard key={t.key} t={t} i={i} n={n} progress={scrollYProgress} />)}
+      </div>;
+}
+
+function Theme({ themes }) {
+  const [track, setTrack] = useState(null);
+  const pickerRef = useRef(null);
+  const reduce = useReducedMotion();
+  const all = useMemo(() => normalizeThemes(themes ?? DEFAULT_THEMES), [themes]);
+  const items = useMemo(() => (track ? all.filter((t) => t.track === track) : []), [all, track]);
+
+  const choose = (key) => {
+    setTrack(key);
+    /* always return to the picker so the new stack starts from its first card */
+    requestAnimationFrame(() => pickerRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }));
+  };
+
   return <section id="theme" aria-labelledby="ts-heading" className="ts-section">
       <div className="ts-inner">
         <header className="ts-header">
           <p className="ts-eyebrow"><span className="ts-line" />Case Archive · Chapter I</p>
           <h2 id="ts-heading" className="ts-heading">Hackathon Themes</h2>
           <p className="ts-desc">
-            Explore six hackathon themes from the Moriarty archive.
-            Choose a domain, investigate challenges and build solutions
+            Explore the hackathon themes from the Moriarty archive.
+            Choose a track, investigate challenges and build solutions
             that make an impact.
           </p>
         </header>
-        {reduce ? <div className="ts-list">
-            {THEMES.map((t, i) => <article key={t.title} className="ts-card ts-card-static" style={face(t)}><Body t={t} i={i} /></article>)}
-          </div> : <div ref={ref} style={{ height: `${n * 100}vh` }}>
-            {THEMES.map((t, i) => <StackCard key={t.title} t={t} i={i} n={n} progress={scrollYProgress} />)}
-          </div>}
+
+        <div className="ts-picker" ref={pickerRef} role="group" aria-label="Choose a theme track">
+          {TRACKS.map((tr) => <button
+              key={tr.key}
+              type="button"
+              className="ts-choice"
+              aria-pressed={track === tr.key}
+              onClick={() => choose(tr.key)}>
+              <span className="ts-choice-kicker">{tr.kicker}</span>
+              <span className="ts-choice-label">{tr.label}</span>
+            </button>)}
+        </div>
+
+        {!track && <p className="ts-hint">Select a track to open its case files.</p>}
+
+        {track && (items.length === 0
+          ? <div className="ts-empty" role="status">
+              <p className="ts-empty-title">No themes announced</p>
+              <p className="ts-empty-copy">The case files for this track are still sealed. Check back soon.</p>
+            </div>
+          : <ThemeStack key={track} items={items} />)}
       </div>
     </section>;
 }
+
 export {
   Theme as default
 };

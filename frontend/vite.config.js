@@ -7,7 +7,7 @@ var stdin_default = defineConfig({
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) }
   },
-  server: { allowedHosts: true }
+  server: { allowedHosts: true }, preview: {allowedHosts: true}
 });
 export {
   stdin_default as default
