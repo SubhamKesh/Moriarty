@@ -1,0 +1,215 @@
+import { useCallback, useEffect, useState } from "react";
+import { UserPlus, Trash, KeyRound, ShieldOff, Ban } from "lucide-react";
+import { api } from "@/lib/apiClient";
+import { MODULAR_ADMIN_SECTIONS } from "@/lib/constants";
+import Modal from "@/components/ui/Modal";
+import { useToast } from "@/components/ui/Toast";
+import { buttonClasses } from "@/components/ui/buttonStyles";
+
+export default function StaffManagementPanel() {
+  const toast = useToast();
+  const [staff, setStaff] = useState([]);
+  const [form, setForm] = useState({ email: "", password: "", role: "ADMIN", fullName: "" });
+  const [confirmAction, setConfirmAction] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await api.get("/superadmin/staff");
+      setStaff(res?.items || (Array.isArray(res) ? res : []));
+    } catch (err) {
+      toast.error(err.message || "Could not load staff list.");
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const createStaff = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post("/superadmin/staff", form);
+      toast.success(`${form.role} account created.`);
+      setForm({ email: "", password: "", role: "ADMIN", fullName: "" });
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const togglePermission = (staffId, permKey) => {
+    setStaff((prev) =>
+      prev.map((member) => {
+        if (member.id !== staffId) return member;
+        const perms = new Set(member.permissions || []);
+        if (perms.has(permKey)) perms.delete(permKey);
+        else perms.add(permKey);
+        return { ...member, permissions: Array.from(perms) };
+      })
+    );
+  };
+
+  const savePermissions = async (member) => {
+    try {
+      await api.put(`/superadmin/staff/${member.id}/permissions`, {
+        permissions: member.permissions || [],
+      });
+      toast.success(`Permissions synced for ${member.email}`);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const runConfirmed = async () => {
+    if (!confirmAction) return;
+    const { type, member } = confirmAction;
+    try {
+      if (type === "DELETE") await api.delete(`/superadmin/staff/${member.id}`);
+      if (type === "SUSPEND") await api.post(`/superadmin/staff/${member.id}/toggle-suspend`, {});
+      if (type === "RESET_2FA") await api.post(`/superadmin/staff/${member.id}/reset-2fa`, {});
+      if (type === "RESET_PW") await api.post(`/superadmin/staff/${member.id}/reset-password`, {});
+      toast.success("Action completed.");
+      setConfirmAction(null);
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <h2 className="font-display text-2xl text-chalk">Staff & Role Management (13-Tickbox Matrix)</h2>
+
+      <form onSubmit={createStaff} className="grid gap-3 rounded-sm border border-chalk/15 bg-ink p-5 sm:grid-cols-4">
+        <input
+          required
+          type="email"
+          placeholder="Staff Email *"
+          value={form.email}
+          onChange={(e) => setForm({ ...form, email: e.target.value })}
+          className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+        />
+        <input
+          required
+          type="password"
+          minLength={8}
+          placeholder="Initial Password *"
+          value={form.password}
+          onChange={(e) => setForm({ ...form, password: e.target.value })}
+          className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+        />
+        <select
+          value={form.role}
+          onChange={(e) => setForm({ ...form, role: e.target.value })}
+          className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+        >
+          <option value="ADMIN">Admin</option>
+          <option value="SUPER_ADMIN">Super Admin</option>
+          <option value="JUDGE">Judge</option>
+        </select>
+        <button type="submit" className={buttonClasses("primary", "gap-1.5 text-xs")}>
+          <UserPlus className="size-3.5" /> Appoint Staff
+        </button>
+      </form>
+
+      <div className="space-y-4">
+        {staff.map((m) => (
+          <div key={m.id} className="rounded-sm border border-chalk/15 bg-ink p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span className="rounded-sm bg-evidence/20 px-2 py-0.5 font-display text-[10px] uppercase text-tape">
+                  {m.role}
+                </span>
+                <p className="mt-1 font-medium text-chalk">{m.email}</p>
+                {m.suspended && <p className="text-xs text-evidence-glow">Suspended</p>}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmAction({ type: "SUSPEND", member: m })}
+                  className="inline-flex items-center gap-1 rounded-sm border border-chalk/20 px-2.5 py-1 text-xs text-muted hover:text-chalk"
+                >
+                  <Ban className="size-3.5" /> {m.suspended ? "Unsuspend" : "Suspend"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmAction({ type: "RESET_PW", member: m })}
+                  className="inline-flex items-center gap-1 rounded-sm border border-chalk/20 px-2.5 py-1 text-xs text-muted hover:text-chalk"
+                >
+                  <KeyRound className="size-3.5" /> Reset PW
+                </button>
+                {(m.role === "ADMIN" || m.role === "SUPER_ADMIN") && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmAction({ type: "RESET_2FA", member: m })}
+                    className="inline-flex items-center gap-1 rounded-sm border border-chalk/20 px-2.5 py-1 text-xs text-tape"
+                  >
+                    <ShieldOff className="size-3.5" /> Reset 2FA
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setConfirmAction({ type: "DELETE", member: m })}
+                  className="inline-flex items-center gap-1 rounded-sm border border-evidence/50 px-2.5 py-1 text-xs text-evidence-glow"
+                >
+                  <Trash className="size-3.5" /> Delete
+                </button>
+              </div>
+            </div>
+
+            {m.role === "ADMIN" && (
+              <div className="mt-4 border-t border-chalk/10 pt-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                  {MODULAR_ADMIN_SECTIONS.map((sec) => {
+                    const checked = (m.permissions || []).includes(sec.key);
+                    return (
+                      <label key={sec.key} className="flex items-center gap-2 text-xs text-chalk/85">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => togglePermission(m.id, sec.key)}
+                          className="accent-evidence"
+                        />
+                        <span>{sec.short}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => savePermissions(m)}
+                  className={buttonClasses("primary", "mt-4 px-4 py-1.5 text-xs")}
+                >
+                  Save 13-Panel Permissions
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <Modal
+        open={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        title="Confirm Staff Action"
+      >
+        {confirmAction && (
+          <div className="space-y-4 text-sm">
+            <p>
+              Are you sure you want to perform <strong>{confirmAction.type}</strong> on{" "}
+              <strong className="text-tape">{confirmAction.member.email}</strong>?
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setConfirmAction(null)} className={buttonClasses("ghost", "text-xs")}>
+                Cancel
+              </button>
+              <button type="button" onClick={runConfirmed} className={buttonClasses("primary", "text-xs")}>
+                Confirm
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
