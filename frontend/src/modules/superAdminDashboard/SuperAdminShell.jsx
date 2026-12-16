@@ -10,6 +10,7 @@ import UserProfilesPanel from "./panels/UserProfilesPanel";
 import JudgeControlPanel from "./panels/JudgeControlPanel";
 import SectionsAuditPanel from "./panels/SectionsAuditPanel";
 import GalleryPanel from "@/modules/adminDashboard/panels/GalleryPanel";
+import SponsorsPanel from "@/modules/adminDashboard/panels/SponsorsPanel";
 
 const SUPER_PANEL_MAP = {
   staff_management: StaffManagementPanel,
@@ -17,6 +18,7 @@ const SUPER_PANEL_MAP = {
   user_profiles: UserProfilesPanel,
   judge_control: JudgeControlPanel,
   gallery: GalleryPanel,
+  sponsors: SponsorsPanel,
   sections_audit: SectionsAuditPanel,
 };
 

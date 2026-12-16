@@ -52,7 +52,6 @@ export const MODULAR_ADMIN_SECTIONS = [
   { key: "themes", label: "Hackathon Themes", short: "Themes" },
   { key: "prizes", label: "Prize Pool", short: "Prizes" },
   { key: "timeline", label: "Event Timeline", short: "Timeline" },
-  { key: "sponsors", label: "Sponsors (4 Tiers)", short: "Sponsors" },
   { key: "faqs", label: "FAQs & Categories", short: "FAQs" },
   { key: "terms", label: "Terms & Conditions", short: "Terms" },
   { key: "how_to_reach", label: "How to Reach College", short: "How to Reach" },
@@ -65,6 +64,7 @@ export const SUPER_ADMIN_SECTIONS = [
   { key: "user_profiles", label: "User Profiles & Payments", short: "User Profiles" },
   { key: "judge_control", label: "Judge Docs, Scores & Rounds", short: "Judging & Rounds" },
   { key: "gallery", label: "Event Photo & Video Gallery", short: "Gallery" },
+  { key: "sponsors", label: "Sponsors & Community Partners", short: "Sponsors & Partners" },
   { key: "sections_audit", label: "Landing Sections & Audit Logs", short: "Sections & Audit" },
 ];
 

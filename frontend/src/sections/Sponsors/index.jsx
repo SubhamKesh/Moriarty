@@ -1,24 +1,187 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Building2 } from "lucide-react";
 import Container from "@/components/ui/Container";
 import { useBootstrap } from "@/context/BootstrapContext";
-import { SPONSOR_TIERS } from "@/lib/constants";
 
-const TIER_STYLES = {
-  GOLD: "border-[#d9c46a]/60 bg-[#221a0e]/70 text-[#f3df8a]",
-  SILVER: "border-slate-300/40 bg-slate-900/50 text-slate-200",
-  BRONZE: "border-amber-700/50 bg-[#1e130d]/70 text-amber-300",
-  COMMUNITY_PARTNER: "border-evidence/40 bg-[#1d0c0f]/70 text-[#ece3d6]",
-};
+const METALLIC_TIERS = [
+  {
+    key: "GOLD",
+    title: "Gold Sponsors",
+    badge: "GOLD EDITION",
+    plateBg:
+      "linear-gradient(135deg, #6d4c10 0%, #c89b3c 20%, #f9e6a2 48%, #cca03a 76%, #64450d 100%)",
+    borderColor: "#f7e097",
+    textColor: "#241602",
+    subTextColor: "#4a3006",
+    rivetBg: "radial-gradient(circle at 35% 35%, #fff7d6, #7a5512)",
+    glow: "hover:shadow-[0_20px_45px_-12px_rgba(235,192,88,0.55)]",
+  },
+  {
+    key: "SILVER",
+    title: "Silver Sponsors",
+    badge: "SILVER EDITION",
+    plateBg:
+      "linear-gradient(135deg, #565d66 0%, #b1b9c2 22%, #f4f7fa 50%, #a4adb7 76%, #495059 100%)",
+    borderColor: "#e8edf3",
+    textColor: "#141920",
+    subTextColor: "#333d49",
+    rivetBg: "radial-gradient(circle at 35% 35%, #ffffff, #5b636e)",
+    glow: "hover:shadow-[0_20px_45px_-12px_rgba(215,225,238,0.45)]",
+  },
+  {
+    key: "BRONZE",
+    title: "Bronze Sponsors",
+    badge: "BRONZE EDITION",
+    plateBg:
+      "linear-gradient(135deg, #532b11 0%, #a96432 22%, #eab68c 50%, #9b5929 76%, #49240c 100%)",
+    borderColor: "#e9ba92",
+    textColor: "#251105",
+    subTextColor: "#4f270d",
+    rivetBg: "radial-gradient(circle at 35% 35%, #ffe1c8, #633212)",
+    glow: "hover:shadow-[0_20px_45px_-12px_rgba(205,127,50,0.5)]",
+  },
+];
+
+function PlateRivets({ rivetBg }) {
+  const cls = "pointer-events-none absolute size-2.5 rounded-full shadow-[inset_0_1px_1px_rgba(255,255,255,0.6),0_1px_2px_rgba(0,0,0,0.6)]";
+  return (
+    <>
+      <span aria-hidden className={`${cls} left-2.5 top-2.5`} style={{ background: rivetBg }} />
+      <span aria-hidden className={`${cls} right-2.5 top-2.5`} style={{ background: rivetBg }} />
+      <span aria-hidden className={`${cls} bottom-2.5 left-2.5`} style={{ background: rivetBg }} />
+      <span aria-hidden className={`${cls} bottom-2.5 right-2.5`} style={{ background: rivetBg }} />
+    </>
+  );
+}
+
+function MetallicPlateCard({ sponsor, tier }) {
+  const href = sponsor.websiteUrl || sponsor.website_url || sponsor.url || "";
+  const logo = sponsor.logoUrl || sponsor.logo_url || sponsor.logo || "";
+
+  const plate = (
+    <div
+      className={`group relative flex h-full min-h-[155px] flex-col items-center justify-center overflow-hidden rounded-[3px] px-7 py-6 text-center transition duration-300 hover:-translate-y-1.5 ${tier.glow}`}
+      style={{
+        background: tier.plateBg,
+        border: `1.5px solid ${tier.borderColor}`,
+        boxShadow:
+          "inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -2px 6px rgba(0,0,0,0.45), 0 14px 28px -12px rgba(0,0,0,0.85)",
+      }}
+    >
+      {/* Inner engraved hairline border */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-2 rounded-[2px] border border-black/25"
+      />
+      {/* Metallic diagonal sheen on hover */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -translate-x-full bg-[linear-gradient(115deg,transparent_25%,rgba(255,255,255,0.45)_50%,transparent_75%)] transition-transform duration-700 group-hover:translate-x-full"
+      />
+      <PlateRivets rivetBg={tier.rivetBg} />
+
+      <span
+        className="mb-2 font-display text-[9px] font-bold uppercase tracking-[0.28em] opacity-80"
+        style={{ color: tier.subTextColor }}
+      >
+        {tier.badge}
+      </span>
+
+      {logo ? (
+        <img
+          src={logo}
+          alt={sponsor.name}
+          loading="lazy"
+          className="relative z-10 h-14 w-auto max-w-[165px] object-contain drop-shadow-[0_1px_1px_rgba(255,255,255,0.4)]"
+        />
+      ) : (
+        <span
+          className="relative z-10 font-serif text-xl font-bold tracking-wide"
+          style={{ color: tier.textColor, textShadow: "0 1px 0 rgba(255,255,255,0.45)" }}
+        >
+          {sponsor.name}
+        </span>
+      )}
+
+      <div
+        className="relative z-10 mt-2.5 flex items-center gap-1.5 font-display text-xs font-semibold tracking-wider"
+        style={{ color: tier.textColor }}
+      >
+        <span>{sponsor.name}</span>
+        {href && <ExternalLink className="size-3.5 opacity-80" aria-hidden="true" />}
+      </div>
+    </div>
+  );
+
+  return href ? (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Visit ${sponsor.name} website (opens in a new tab)`}
+      className="block h-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tape"
+    >
+      {plate}
+    </a>
+  ) : (
+    <div className="h-full">{plate}</div>
+  );
+}
+
+function CommunityPartnerCard({ partner }) {
+  const href = partner.websiteUrl || partner.website_url || partner.url || "";
+  const logo = partner.logoUrl || partner.logo_url || partner.logo || "";
+
+  const card = (
+    <div className="group relative flex h-full min-h-[145px] flex-col items-center justify-center overflow-hidden rounded-sm border border-[#c8b183]/35 bg-[linear-gradient(160deg,#221215_0%,#140b0d_100%)] px-6 py-6 text-center shadow-[0_14px_30px_-12px_rgba(0,0,0,0.85)] transition duration-300 hover:-translate-y-1.5 hover:border-[#ebd18a]/70">
+      <span aria-hidden className="absolute left-0 top-0 h-4 w-4 bg-[#c8b183]/80 [clip-path:polygon(0_0,100%_0,0_100%)]" />
+      <span aria-hidden className="absolute right-0 top-0 h-4 w-4 bg-[#c8b183]/80 [clip-path:polygon(0_0,100%_0,100%_100%)]" />
+      <span className="mb-2 inline-flex items-center gap-1 font-display text-[10px] uppercase tracking-[0.22em] text-[#c8b183]">
+        <Building2 className="size-3" aria-hidden="true" /> Partner Institution / Org
+      </span>
+      {logo ? (
+        <img
+          src={logo}
+          alt={partner.name}
+          loading="lazy"
+          className="h-12 w-auto max-w-[155px] object-contain"
+        />
+      ) : (
+        <span className="font-serif text-xl text-[#f2e8d5]">{partner.name}</span>
+      )}
+      <div className="mt-2.5 flex items-center gap-1.5 text-sm font-medium text-chalk">
+        <span>{partner.name}</span>
+        {href && <ExternalLink className="size-3.5 text-tape" aria-hidden="true" />}
+      </div>
+    </div>
+  );
+
+  return href ? (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Visit ${partner.name} website (opens in a new tab)`}
+      className="block h-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tape"
+    >
+      {card}
+    </a>
+  ) : (
+    <div className="h-full">{card}</div>
+  );
+}
 
 export default function Sponsors() {
   const { sponsors } = useBootstrap();
+  const list = sponsors || [];
 
-  const grouped = SPONSOR_TIERS.map((tier) => ({
+  const sponsorGroups = METALLIC_TIERS.map((tier) => ({
     ...tier,
-    items: (sponsors || []).filter(
-      (s) => String(s.tier || "COMMUNITY_PARTNER").toUpperCase() === tier.key
-    ),
+    items: list.filter((s) => String(s.tier || "").toUpperCase() === tier.key),
   })).filter((g) => g.items.length > 0);
+
+  const communityPartners = list.filter(
+    (s) => String(s.tier || "COMMUNITY_PARTNER").toUpperCase() === "COMMUNITY_PARTNER"
+  );
 
   return (
     <section id="sponsors" className="relative overflow-hidden bg-ink py-24 md:py-32">
@@ -35,63 +198,50 @@ export default function Sponsors() {
             </span>
           </div>
           <h2 className="mt-5 font-serif text-[clamp(3rem,8vw,5.5rem)] leading-[0.95] tracking-tight text-[#ece3d6]">
-            Sponsors & Partners
+            Sponsors
           </h2>
           <p className="mt-5 max-w-2xl font-sans text-base leading-relaxed text-[#ece3d6]/65">
-            We are proud to partner with visionary organizations and communities supporting the next generation of builders.
+            Engraved in honour of the industry leaders powering Moriarty Hackathon. Click any plaque to visit their website.
           </p>
 
           <div className="mt-14 space-y-12">
-            {grouped.map((group) => (
+            {sponsorGroups.map((group) => (
               <div key={group.key}>
-                <h3 className="mb-5 font-display text-sm uppercase tracking-[0.25em] text-[#c8b183]">
-                  {group.label}
+                <h3 className="mb-5 font-display text-sm uppercase tracking-[0.28em] text-[#e5cb85]">
+                  {group.title}
                 </h3>
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                  {group.items.map((s) => {
-                    const href = s.websiteUrl || s.website_url || s.url || "";
-                    const logo = s.logoUrl || s.logo_url || s.logo || "";
-                    const content = (
-                      <div
-                        className={`flex h-full flex-col items-center justify-center gap-3 rounded-sm border p-6 text-center transition hover:-translate-y-1 ${TIER_STYLES[group.key]}`}
-                      >
-                        {logo ? (
-                          <img
-                            src={logo}
-                            alt={s.name}
-                            loading="lazy"
-                            className="h-14 w-auto max-w-[160px] object-contain"
-                          />
-                        ) : (
-                          <span className="font-display text-lg">{s.name}</span>
-                        )}
-                        <div className="flex items-center gap-1.5 text-sm font-medium text-chalk">
-                          <span>{s.name}</span>
-                          {href && <ExternalLink className="size-3.5 text-muted" aria-hidden="true" />}
-                        </div>
-                      </div>
-                    );
-
-                    return href ? (
-                      <a
-                        key={s.id}
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block h-full"
-                      >
-                        {content}
-                      </a>
-                    ) : (
-                      <div key={s.id} className="h-full">
-                        {content}
-                      </div>
-                    );
-                  })}
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {group.items.map((s) => (
+                    <MetallicPlateCard key={s.id} sponsor={s} tier={group} />
+                  ))}
                 </div>
               </div>
             ))}
           </div>
+
+          {/* Separate Community Partners Section (Institutions & Organisations, NOT Sponsors) */}
+          {communityPartners.length > 0 && (
+            <div className="mt-20 border-t border-[#c8b183]/20 pt-16">
+              <div className="flex items-center gap-4">
+                <span aria-hidden className="h-px w-10 bg-[#c8b183]/60" />
+                <span className="font-display text-xs uppercase tracking-[0.28em] text-[#c8b183]">
+                  Partner Institutions & Organizations
+                </span>
+              </div>
+              <h3 className="mt-3 font-serif text-[clamp(2.2rem,5vw,3.5rem)] leading-tight text-[#ece3d6]">
+                Community Partners
+              </h3>
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#ece3d6]/65">
+                Student clubs, colleges, and tech communities collaborating with us to bring innovators together.
+              </p>
+
+              <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {communityPartners.map((partner) => (
+                  <CommunityPartnerCard key={partner.id} partner={partner} />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </Container>
     </section>

@@ -76,7 +76,8 @@ function IntroVideo({ videoRef, play, onReveal, onDone }) {
     }}
   />
       {play && !fading && <button type="button" className="intro-skip" onClick={reveal}>
-          Skip intro
+          <span>Skip Intro</span>
+          <span aria-hidden="true">»</span>
         </button>}
     </motion.div>;
 }

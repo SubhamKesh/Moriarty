@@ -34,13 +34,17 @@
 .hero-copy h1 em { color: #b9a18a; font-weight: 400; }
 .hero-description { color: rgba(232,216,197,.61); font-size: 13px; letter-spacing: .025em; margin: 14px 0 22px; }
 .hero-buttons { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-.button { min-height: 44px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; gap: 16px; font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; transition: transform .2s ease, background .2s ease, border-color .2s ease; }
+.button { position: relative; min-height: 48px; padding: 0 24px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; font-family: 'Special Elite', 'Courier New', monospace; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; border-radius: 2px; transition: transform .22s ease, background .22s ease, border-color .22s ease, box-shadow .22s ease; }
+.button::before, .button::after { content: ''; position: absolute; width: 8px; height: 8px; border-color: #d9c46a; pointer-events: none; transition: width .22s ease, height .22s ease; }
+.button::before { top: 3px; left: 3px; border-top: 1.5px solid #d9c46a; border-left: 1.5px solid #d9c46a; }
+.button::after { bottom: 3px; right: 3px; border-bottom: 1.5px solid #d9c46a; border-right: 1.5px solid #d9c46a; }
 .button:hover { transform: translateY(-2px); }
-.button-primary { background: #741319; border: 1px solid #8d242a; color: #f1e6d8; }
-.button-primary:hover { background: #941e26; }
-.button-primary span { font-size: 15px; }
-.button-secondary { border: 1px solid rgba(232,216,197,.38); color: #e8d8c5; }
-.button-secondary:hover { border-color: #b34a4f; background: rgba(101,16,16,.2); }
+.button:hover::before, .button:hover::after { width: 12px; height: 12px; }
+.button-primary { background: linear-gradient(160deg, #9c1721 0%, #6e0e15 58%, #47070c 100%); border: 1.5px solid #c8b183; color: #f7efe1; box-shadow: 0 8px 24px -6px rgba(193, 18, 31, .65), inset 0 1px 0 rgba(255, 232, 185, .35); }
+.button-primary:hover { background: linear-gradient(160deg, #b81d29 0%, #831119 58%, #59090f 100%); border-color: #f0d78c; box-shadow: 0 12px 28px -6px rgba(255, 59, 71, .75), inset 0 1px 0 rgba(255, 240, 200, .5); }
+.button-primary span { font-size: 15px; color: #f0d78c; }
+.button-secondary { background: linear-gradient(160deg, rgba(28, 19, 16, .88) 0%, rgba(14, 10, 11, .92) 100%); border: 1.5px solid rgba(200, 177, 131, .65); color: #efe3cf; box-shadow: 0 8px 22px -10px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(200, 177, 131, .16); }
+.button-secondary:hover { border-color: #f0d78c; background: linear-gradient(160deg, rgba(78, 16, 22, .65) 0%, rgba(20, 12, 14, .92) 100%); color: #fff8ea; box-shadow: 0 10px 24px -8px rgba(193, 18, 31, .45); }
 .scroll-cue { position: absolute; bottom: 23px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; color: rgba(232,216,197,.42); font-size: 8px; letter-spacing: .2em; white-space: nowrap; }
 .scroll-cue i { color: #a62a31; font-style: normal; font-size: 18px; animation: nudge 1.8s ease-in-out infinite; }
 @keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
@@ -98,12 +102,25 @@ html[data-hero-intro='playing'] :is(.navbar, .site-header, .site-nav, header[rol
 .intro-overlay { position: absolute; inset: 0; z-index: 0; background: #000; }
 .intro-video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .intro-skip {
-  position: absolute; right: 22px; bottom: 22px; padding: 10px 16px;
-  font: 600 10px/1 'DM Sans', Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase;
-  color: rgba(232,216,197,.8); background: rgba(8,8,8,.45); border: 1px solid rgba(232,216,197,.35);
-  cursor: pointer; transition: background .2s ease, border-color .2s ease, color .2s ease;
+  position: fixed; right: 26px; bottom: 26px; z-index: 1200;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 13px 22px; border-radius: 3px;
+  font-family: 'Special Elite', 'DM Sans', monospace; font-size: 13px; font-weight: 700;
+  letter-spacing: .16em; text-transform: uppercase;
+  color: #fff6e5;
+  background: linear-gradient(135deg, rgba(145, 20, 29, .95) 0%, rgba(74, 9, 14, .96) 100%);
+  border: 1.5px solid #ebd18a;
+  box-shadow: 0 0 0 3px rgba(12, 12, 14, .65), 0 8px 26px rgba(193, 18, 31, .65);
+  cursor: pointer;
+  transition: transform .2s ease, background .2s ease, box-shadow .2s ease, border-color .2s ease;
 }
-.intro-skip:hover { background: rgba(101,16,16,.55); border-color: #9d282d; color: #fff; }
+.intro-skip:hover {
+  transform: translateY(-2px) scale(1.03);
+  background: linear-gradient(135deg, #b81d29 0%, #6d0e15 100%);
+  border-color: #fff0bd;
+  box-shadow: 0 0 0 3px rgba(12, 12, 14, .75), 0 10px 32px rgba(255, 59, 71, .8);
+  color: #ffffff;
+}
 
 /* ---------- preloader: one Sherlock quote on black (max 2s) while the intro video buffers ---------- */
 .preloader {
