@@ -9,12 +9,14 @@ import PaymentSettingsPanel from "./panels/PaymentSettingsPanel";
 import UserProfilesPanel from "./panels/UserProfilesPanel";
 import JudgeControlPanel from "./panels/JudgeControlPanel";
 import SectionsAuditPanel from "./panels/SectionsAuditPanel";
+import GalleryPanel from "@/modules/adminDashboard/panels/GalleryPanel";
 
 const SUPER_PANEL_MAP = {
   staff_management: StaffManagementPanel,
   payment_settings: PaymentSettingsPanel,
   user_profiles: UserProfilesPanel,
   judge_control: JudgeControlPanel,
+  gallery: GalleryPanel,
   sections_audit: SectionsAuditPanel,
 };
 

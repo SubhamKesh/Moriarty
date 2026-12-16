@@ -12,6 +12,7 @@ import FaqPage from "@/modules/public/FaqPage";
 import NoticesPage from "@/modules/public/NoticesPage";
 import TermsPage from "@/modules/public/TermsPage";
 import HowToReachPage from "@/modules/public/HowToReachPage";
+import GalleryPage from "@/modules/public/GalleryPage";
 import ChapterOrganisersPage from "@/modules/public/ChapterOrganisersPage";
 
 import LoginPage from "@/modules/auth/LoginPage";
@@ -57,6 +58,7 @@ export default function App() {
                 <Route path="/notices" element={<NoticesPage />} />
                 <Route path="/terms" element={<TermsPage />} />
                 <Route path="/how-to-reach" element={<HowToReachPage />} />
+                <Route path="/gallery" element={<GalleryPage />} />
 
                 <Route
                   path="/login"
