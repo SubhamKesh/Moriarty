@@ -1,5 +1,4 @@
 import { registerAuthModule } from './auth/index.js';
-
 import { registerPublicCmsRoutes } from './publicCms/index.js';
 
 /**
