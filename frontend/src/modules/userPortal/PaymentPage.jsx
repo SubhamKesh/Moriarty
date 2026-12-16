@@ -4,8 +4,10 @@ import { Upload, TriangleAlert, CircleCheck, ArrowLeft } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
 import Modal from "@/components/ui/Modal";
+import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { api } from "@/lib/apiClient";
 import { uploadImageWebP } from "@/lib/cloudinaryUpload";
+import { validateRequired, validateUtr } from "@/lib/validation";
 import { useToast } from "@/components/ui/Toast";
 import { ParagraphText } from "@/lib/textFormat";
 import { buttonClasses } from "@/components/ui/buttonStyles";
@@ -19,9 +21,14 @@ export default function PaymentPage() {
   const [screenshotUrl, setScreenshotUrl] = useState("");
   const [utr, setUtr] = useState("");
   const [accountHolderName, setAccountHolderName] = useState("");
+  const [errors, setErrors] = useState({});
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [pendingModalOpen, setPendingModalOpen] = useState(false);
+
+  const clearError = (field) => {
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: "" } : prev));
+  };
 
   const loadInfo = useCallback(async () => {
     setLoading(true);
@@ -51,9 +58,10 @@ export default function PaymentPage() {
     try {
       const uploaded = await uploadImageWebP(file, { scope: "user", purpose: "payment_proof" });
       setScreenshotUrl(uploaded.url);
+      clearError("screenshotUrl");
       toast.success("Payment screenshot compressed (WebP) and uploaded.");
     } catch (err) {
-      toast.error(err.message || "Screenshot upload failed.");
+      setErrors((prev) => ({ ...prev, screenshotUrl: err.message || "Screenshot upload failed." }));
     } finally {
       setUploading(false);
     }
@@ -61,10 +69,16 @@ export default function PaymentPage() {
 
   const handleSubmitProof = async (e) => {
     e.preventDefault();
-    if (!screenshotUrl) {
-      toast.error("Please upload your payment screenshot first.");
+    const nextErrors = {
+      screenshotUrl: screenshotUrl ? "" : "Please upload your payment screenshot before submitting.",
+      utr: validateUtr(utr),
+      accountHolderName: validateRequired(accountHolderName, "Bank account holder name", 2),
+    };
+    if (nextErrors.screenshotUrl || nextErrors.utr || nextErrors.accountHolderName) {
+      setErrors(nextErrors);
       return;
     }
+    setErrors({});
     setSubmitting(true);
     try {
       await api.post("/payments/submit", {
@@ -108,16 +122,13 @@ export default function PaymentPage() {
             </div>
           ) : (
             <div className="mt-6 space-y-6">
-              {/* Summary */}
               <div className="rounded-sm border border-[#c8b183]/25 bg-board p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <p className="text-xs uppercase text-muted">
                       Track: {info?.track} · Members: {members.length || info?.teamSize || 1}
                     </p>
-                    <p className="mt-1 font-display text-2xl text-tape">
-                      Total Payable: ₹{totalAmount}
-                    </p>
+                    <p className="mt-1 font-display text-2xl text-tape">Total Payable: ₹{totalAmount}</p>
                     <p className="text-xs text-muted">(₹{feePerPerson} per person)</p>
                   </div>
                   <span className="rounded-sm border border-chalk/20 px-3 py-1 font-display text-xs uppercase text-chalk">
@@ -152,11 +163,7 @@ export default function PaymentPage() {
                         <p className="font-display text-sm text-tape">Scan Fixed-Amount UPI QR</p>
                         {qrUrl ? (
                           <div className="mt-4 inline-block rounded-sm bg-white p-3">
-                            <img
-                              src={qrUrl}
-                              alt={`UPI QR for ₹${totalAmount}`}
-                              className="h-56 w-56 object-contain"
-                            />
+                            <img src={qrUrl} alt={`UPI QR for ₹${totalAmount}`} className="h-56 w-56 object-contain" />
                           </div>
                         ) : (
                           <p className="mt-6 text-xs text-muted">QR image not uploaded yet.</p>
@@ -169,6 +176,7 @@ export default function PaymentPage() {
                       </div>
 
                       <form
+                        noValidate
                         onSubmit={handleSubmitProof}
                         className="space-y-4 rounded-sm border border-[#c8b183]/25 bg-board p-6"
                       >
@@ -177,22 +185,14 @@ export default function PaymentPage() {
                           <label className="mb-1 block text-xs uppercase text-muted">
                             Payment Screenshot * (Auto WebP)
                           </label>
-                          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-sm border border-dashed border-chalk/25 bg-ink px-4 py-4 text-xs text-chalk hover:border-tape">
+                          <label className={`flex cursor-pointer items-center justify-center gap-2 rounded-sm border border-dashed ${inputBorderClass(Boolean(errors.screenshotUrl))} bg-ink px-4 py-4 text-xs text-chalk`}>
                             <Upload className="size-4" />
                             {uploading ? "Uploading..." : screenshotUrl ? "Replace Screenshot" : "Upload Screenshot"}
-                            <input
-                              type="file"
-                              accept="image/*"
-                              onChange={handleScreenshotUpload}
-                              className="hidden"
-                            />
+                            <input type="file" accept="image/*" onChange={handleScreenshotUpload} className="hidden" />
                           </label>
+                          <FieldError message={errors.screenshotUrl} />
                           {screenshotUrl && (
-                            <img
-                              src={screenshotUrl}
-                              alt="Uploaded payment proof"
-                              className="mt-2 max-h-32 rounded-sm border border-chalk/15 object-contain"
-                            />
+                            <img src={screenshotUrl} alt="Uploaded payment proof" className="mt-2 max-h-32 rounded-sm border border-chalk/15 object-contain" />
                           )}
                         </div>
 
@@ -202,12 +202,15 @@ export default function PaymentPage() {
                           </label>
                           <input
                             type="text"
-                            required
                             value={utr}
-                            onChange={(e) => setUtr(e.target.value)}
+                            onChange={(e) => {
+                              setUtr(e.target.value);
+                              clearError("utr");
+                            }}
                             placeholder="12-digit UTR / Ref No."
-                            className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk"
+                            className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.utr))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
                           />
+                          <FieldError message={errors.utr} />
                         </div>
 
                         <div>
@@ -216,12 +219,15 @@ export default function PaymentPage() {
                           </label>
                           <input
                             type="text"
-                            required
                             value={accountHolderName}
-                            onChange={(e) => setAccountHolderName(e.target.value)}
+                            onChange={(e) => {
+                              setAccountHolderName(e.target.value);
+                              clearError("accountHolderName");
+                            }}
                             placeholder="Exact name on paying bank account"
-                            className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk"
+                            className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.accountHolderName))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
                           />
+                          <FieldError message={errors.accountHolderName} />
                         </div>
 
                         <button
@@ -241,11 +247,7 @@ export default function PaymentPage() {
         </Container>
       </main>
 
-      <Modal
-        open={pendingModalOpen}
-        onClose={() => setPendingModalOpen(false)}
-        title="Payment Proof Submitted"
-      >
+      <Modal open={pendingModalOpen} onClose={() => setPendingModalOpen(false)} title="Payment Proof Submitted">
         <div className="space-y-3 text-sm text-chalk/85">
           <p>
             Your payment status is now <strong className="text-tape">Pending Verification</strong>.
@@ -253,11 +255,7 @@ export default function PaymentPage() {
           <p className="text-muted">
             Manual verification takes approximately <strong>1 week</strong>. Once verified by our team, you will receive a confirmation email and your PPT upload portal will unlock automatically.
           </p>
-          <button
-            type="button"
-            onClick={() => setPendingModalOpen(false)}
-            className={buttonClasses("primary", "mt-2 w-full text-xs")}
-          >
+          <button type="button" onClick={() => setPendingModalOpen(false)} className={buttonClasses("primary", "mt-2 w-full text-xs")}>
             Got It
           </button>
         </div>

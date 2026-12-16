@@ -2,21 +2,35 @@ import { useState } from "react";
 import { Send } from "lucide-react";
 import Container from "@/components/ui/Container";
 import SectionHeading from "@/components/ui/SectionHeading";
+import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { api } from "@/lib/apiClient";
+import { validateEmail, validateRequired } from "@/lib/validation";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
 export default function ContactSection() {
   const toast = useToast();
   const [form, setForm] = useState({ name: "", email: "", subject: "", message: "" });
+  const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+
+  const update = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: "" } : prev));
+  };
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
-      toast.error("Please fill in your name, email, and message.");
+    const nextErrors = {
+      name: validateRequired(form.name, "Your name", 2),
+      email: validateEmail(form.email),
+      message: validateRequired(form.message, "Message", 10),
+    };
+    if (nextErrors.name || nextErrors.email || nextErrors.message) {
+      setErrors(nextErrors);
       return;
     }
+    setErrors({});
     setSubmitting(true);
     try {
       await api.post("/public/contact", form, { skipAuthRedirect: true });
@@ -39,6 +53,7 @@ export default function ContactSection() {
         />
 
         <form
+          noValidate
           onSubmit={onSubmit}
           className="mx-auto max-w-2xl space-y-4 rounded-sm border border-[#c8b183]/25 bg-board/80 p-6 md:p-8"
         >
@@ -49,12 +64,12 @@ export default function ContactSection() {
               </label>
               <input
                 type="text"
-                required
                 value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
+                onChange={(e) => update("name", e.target.value)}
+                className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.name))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
                 placeholder="Sherlock Holmes"
               />
+              <FieldError message={errors.name} />
             </div>
             <div>
               <label className="mb-1 block text-xs uppercase tracking-wider text-muted">
@@ -62,12 +77,12 @@ export default function ContactSection() {
               </label>
               <input
                 type="email"
-                required
                 value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
+                onChange={(e) => update("email", e.target.value)}
+                className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.email))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
                 placeholder="you@example.com"
               />
+              <FieldError message={errors.email} />
             </div>
           </div>
 
@@ -78,7 +93,7 @@ export default function ContactSection() {
             <input
               type="text"
               value={form.subject}
-              onChange={(e) => setForm({ ...form, subject: e.target.value })}
+              onChange={(e) => update("subject", e.target.value)}
               className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
               placeholder="Registration / Sponsorship / General query"
             />
@@ -89,13 +104,13 @@ export default function ContactSection() {
               Message *
             </label>
             <textarea
-              required
               rows={4}
               value={form.message}
-              onChange={(e) => setForm({ ...form, message: e.target.value })}
-              className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
-              placeholder="Write your question here..."
+              onChange={(e) => update("message", e.target.value)}
+              className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.message))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
+              placeholder="Write your question here (at least 10 characters)..."
             />
+            <FieldError message={errors.message} />
           </div>
 
           <button
