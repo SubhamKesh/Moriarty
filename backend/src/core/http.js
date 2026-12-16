@@ -1,6 +1,7 @@
 export const MAX_JSON_BODY_BYTES = 64 * 1024; // 64 KB
 export const SESSION_COOKIE_NAME = 'moriarty_sid';
 export const CSRF_COOKIE_NAME = 'moriarty_csrf';
+export const CSRF_COMPAT_COOKIE_NAME = 'csrf_token';
 
 export class AppError extends Error {
   /**
@@ -136,7 +137,7 @@ export function sendError(res, code, message, status = 400, details = null) {
   }
   const payload = JSON.stringify({
     ok: false,
-    data: null,
+    data: details !== null && details !== undefined ? details : null,
     error: errorObj,
     meta: null,
   });
@@ -235,7 +236,8 @@ function getCookieDefaults() {
 }
 
 /**
- * Set both HttpOnly session cookie (moriarty_sid) and readable CSRF cookie (moriarty_csrf).
+ * Set HttpOnly session cookie (moriarty_sid) and readable CSRF cookies
+ * (moriarty_csrf per backend contract + csrf_token for frontend apiClient compatibility).
  * @param {import('node:http').ServerResponse} res
  * @param {{ sid: string, csrfToken: string, maxAgeSeconds: number }} params
  */
@@ -257,10 +259,18 @@ export function setSessionCookies(res, { sid, csrfToken, maxAgeSeconds }) {
       maxAge: maxAgeSeconds,
     })
   );
+  appendSetCookie(
+    res,
+    serializeCookie(CSRF_COMPAT_COOKIE_NAME, csrfToken, {
+      ...defaults,
+      httpOnly: false,
+      maxAge: maxAgeSeconds,
+    })
+  );
 }
 
 /**
- * Clear both session and CSRF cookies.
+ * Clear session and CSRF cookies.
  * @param {import('node:http').ServerResponse} res
  */
 export function clearSessionCookies(res) {
@@ -278,6 +288,15 @@ export function clearSessionCookies(res) {
   appendSetCookie(
     res,
     serializeCookie(CSRF_COOKIE_NAME, '', {
+      ...defaults,
+      httpOnly: false,
+      maxAge: 0,
+      expires: epoch,
+    })
+  );
+  appendSetCookie(
+    res,
+    serializeCookie(CSRF_COMPAT_COOKIE_NAME, '', {
       ...defaults,
       httpOnly: false,
       maxAge: 0,

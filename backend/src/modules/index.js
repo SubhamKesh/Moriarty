@@ -1,3 +1,5 @@
+import { registerAuthModule } from './auth/index.js';
+
 import { registerPublicCmsRoutes } from './publicCms/index.js';
 
 /**
@@ -8,7 +10,7 @@ import { registerPublicCmsRoutes } from './publicCms/index.js';
  */
 export function registerModules(router) {
   // --- SOURAT MODULES ---
-  // Phase 2: registerAuthModule(router);
+  registerAuthModule(router);
   // Phase 3: registerUserPortalModule(router);
   // Phase 3: registerJudgePortalModule(router);
 
@@ -16,6 +18,4 @@ export function registerModules(router) {
   registerPublicCmsRoutes(router);
   // Phase 3: registerAdminCmsModule(router);
   // Phase 3: registerSuperAdminModule(router);
-
-  void router;
 }
