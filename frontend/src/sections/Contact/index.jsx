@@ -24,16 +24,26 @@ export default function ContactSection() {
     const nextErrors = {
       name: validateRequired(form.name, "Your name", 2),
       email: validateEmail(form.email),
+      subject: validateRequired(form.subject, "Subject", 3),
       message: validateRequired(form.message, "Message", 10),
     };
-    if (nextErrors.name || nextErrors.email || nextErrors.message) {
+    if (nextErrors.name || nextErrors.email || nextErrors.subject || nextErrors.message) {
       setErrors(nextErrors);
       return;
     }
     setErrors({});
     setSubmitting(true);
     try {
-      await api.post("/public/contact", form, { skipAuthRedirect: true });
+      await api.post(
+        "/public/inquiries",
+        {
+          senderName: form.name.trim(),
+          senderEmail: form.email.trim(),
+          subject: form.subject.trim(),
+          message: form.message.trim(),
+        },
+        { skipAuthRedirect: true }
+      );
       toast.success("Message dispatched! The organising team will reply via email.");
       setForm({ name: "", email: "", subject: "", message: "" });
     } catch (err) {
@@ -88,15 +98,16 @@ export default function ContactSection() {
 
           <div>
             <label className="mb-1 block text-xs uppercase tracking-wider text-muted">
-              Subject
+              Subject *
             </label>
             <input
               type="text"
               value={form.subject}
               onChange={(e) => update("subject", e.target.value)}
-              className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
+              className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.subject))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
               placeholder="Registration / Sponsorship / General query"
             />
+            <FieldError message={errors.subject} />
           </div>
 
           <div>
