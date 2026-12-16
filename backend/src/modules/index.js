@@ -1,3 +1,5 @@
+import { registerPublicCmsRoutes } from './publicCms/index.js';
+
 /**
  * Central module registration hub.
  * Keep Sourat's and Subham's module registrations in separate blocks to avoid merge conflicts.
@@ -11,7 +13,7 @@ export function registerModules(router) {
   // Phase 3: registerJudgePortalModule(router);
 
   // --- SUBHAM MODULES ---
-  // Phase 2: registerPublicCmsModule(router);
+  registerPublicCmsRoutes(router);
   // Phase 3: registerAdminCmsModule(router);
   // Phase 3: registerSuperAdminModule(router);
 
