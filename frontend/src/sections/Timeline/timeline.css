@@ -16,6 +16,7 @@
   height: 100svh;
   min-height: 30rem;
   overflow: hidden;
+  contain: layout paint;
   background: var(--tc-board);
 }
 
@@ -46,7 +47,7 @@
   inset: var(--tc-nav-h) 0 0 0;
   z-index: 1;
   overflow: hidden;
-  contain: paint;
+  contain: layout paint;
 }
 
 .tc-board {
@@ -55,7 +56,8 @@
   top: 0;
   transform-origin: 0 0; /* the camera maths assumes the board scales from its top-left corner */
   user-select: none;
-  /* will-change is set from JS, only while the section is on screen. */
+  will-change: transform;
+  backface-visibility: hidden;
 }
 
 .tc-cards {

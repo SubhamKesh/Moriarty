@@ -20,6 +20,29 @@ export async function handleSuperAdminUploadSign(req, res) {
   return sendOk(res, signed);
 }
 
+export async function handleGetPaymentSettings(req, res) {
+  const rows = await query(`SELECT * FROM payment_settings WHERE id = 1 LIMIT 1`);
+  if (!rows.length) throw new AppError('NOT_FOUND', 'Payment settings not initialized.', 404);
+  const r = rows[0];
+  return sendOk(res, {
+    isPaymentRequired: Boolean(r.is_payment_required),
+    portalEnabled: Boolean(r.is_payment_required),
+    hardwareFeePerPersonInr: r.hardware_fee_per_person_inr,
+    hardwareFee: r.hardware_fee_per_person_inr,
+    softwareFeePerPersonInr: r.software_fee_per_person_inr,
+    softwareFee: r.software_fee_per_person_inr,
+    upiId: r.upi_id || '',
+    payeeName: r.payee_name || 'Moriarty Hackathon',
+    confirmationEtaText: r.confirmation_eta_text,
+    confirmationEta: r.confirmation_eta_text,
+    instructionsText: r.instructions_text,
+    refundPolicyNote: r.refund_policy_note,
+    extraConfig: parseJsonField(r.extra_config_json, {}),
+    version: r.version,
+    updatedAt: r.updated_at,
+  });
+}
+
 export async function handleUpdatePaymentSettings(req, res) {
   const b = await readJsonBody(req);
 

@@ -49,7 +49,8 @@
 }
 .ts-desc { margin: 1.4rem 0 0; color: var(--m-muted); line-height: 1.9; }
 
-/* ---------- stacking layout (animation depends on these — unchanged) ---------- */
+/* ---------- stacking layout ---------- */
+.ts-stack { position: relative; }
 .ts-sticky { position: sticky; top: 0; display: flex; height: 100vh; align-items: flex-start; padding-top: 6rem; }
 .ts-list { display: grid; gap: 1.5rem; }
 

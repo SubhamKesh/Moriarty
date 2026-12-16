@@ -2,7 +2,10 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
+import PasswordInput from "@/components/ui/PasswordInput";
+import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { api } from "@/lib/apiClient";
+import { validateEmail, validateOtp, validatePassword } from "@/lib/validation";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
@@ -13,10 +16,21 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+
+  const clearError = (field) => {
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: "" } : prev));
+  };
 
   const requestOtp = async (e) => {
     e.preventDefault();
+    const emailErr = validateEmail(email);
+    if (emailErr) {
+      setErrors({ email: emailErr });
+      return;
+    }
+    setErrors({});
     setLoading(true);
     try {
       await api.post("/auth/forgot-password", { email: email.trim() }, { skipAuthRedirect: true });
@@ -31,10 +45,15 @@ export default function ForgotPasswordPage() {
 
   const resetPassword = async (e) => {
     e.preventDefault();
-    if (newPassword.length < 8) {
-      toast.error("New password must be at least 8 characters.");
+    const nextErrors = {
+      otp: validateOtp(otp, "Reset OTP"),
+      newPassword: validatePassword(newPassword, { requireStrength: true }),
+    };
+    if (nextErrors.otp || nextErrors.newPassword) {
+      setErrors(nextErrors);
       return;
     }
+    setErrors({});
     setLoading(true);
     try {
       await api.post(
@@ -63,18 +82,22 @@ export default function ForgotPasswordPage() {
             <h1 className="mt-2 font-display text-3xl text-chalk">Reset Password</h1>
 
             {step === "REQUEST" ? (
-              <form onSubmit={requestOtp} className="mt-6 space-y-4">
+              <form noValidate onSubmit={requestOtp} className="mt-6 space-y-4">
                 <div>
                   <label className="mb-1 block text-xs uppercase tracking-wider text-muted">
                     Registered Email
                   </label>
                   <input
                     type="email"
-                    required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      clearError("email");
+                    }}
+                    placeholder="you@example.com"
+                    className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.email))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
                   />
+                  <FieldError message={errors.email} />
                 </div>
                 <button
                   type="submit"
@@ -85,7 +108,7 @@ export default function ForgotPasswordPage() {
                 </button>
               </form>
             ) : (
-              <form onSubmit={resetPassword} className="mt-6 space-y-4">
+              <form noValidate onSubmit={resetPassword} className="mt-6 space-y-4">
                 <div>
                   <label className="mb-1 block text-xs uppercase tracking-wider text-muted">
                     6-Digit OTP
@@ -94,23 +117,27 @@ export default function ForgotPasswordPage() {
                     type="text"
                     inputMode="numeric"
                     maxLength={6}
-                    required
                     value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                    className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-center font-display text-xl tracking-[0.35em] text-chalk"
+                    onChange={(e) => {
+                      setOtp(e.target.value.replace(/\D/g, ""));
+                      clearError("otp");
+                    }}
+                    placeholder="000000"
+                    className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.otp))} bg-ink px-3.5 py-2.5 text-center font-display text-xl tracking-[0.35em] text-chalk focus:outline-none`}
                   />
+                  <FieldError message={errors.otp} />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs uppercase tracking-wider text-muted">
-                    New Password (min 8 chars)
+                    New Password (min 8 chars, letters & numbers)
                   </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
+                  <PasswordInput
                     value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk"
+                    onChange={(e) => {
+                      setNewPassword(e.target.value);
+                      clearError("newPassword");
+                    }}
+                    error={errors.newPassword}
                   />
                 </div>
                 <button

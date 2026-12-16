@@ -3,7 +3,10 @@ import { Link, useNavigate } from "react-router-dom";
 import { UserPlus, MailCheck, RefreshCw } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
+import PasswordInput from "@/components/ui/PasswordInput";
+import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { api } from "@/lib/apiClient";
+import { validateConfirmPassword, validateEmail, validateOtp, validatePassword } from "@/lib/validation";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
@@ -18,6 +21,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [otp, setOtp] = useState("");
+  const [errors, setErrors] = useState({});
   const [cooldown, setCooldown] = useState(0);
   const [loading, setLoading] = useState(false);
 
@@ -27,23 +31,25 @@ export default function RegisterPage() {
     return () => window.clearInterval(id);
   }, [cooldown]);
 
+  const clearError = (field) => {
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: "" } : prev));
+  };
+
   const handleSignup = async (e) => {
     e.preventDefault();
-    if (password.length < 8) {
-      toast.error("Password must be at least 8 characters.");
+    const nextErrors = {
+      email: validateEmail(email),
+      password: validatePassword(password, { requireStrength: true }),
+      confirmPassword: validateConfirmPassword(password, confirmPassword),
+    };
+    if (nextErrors.email || nextErrors.password || nextErrors.confirmPassword) {
+      setErrors(nextErrors);
       return;
     }
-    if (password !== confirmPassword) {
-      toast.error("Passwords do not match.");
-      return;
-    }
+    setErrors({});
     setLoading(true);
     try {
-      await api.post(
-        "/auth/register",
-        { email: email.trim(), password },
-        { skipAuthRedirect: true }
-      );
+      await api.post("/auth/register", { email: email.trim(), password }, { skipAuthRedirect: true });
       toast.success("Verification OTP sent to your email!");
       setStep("OTP");
       setCooldown(60);
@@ -56,6 +62,12 @@ export default function RegisterPage() {
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
+    const otpErr = validateOtp(otp, "Email OTP");
+    if (otpErr) {
+      setErrors({ otp: otpErr });
+      return;
+    }
+    setErrors({});
     setLoading(true);
     try {
       const res = await api.post(
@@ -99,43 +111,50 @@ export default function RegisterPage() {
             </h1>
 
             {step === "SIGNUP" ? (
-              <form onSubmit={handleSignup} className="mt-6 space-y-4">
+              <form noValidate onSubmit={handleSignup} className="mt-6 space-y-4">
                 <div>
                   <label className="mb-1 block text-xs uppercase tracking-wider text-muted">
                     Email Address
                   </label>
                   <input
                     type="email"
-                    required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      clearError("email");
+                    }}
                     placeholder="you@college.edu"
-                    className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
+                    aria-invalid={Boolean(errors.email)}
+                    className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.email))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
                   />
+                  <FieldError message={errors.email} />
                 </div>
+
                 <div>
                   <label className="mb-1 block text-xs uppercase tracking-wider text-muted">
-                    Password (min 8 chars)
+                    Password (min 8 chars, letters & numbers)
                   </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
+                  <PasswordInput
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearError("password");
+                    }}
+                    error={errors.password}
                   />
                 </div>
+
                 <div>
                   <label className="mb-1 block text-xs uppercase tracking-wider text-muted">
                     Confirm Password
                   </label>
-                  <input
-                    type="password"
-                    required
+                  <PasswordInput
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      clearError("confirmPassword");
+                    }}
+                    error={errors.confirmPassword}
                   />
                 </div>
 
@@ -158,24 +177,29 @@ export default function RegisterPage() {
                 </div>
               </form>
             ) : (
-              <form onSubmit={handleVerifyOtp} className="mt-6 space-y-4">
+              <form noValidate onSubmit={handleVerifyOtp} className="mt-6 space-y-4">
                 <p className="text-sm text-muted">
                   We sent a 6-digit verification code to <strong className="text-chalk">{email}</strong>.
                 </p>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  required
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                  placeholder="000000"
-                  className="w-full rounded-sm border border-chalk/20 bg-ink px-4 py-3 text-center font-display text-2xl tracking-[0.4em] text-chalk focus:border-tape focus:outline-none"
-                />
+                <div>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => {
+                      setOtp(e.target.value.replace(/\D/g, ""));
+                      clearError("otp");
+                    }}
+                    placeholder="000000"
+                    className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.otp))} bg-ink px-4 py-3 text-center font-display text-2xl tracking-[0.4em] text-chalk focus:outline-none`}
+                  />
+                  <FieldError message={errors.otp} />
+                </div>
 
                 <button
                   type="submit"
-                  disabled={loading || otp.length < 6}
+                  disabled={loading}
                   className={buttonClasses("primary", "w-full gap-2 disabled:opacity-60")}
                 >
                   <MailCheck className="size-4" />
@@ -194,7 +218,10 @@ export default function RegisterPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setStep("SIGNUP")}
+                    onClick={() => {
+                      setStep("SIGNUP");
+                      setErrors({});
+                    }}
                     className="text-muted hover:text-chalk"
                   >
                     Change email

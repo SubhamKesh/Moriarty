@@ -4,35 +4,55 @@ import { logAdminAudit, parsePagination } from '../adminCms/adminCms.helpers.js'
 
 export async function handleListSections(req, res) {
   const rows = await query(`SELECT * FROM site_sections ORDER BY sort_order ASC, section_key ASC`);
-  return sendOk(res, rows);
+  return sendOk(
+    res,
+    rows.map((r) => ({
+      sectionKey: r.section_key,
+      key: r.section_key,
+      displayName: r.display_name,
+      label: r.display_name,
+      isVisible: Boolean(r.is_visible),
+      sortOrder: r.sort_order,
+      updatedAt: r.updated_at,
+    }))
+  );
 }
 
 export async function handleUpdateSections(req, res) {
   const b = await readJsonBody(req);
-  if (!Array.isArray(b.sections) || b.sections.length === 0) {
+  const list = Array.isArray(b.sections) ? b.sections : Array.isArray(b.items) ? b.items : [];
+  if (list.length === 0) {
     throw new AppError('VALIDATION_ERROR', 'sections array is required.', 400);
   }
 
   await withTransaction(async (conn) => {
-    for (const s of b.sections) {
-      const key = typeof s.sectionKey === 'string' ? s.sectionKey.trim() : '';
-      if (!key || typeof s.isVisible !== 'boolean' || !Number.isInteger(s.sortOrder) || s.sortOrder < 0) {
-        throw new AppError('VALIDATION_ERROR', 'Each section requires sectionKey, boolean isVisible, and non-negative sortOrder.', 400);
+    for (let i = 0; i < list.length; i += 1) {
+      const s = list[i];
+      const key = String(s.sectionKey ?? s.section_key ?? s.key ?? '').trim();
+      const isVisible = Boolean(s.isVisible ?? s.is_visible ?? true);
+      const sortOrder = Number.isInteger(s.sortOrder)
+        ? s.sortOrder
+        : Number.isInteger(s.sort_order)
+          ? s.sort_order
+          : i;
+
+      if (!key) {
+        throw new AppError('VALIDATION_ERROR', 'Each section requires sectionKey.', 400);
       }
       await conn.execute(
         `UPDATE site_sections SET is_visible = ?, sort_order = ?, updated_by = ? WHERE section_key = ?`,
-        [s.isVisible ? 1 : 0, s.sortOrder, req.user.id, key]
+        [isVisible ? 1 : 0, sortOrder, req.user.id, key]
       );
     }
 
     await logAdminAudit(conn, req, {
       sectionKey: 'site_settings',
       action: 'UPDATE_SECTIONS',
-      afterSnapshot: { count: b.sections.length },
+      afterSnapshot: { count: list.length },
     });
   });
 
-  return sendOk(res, { updated: b.sections.length });
+  return sendOk(res, { updated: list.length });
 }
 
 export async function handleListAuditLogs(req, res) {

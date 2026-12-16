@@ -8,14 +8,17 @@ import {
   fitZoom,
   focusCenter
 } from "./layout";
+
 gsap.registerPlugin(ScrollTrigger);
+
 const PL = THREAD.pathLength;
 const GL = THREAD.glowLength;
+
 function planTimeline(n) {
   const beat = TIMING.travel + TIMING.dwell;
   const stepStart = new Array(n).fill(0);
   for (let i = 1; i < n; i++) stepStart[i] = TIMING.firstDwell + (i - 1) * beat;
-  const arrive = (i) => i === 0 ? 0 : stepStart[i] + TIMING.travel;
+  const arrive = (i) => (i === 0 ? 0 : stepStart[i] + TIMING.travel);
   const lastArrive = n > 1 ? arrive(n - 1) : TIMING.firstDwell;
   const zoomStart = lastArrive + TIMING.lastDwell;
   const zoomEnd = zoomStart + TIMING.zoomOut;
@@ -28,6 +31,7 @@ function planTimeline(n) {
   rests.push(total);
   return { stepStart, arrive, zoomStart, zoomEnd, total, rests };
 }
+
 function useBoardCamera(rootRef, layout, { enabled, lite }) {
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -43,6 +47,7 @@ function useBoardCamera(rootRef, layout, { enabled, lite }) {
     };
   }, [rootRef, layout, enabled, lite]);
 }
+
 function build(root, layout, lite) {
   const q = gsap.utils.selector(root);
   const stage = q(".tc-stage")[0];
@@ -64,6 +69,7 @@ function build(root, layout, lite) {
   const glow = (id) => q(`[data-thread="${id}"] .tc-glow`);
   const junction = (id) => q(`[data-thread="${id}"] .tc-junction`);
   const all = placements.map((p) => p.index);
+
   let vw = 0;
   let camH = 0;
   const measure = () => {
@@ -71,17 +77,24 @@ function build(root, layout, lite) {
     camH = camera.clientHeight;
   };
   measure();
+
   const closeZ = (i) => closeZoom(at(i), vw, camH, mode);
   const fitZ = () => fitZoom(layout, vw, camH);
   const focusX = (i) => focusCenter(at(i), closeZ(i), vw, mode).x;
   const focusY = (i) => focusCenter(at(i), closeZ(i), vw, mode).y;
+
+  // Promote the board layer once up front to avoid mid-scroll compositor hitches
+  board.style.willChange = "transform";
+  board.style.backfaceVisibility = "hidden";
+
   const cam = { cx: focusX(0), cy: focusY(0), z: closeZ(0) };
   const apply = () => {
     const tx = vw / 2 - cam.cx * cam.z;
     const ty = camH / 2 - cam.cy * cam.z;
-    board.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${cam.z.toFixed(4)})`;
+    board.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${cam.z})`;
   };
   apply();
+
   gsap.set(all.slice(1).flatMap(card), { opacity: FOCUS.upcomingOpacity });
   gsap.set(all.flatMap((i) => [...partA(i), ...partB(i)]), { opacity: 0, y: 12 });
   gsap.set(all.flatMap(pin), { scale: 0, opacity: 0, transformOrigin: "50% 50%" });
@@ -89,18 +102,25 @@ function build(root, layout, lite) {
     [...threads, ...web].flatMap((t) => junction(t.id)),
     { opacity: 0 }
   );
+
   const intro = gsap.timeline({ paused: true });
-  intro.to(pin(0), { opacity: 1, scale: 1.5, duration: 0.15, ease: "power2.out" }, 0.1).to(pin(0), { scale: 1, duration: 0.35, ease: "back.out(3)" }, 0.25).to(partA(0), { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, 0.25).to(partB(0), { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, 0.5);
+  intro
+    .to(pin(0), { opacity: 1, scale: 1.5, duration: 0.15, ease: "power2.out" }, 0.1)
+    .to(pin(0), { scale: 1, duration: 0.35, ease: "back.out(3)" }, 0.25)
+    .to(partA(0), { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, 0.25)
+    .to(partB(0), { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, 0.5);
+
   ScrollTrigger.create({
     trigger: stage,
     start: "top 75%",
     onEnter: () => void intro.play(),
     onLeaveBack: () => void intro.reverse()
   });
+
   const plan = planTimeline(n);
   const scrollScreens = plan.total * SCROLL.screensPerUnit * (lite ? SCROLL.liteFactor : 1);
-  const restProgress = plan.rests.map((t) => t / plan.total);
   const arrivals = all.map((i) => plan.arrive(i));
+
   const tl = gsap.timeline({
     defaults: { ease: "none" },
     scrollTrigger: {
@@ -108,16 +128,9 @@ function build(root, layout, lite) {
       start: "top top",
       end: () => `+=${Math.round(window.innerHeight * scrollScreens)}`,
       pin: true,
-      anticipatePin: SCROLL.anticipatePin,
-      scrub: lite ? SCROLL.liteScrub : SCROLL.scrub,
-      invalidateOnRefresh: true,
-      // re-evaluates the function-based camera values after a resize
-      // Gentle snap to the nearest clue once scrolling stops. Native scrolling is never intercepted.
-      snap: { snapTo: restProgress, ...SCROLL.snap },
-      // The board only gets its own compositor layer while the section is actually on screen.
-      onToggle: (self) => {
-        board.style.willChange = self.isActive ? "transform" : "auto";
-      }
+      anticipatePin: 1,
+      scrub: lite ? 0.65 : 1.15,
+      invalidateOnRefresh: true
     },
     onUpdate: () => {
       apply();
@@ -130,9 +143,11 @@ function build(root, layout, lite) {
       }
     }
   });
+
   tl.set(cam, { cx: () => focusX(0), cy: () => focusY(0), z: () => closeZ(0) }, 0);
   if (hint.length) tl.to(hint, { opacity: 0, duration: 0.3 }, 0.1);
   const dip = lite ? 0.92 : CAMERA.travelDip;
+
   for (let i = 1; i < n; i++) {
     const t0 = plan.stepStart[i];
     const route = threads[i - 1];
@@ -199,6 +214,7 @@ function build(root, layout, lite) {
       t0 + T * 0.7
     );
   }
+
   const zs = plan.zoomStart;
   const last = n - 1;
   tl.fromTo(
@@ -213,6 +229,7 @@ function build(root, layout, lite) {
     { z: () => fitZ(), duration: TIMING.zoomOut, ease: "power2.inOut" },
     zs
   );
+
   const visited = all.slice(0, last).flatMap(card);
   if (visited.length)
     tl.fromTo(
@@ -221,6 +238,7 @@ function build(root, layout, lite) {
       { opacity: 1, duration: 0.7, stagger: 0.05, ease: "power1.out" },
       zs + 0.2
     );
+
   web.forEach((t, k) => {
     const start = zs + 0.35 + k * TIMING.webStagger;
     tl.fromTo(
@@ -238,6 +256,7 @@ function build(root, layout, lite) {
     if (t.junction)
       tl.fromTo(junction(t.id), { opacity: 0 }, { opacity: 1, duration: 0.2 }, start + 0.3);
   });
+
   if (mode === "portrait" && FOCUS.hideDescriptionInPortraitOverview) {
     tl.fromTo(
       all.flatMap(partB),
@@ -246,19 +265,21 @@ function build(root, layout, lite) {
       zs + TIMING.zoomOut * 0.45
     );
   }
+
   tl.set({}, {}, plan.total);
+
   const onRefreshInit = () => measure();
   const onRefresh = () => apply();
   ScrollTrigger.addEventListener("refreshInit", onRefreshInit);
   ScrollTrigger.addEventListener("refresh", onRefresh);
+
   return () => {
     ScrollTrigger.removeEventListener("refreshInit", onRefreshInit);
     ScrollTrigger.removeEventListener("refresh", onRefresh);
     board.style.transform = "";
     board.style.willChange = "";
+    board.style.backfaceVisibility = "";
   };
 }
-export {
-  planTimeline,
-  useBoardCamera
-};
+
+export { planTimeline, useBoardCamera };

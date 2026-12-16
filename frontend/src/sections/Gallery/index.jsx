@@ -1,8 +1,12 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Play } from "lucide-react";
 import Container from "@/components/ui/Container";
 import SectionHeading from "@/components/ui/SectionHeading";
 import Modal from "@/components/ui/Modal";
 import { useBootstrap } from "@/context/BootstrapContext";
+import { parseYouTubeUrl } from "@/lib/youtube";
+import { buttonClasses } from "@/components/ui/buttonStyles";
 
 export default function GallerySection() {
   const { gallery } = useBootstrap();
@@ -10,51 +14,94 @@ export default function GallerySection() {
 
   if (!gallery || gallery.length === 0) return null;
 
+  const selectedYt = selected?.youtubeUrl ? parseYouTubeUrl(selected.youtubeUrl) : null;
+
   return (
     <section id="gallery" className="bg-board py-24">
       <Container>
         <SectionHeading
           eyebrow="Evidence Locker"
           title="Event Gallery"
-          subtitle="Moments captured from past editions and campus build nights."
+          subtitle="Photos and highlight videos captured from Moriarty Hackathon."
         />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {gallery.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSelected(item)}
-              className="group relative overflow-hidden rounded-sm border border-[#c8b183]/20 bg-ink text-left focus-visible:outline-2 focus-visible:outline-tape"
-            >
-              <img
-                src={item.imageUrl || item.image_url || item.url}
-                alt={item.caption || "Event photo"}
-                loading="lazy"
-                className="aspect-[4/3] w-full object-cover transition duration-300 group-hover:scale-105"
-              />
-              {item.caption && (
-                <div className="bg-ink/90 px-4 py-2.5 text-xs text-muted group-hover:text-chalk">
-                  {item.caption}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {gallery.slice(0, 6).map((item) => {
+            const isVideo =
+              String(item.mediaType || "").toUpperCase() === "VIDEO" || Boolean(item.youtubeUrl);
+            const yt = isVideo ? parseYouTubeUrl(item.youtubeUrl) : null;
+            const thumb =
+              item.thumbnailUrl || item.imageUrl || item.image_url || item.url || yt?.defaultThumb || "";
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSelected(item)}
+                className="group relative overflow-hidden rounded-sm border border-[#c8b183]/20 bg-ink text-left focus-visible:outline-2 focus-visible:outline-tape"
+              >
+                <div className="relative aspect-[16/10] w-full overflow-hidden">
+                  {thumb && (
+                    <img
+                      src={thumb}
+                      alt={item.title || item.caption || "Event media"}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                    />
+                  )}
+                  {isVideo && (
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/35">
+                      <span className="grid size-11 place-items-center rounded-full bg-evidence text-chalk shadow-lg">
+                        <Play className="ml-0.5 size-5 fill-current" />
+                      </span>
+                    </span>
+                  )}
                 </div>
-              )}
-            </button>
-          ))}
+                {(item.title || item.caption) && (
+                  <div className="bg-ink/90 px-4 py-3">
+                    {item.title && <p className="font-display text-sm text-chalk">{item.title}</p>}
+                    {item.caption && <p className="mt-0.5 line-clamp-2 text-xs text-muted">{item.caption}</p>}
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-10 text-center">
+          <Link to="/gallery" className={buttonClasses("ghost", "text-xs")}>
+            Open Full Gallery
+          </Link>
         </div>
       </Container>
 
       <Modal
         open={Boolean(selected)}
         onClose={() => setSelected(null)}
-        title={selected?.caption || "Event Photo"}
+        title={selected?.title || selected?.caption || "Event Media"}
         maxWidth="max-w-3xl"
       >
         {selected && (
-          <img
-            src={selected.imageUrl || selected.image_url || selected.url}
-            alt={selected.caption || "Event photo"}
-            className="max-h-[70vh] w-full rounded-sm object-contain"
-          />
+          <div className="space-y-3">
+            {selectedYt ? (
+              <div className="aspect-video w-full overflow-hidden rounded-sm bg-black">
+                <iframe
+                  src={selectedYt.embedUrl}
+                  title={selected.title || "YouTube video"}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="h-full w-full"
+                />
+              </div>
+            ) : (
+              <img
+                src={selected.imageUrl || selected.image_url || selected.url}
+                alt={selected.title || selected.caption || "Event photo"}
+                className="max-h-[70vh] w-full rounded-sm object-contain"
+              />
+            )}
+            {selected.caption && <p className="text-sm text-muted">{selected.caption}</p>}
+          </div>
         )}
       </Modal>
     </section>

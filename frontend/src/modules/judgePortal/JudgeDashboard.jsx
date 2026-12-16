@@ -15,6 +15,8 @@ import { api } from "@/lib/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
+import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
+import { validatePositiveScore } from "@/lib/validation";
 
 const PAGE_SIZE = 25;
 
@@ -37,6 +39,7 @@ export default function JudgeDashboard() {
   const [draftRemarks, setDraftRemarks] = useState({});
   const [savingId, setSavingId] = useState(null);
   const [savedIds, setSavedIds] = useState({});
+  const [scoreErrors, setScoreErrors] = useState({});
 
   const loadPpts = useCallback(async () => {
     setLoading(true);
@@ -82,11 +85,13 @@ export default function JudgeDashboard() {
 
   const handleSaveScore = async (submissionId) => {
     const raw = draftScores[submissionId];
-    const num = Number(raw);
-    if (raw === "" || Number.isNaN(num) || num <= 0) {
-      toast.error("Please enter a valid positive number (> 0). No upper cap.");
+    const err = validatePositiveScore(raw);
+    if (err) {
+      setScoreErrors((prev) => ({ ...prev, [submissionId]: err }));
       return;
     }
+    setScoreErrors((prev) => ({ ...prev, [submissionId]: "" }));
+    const num = Number(raw);
     setSavingId(submissionId);
     try {
       await api.post(`/judge/ppts/${submissionId}/score`, {
@@ -261,11 +266,13 @@ export default function JudgeDashboard() {
                           min="0.01"
                           placeholder="Blank"
                           value={draftScores[item.id] ?? ""}
-                          onChange={(e) =>
-                            setDraftScores((prev) => ({ ...prev, [item.id]: e.target.value }))
-                          }
-                          className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-1.5 text-sm text-chalk"
+                          onChange={(e) => {
+                            setDraftScores((prev) => ({ ...prev, [item.id]: e.target.value }));
+                            setScoreErrors((prev) => ({ ...prev, [item.id]: "" }));
+                          }}
+                          className={`w-full rounded-sm border ${inputBorderClass(Boolean(scoreErrors[item.id]))} bg-ink px-3 py-1.5 text-sm text-chalk focus:outline-none`}
                         />
+                        <FieldError message={scoreErrors[item.id]} />
                       </div>
 
                       <div>

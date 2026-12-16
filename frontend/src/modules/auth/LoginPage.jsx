@@ -3,7 +3,10 @@ import { Link, useNavigate } from "react-router-dom";
 import { ShieldCheck, Copy, Check, KeyRound, MailCheck } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
+import PasswordInput from "@/components/ui/PasswordInput";
+import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { api } from "@/lib/apiClient";
+import { validateEmail, validateOtp, validateRequired } from "@/lib/validation";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
@@ -15,10 +18,10 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
 
-  // Step state: "CREDENTIALS" | "OTP_VERIFY" | "MFA_SETUP" | "MFA_VERIFY"
-  const [step, setStep] = useState("CREDENTIALS");
+  const [step, setStep] = useState("CREDENTIALS"); // CREDENTIALS | OTP_VERIFY | MFA_SETUP | MFA_VERIFY
   const [otp, setOtp] = useState("");
   const [mfaData, setMfaData] = useState({
     challengeToken: "",
@@ -29,6 +32,10 @@ export default function LoginPage() {
   const [totpCode, setTotpCode] = useState("");
   const [copied, setCopied] = useState(false);
 
+  const clearError = (field) => {
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: "" } : prev));
+  };
+
   const routeAfterAuth = async (res) => {
     const userObj = res?.user || (await refreshAuth());
     if (userObj) setUser(userObj);
@@ -38,6 +45,15 @@ export default function LoginPage() {
 
   const handleCredentialsSubmit = async (e) => {
     e.preventDefault();
+    const nextErrors = {
+      email: validateEmail(email),
+      password: validateRequired(password, "Password"),
+    };
+    if (nextErrors.email || nextErrors.password) {
+      setErrors(nextErrors);
+      return;
+    }
+    setErrors({});
     setLoading(true);
     try {
       const res = await api.post(
@@ -46,7 +62,9 @@ export default function LoginPage() {
         { skipAuthRedirect: true }
       );
 
-      const mfaStatus = res?.mfaStatus || (res?.mfa_required ? (res?.mfa_setup_required ? "SETUP_REQUIRED" : "VERIFY_REQUIRED") : null);
+      const mfaStatus =
+        res?.mfaStatus ||
+        (res?.mfa_required ? (res?.mfa_setup_required ? "SETUP_REQUIRED" : "VERIFY_REQUIRED") : null);
 
       if (mfaStatus === "SETUP_REQUIRED") {
         setMfaData({
@@ -86,6 +104,12 @@ export default function LoginPage() {
 
   const handleOtpSubmit = async (e) => {
     e.preventDefault();
+    const otpErr = validateOtp(otp, "Email OTP");
+    if (otpErr) {
+      setErrors({ otp: otpErr });
+      return;
+    }
+    setErrors({});
     setLoading(true);
     try {
       const res = await api.post(
@@ -104,15 +128,18 @@ export default function LoginPage() {
 
   const handleTotpSubmit = async (e) => {
     e.preventDefault();
+    const totpErr = validateOtp(totpCode, "Authenticator 2FA code");
+    if (totpErr) {
+      setErrors({ totpCode: totpErr });
+      return;
+    }
+    setErrors({});
     setLoading(true);
     try {
       const endpoint = step === "MFA_SETUP" ? "/auth/mfa/confirm-setup" : "/auth/mfa/verify";
       const res = await api.post(
         endpoint,
-        {
-          challengeToken: mfaData.challengeToken,
-          code: totpCode.trim(),
-        },
+        { challengeToken: mfaData.challengeToken, code: totpCode.trim() },
         { skipAuthRedirect: true }
       );
       toast.success("2FA verified!");
@@ -151,31 +178,36 @@ export default function LoginPage() {
             </h1>
 
             {step === "CREDENTIALS" && (
-              <form onSubmit={handleCredentialsSubmit} className="mt-6 space-y-4">
+              <form noValidate onSubmit={handleCredentialsSubmit} className="mt-6 space-y-4">
                 <div>
                   <label className="mb-1 block text-xs uppercase tracking-wider text-muted">
                     Email
                   </label>
                   <input
                     type="email"
-                    required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      clearError("email");
+                    }}
                     placeholder="you@example.com"
-                    className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
+                    aria-invalid={Boolean(errors.email)}
+                    className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.email))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
                   />
+                  <FieldError message={errors.email} />
                 </div>
+
                 <div>
                   <label className="mb-1 block text-xs uppercase tracking-wider text-muted">
                     Password
                   </label>
-                  <input
-                    type="password"
-                    required
+                  <PasswordInput
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearError("password");
+                    }}
+                    error={errors.password}
                   />
                 </div>
 
@@ -200,23 +232,28 @@ export default function LoginPage() {
             )}
 
             {step === "OTP_VERIFY" && (
-              <form onSubmit={handleOtpSubmit} className="mt-6 space-y-4">
+              <form noValidate onSubmit={handleOtpSubmit} className="mt-6 space-y-4">
                 <p className="text-sm text-muted">
                   Enter the 6-digit OTP sent to <strong className="text-chalk">{email}</strong>.
                 </p>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  required
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                  placeholder="000000"
-                  className="w-full rounded-sm border border-chalk/20 bg-ink px-4 py-3 text-center font-display text-2xl tracking-[0.4em] text-chalk focus:border-tape focus:outline-none"
-                />
+                <div>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => {
+                      setOtp(e.target.value.replace(/\D/g, ""));
+                      clearError("otp");
+                    }}
+                    placeholder="000000"
+                    className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.otp))} bg-ink px-4 py-3 text-center font-display text-2xl tracking-[0.4em] text-chalk focus:outline-none`}
+                  />
+                  <FieldError message={errors.otp} />
+                </div>
                 <button
                   type="submit"
-                  disabled={loading || otp.length < 6}
+                  disabled={loading}
                   className={buttonClasses("primary", "w-full gap-2 disabled:opacity-60")}
                 >
                   <MailCheck className="size-4" />
@@ -226,7 +263,7 @@ export default function LoginPage() {
             )}
 
             {(step === "MFA_SETUP" || step === "MFA_VERIFY") && (
-              <form onSubmit={handleTotpSubmit} className="mt-6 space-y-4">
+              <form noValidate onSubmit={handleTotpSubmit} className="mt-6 space-y-4">
                 {step === "MFA_SETUP" && (
                   <div className="space-y-3 rounded-sm border border-chalk/15 bg-ink p-4">
                     <p className="text-xs text-muted">
@@ -234,21 +271,13 @@ export default function LoginPage() {
                     </p>
                     {mfaData.qrSvg && (
                       <div className="flex justify-center rounded-sm bg-white p-3">
-                        <img
-                          src={mfaData.qrSvg}
-                          alt="Authenticator App QR Code"
-                          className="h-44 w-44 object-contain"
-                        />
+                        <img src={mfaData.qrSvg} alt="Authenticator App QR Code" className="h-44 w-44 object-contain" />
                       </div>
                     )}
                     {mfaData.manualSecretKey && (
                       <div className="flex items-center justify-between gap-2 rounded-sm border border-chalk/15 bg-board px-3 py-2">
                         <code className="truncate text-xs text-tape">{mfaData.manualSecretKey}</code>
-                        <button
-                          type="button"
-                          onClick={copySecret}
-                          className="inline-flex items-center gap-1 text-xs text-chalk hover:text-tape"
-                        >
+                        <button type="button" onClick={copySecret} className="inline-flex items-center gap-1 text-xs text-chalk hover:text-tape">
                           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                           {copied ? "Copied" : "Copy"}
                         </button>
@@ -258,28 +287,31 @@ export default function LoginPage() {
                 )}
 
                 <p className="text-xs text-muted">
-                  Enter the 6-digit code from your Authenticator app (challenge expires in 5 minutes).
+                  Enter the 6-digit code from your Authenticator app (expires in 5 minutes).
                   {mfaData.remainingAttempts !== null && (
-                    <span className="ml-1 text-tape">
-                      Remaining attempts: {mfaData.remainingAttempts}
-                    </span>
+                    <span className="ml-1 text-tape">Remaining attempts: {mfaData.remainingAttempts}</span>
                   )}
                 </p>
 
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  required
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
-                  placeholder="123456"
-                  className="w-full rounded-sm border border-chalk/20 bg-ink px-4 py-3 text-center font-display text-2xl tracking-[0.4em] text-chalk focus:border-tape focus:outline-none"
-                />
+                <div>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={totpCode}
+                    onChange={(e) => {
+                      setTotpCode(e.target.value.replace(/\D/g, ""));
+                      clearError("totpCode");
+                    }}
+                    placeholder="123456"
+                    className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.totpCode))} bg-ink px-4 py-3 text-center font-display text-2xl tracking-[0.4em] text-chalk focus:outline-none`}
+                  />
+                  <FieldError message={errors.totpCode} />
+                </div>
 
                 <button
                   type="submit"
-                  disabled={loading || totpCode.length < 6}
+                  disabled={loading}
                   className={buttonClasses("primary", "w-full gap-2 disabled:opacity-60")}
                 >
                   <ShieldCheck className="size-4" />
@@ -291,6 +323,7 @@ export default function LoginPage() {
                   onClick={() => {
                     setStep("CREDENTIALS");
                     setTotpCode("");
+                    setErrors({});
                   }}
                   className="w-full text-center text-xs text-muted hover:text-chalk"
                 >

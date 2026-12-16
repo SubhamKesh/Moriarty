@@ -3,8 +3,10 @@ import { Link, useNavigate } from "react-router-dom";
 import { Upload, Users, Copy, Check, ExternalLink, CircleCheck } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
+import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { api } from "@/lib/apiClient";
 import { uploadImageWebP } from "@/lib/cloudinaryUpload";
+import { validateOptionalSocial, validateRequired, validateTeamCode } from "@/lib/validation";
 import { useAuth } from "@/context/AuthContext";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
@@ -48,6 +50,7 @@ export default function OnboardingWizard() {
       return INITIAL_FORM;
     }
   });
+  const [errors, setErrors] = useState({});
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [lookupResult, setLookupResult] = useState(null);
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -62,6 +65,11 @@ export default function OnboardingWizard() {
     }
   }, [form]);
 
+  const update = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: "" } : prev));
+  };
+
   const hardwareFee = siteSettings?.hardwareFee ?? 100;
   const softwareFee = siteSettings?.softwareFee ?? 49;
   const whatsappUrl =
@@ -69,6 +77,45 @@ export default function OnboardingWizard() {
     siteSettings?.whatsapp_channel_url ||
     "https://whatsapp.com/channel/";
   const collegeSocials = siteSettings?.socials || [];
+
+  const validateStep = (targetStep) => {
+    const next = {};
+    if (targetStep === 1) {
+      next.fullName = validateRequired(form.fullName, "Full name", 2);
+      next.college = validateRequired(form.college, "College / University", 2);
+    }
+    if (targetStep === 2) {
+      if (form.teamMode === "CREATE" && !form.joinedTeam) {
+        next.teamName = validateRequired(form.teamName, "Team name", 2);
+      }
+      if (form.teamMode === "JOIN" && !form.joinedTeam) {
+        next.joinCode = validateTeamCode(form.joinCode);
+      }
+    }
+    if (targetStep === 3) {
+      next.linkedin = validateOptionalSocial(form.linkedin, "LinkedIn", { urlOnly: true });
+      next.github = validateOptionalSocial(form.github, "GitHub", { urlOnly: true });
+      next.instagram = validateOptionalSocial(form.instagram, "Instagram");
+      next.twitter = validateOptionalSocial(form.twitter, "X / Twitter");
+    }
+    if (targetStep === 4) {
+      if (!form.whatsappJoined) {
+        next.whatsappJoined = "You must join the official WhatsApp channel and check this box.";
+      }
+      if (!form.termsAccepted) {
+        next.termsAccepted = "You must accept the Terms & Conditions to complete onboarding.";
+      }
+    }
+    const hasError = Object.values(next).some(Boolean);
+    setErrors(next);
+    return !hasError;
+  };
+
+  const handleNext = () => {
+    if (validateStep(step)) {
+      setStep((s) => s + 1);
+    }
+  };
 
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -79,16 +126,19 @@ export default function OnboardingWizard() {
       setForm((prev) => ({ ...prev, profilePhotoUrl: uploaded.url }));
       toast.success("Profile photo compressed (WebP) and uploaded!");
     } catch (err) {
-      toast.error(err.message || "Photo upload failed.");
+      setErrors((prev) => ({ ...prev, profilePhotoUrl: err.message || "Photo upload failed." }));
     } finally {
       setUploadingPhoto(false);
     }
   };
 
   const handleCreateTeam = async () => {
-    if (form.teamMode === "CREATE" && !form.teamName.trim()) {
-      toast.error("Please enter a team name.");
-      return;
+    if (form.teamMode === "CREATE") {
+      const nameErr = validateRequired(form.teamName, "Team name", 2);
+      if (nameErr) {
+        setErrors((prev) => ({ ...prev, teamName: nameErr }));
+        return;
+      }
     }
     setLookupLoading(true);
     try {
@@ -111,18 +161,19 @@ export default function OnboardingWizard() {
   };
 
   const handleLookupTeam = async () => {
-    const code = form.joinCode.trim().toUpperCase();
-    if (code.length !== 8) {
-      toast.error("Team join code must be 8 characters.");
+    const codeErr = validateTeamCode(form.joinCode);
+    if (codeErr) {
+      setErrors((prev) => ({ ...prev, joinCode: codeErr }));
       return;
     }
+    const code = form.joinCode.trim().toUpperCase();
     setLookupLoading(true);
     setLookupResult(null);
     try {
       const res = await api.get("/teams/lookup", { query: { code } });
       setLookupResult(res);
     } catch (err) {
-      toast.error(err.message || "Team not found.");
+      setErrors((prev) => ({ ...prev, joinCode: err.message || "No team found with that code." }));
     } finally {
       setLookupLoading(false);
     }
@@ -144,14 +195,7 @@ export default function OnboardingWizard() {
 
   const handleFinalSubmit = async (e) => {
     e.preventDefault();
-    if (!form.whatsappJoined) {
-      toast.error("Please join the official WhatsApp channel and check the confirmation box.");
-      return;
-    }
-    if (!form.termsAccepted) {
-      toast.error("Please accept the Terms & Conditions to complete onboarding.");
-      return;
-    }
+    if (!validateStep(4)) return;
     setSubmitting(true);
     try {
       await api.post("/user/onboarding", {
@@ -218,6 +262,7 @@ export default function OnboardingWizard() {
           </div>
 
           <form
+            noValidate
             onSubmit={handleFinalSubmit}
             className="rounded-sm border border-[#c8b183]/25 bg-board p-6 md:p-8"
           >
@@ -235,7 +280,7 @@ export default function OnboardingWizard() {
                       <button
                         key={t.id}
                         type="button"
-                        onClick={() => setForm({ ...form, track: t.id })}
+                        onClick={() => update("track", t.id)}
                         className={`rounded-sm border p-4 text-left transition ${
                           form.track === t.id
                             ? "border-evidence bg-evidence/15 text-chalk"
@@ -254,29 +299,29 @@ export default function OnboardingWizard() {
                     <label className="mb-1 block text-xs uppercase text-muted">Full Name *</label>
                     <input
                       type="text"
-                      required
                       value={form.fullName}
-                      onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                      className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk"
+                      onChange={(e) => update("fullName", e.target.value)}
+                      className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.fullName))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
                     />
+                    <FieldError message={errors.fullName} />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs uppercase text-muted">College / University *</label>
                     <input
                       type="text"
-                      required
                       value={form.college}
-                      onChange={(e) => setForm({ ...form, college: e.target.value })}
-                      className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk"
+                      onChange={(e) => update("college", e.target.value)}
+                      className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.college))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
                     />
+                    <FieldError message={errors.college} />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs uppercase text-muted">Department</label>
                     <input
                       type="text"
                       value={form.department}
-                      onChange={(e) => setForm({ ...form, department: e.target.value })}
-                      className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk"
+                      onChange={(e) => update("department", e.target.value)}
+                      className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
                     />
                   </div>
                   <div>
@@ -284,9 +329,9 @@ export default function OnboardingWizard() {
                     <input
                       type="text"
                       value={form.yearOfStudy}
-                      onChange={(e) => setForm({ ...form, yearOfStudy: e.target.value })}
+                      onChange={(e) => update("yearOfStudy", e.target.value)}
                       placeholder="e.g., 2nd Year"
-                      className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk"
+                      className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
                     />
                   </div>
                 </div>
@@ -297,23 +342,15 @@ export default function OnboardingWizard() {
                   </label>
                   <div className="flex items-center gap-4">
                     {form.profilePhotoUrl && (
-                      <img
-                        src={form.profilePhotoUrl}
-                        alt="Profile preview"
-                        className="size-14 rounded-full object-cover ring-2 ring-tape/50"
-                      />
+                      <img src={form.profilePhotoUrl} alt="Profile preview" className="size-14 rounded-full object-cover ring-2 ring-tape/50" />
                     )}
                     <label className="inline-flex cursor-pointer items-center gap-2 rounded-sm border border-chalk/25 bg-ink px-4 py-2 text-xs text-chalk hover:border-tape">
                       <Upload className="size-4" />
                       {uploadingPhoto ? "Compressing & Uploading..." : "Upload Photo"}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handlePhotoUpload}
-                        className="hidden"
-                      />
+                      <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
                     </label>
                   </div>
+                  <FieldError message={errors.profilePhotoUrl} />
                 </div>
               </div>
             )}
@@ -329,7 +366,10 @@ export default function OnboardingWizard() {
                     <button
                       key={m.id}
                       type="button"
-                      onClick={() => setForm({ ...form, teamMode: m.id })}
+                      onClick={() => {
+                        update("teamMode", m.id);
+                        setErrors({});
+                      }}
                       className={`rounded-sm border p-3 text-left text-xs font-display transition ${
                         form.teamMode === m.id
                           ? "border-evidence bg-evidence/20 text-chalk"
@@ -350,10 +390,11 @@ export default function OnboardingWizard() {
                         <input
                           type="text"
                           value={form.teamName}
-                          onChange={(e) => setForm({ ...form, teamName: e.target.value })}
+                          onChange={(e) => update("teamName", e.target.value)}
                           placeholder="Baker Street Irregulars"
-                          className="w-full rounded-sm border border-chalk/20 bg-board px-3.5 py-2 text-sm text-chalk"
+                          className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.teamName))} bg-board px-3.5 py-2 text-sm text-chalk focus:outline-none`}
                         />
+                        <FieldError message={errors.teamName} />
                       </div>
                     )}
                     <button
@@ -369,9 +410,7 @@ export default function OnboardingWizard() {
                       <div className="flex items-center justify-between rounded-sm border border-emerald-500/40 bg-emerald-950/30 px-4 py-3">
                         <div>
                           <p className="text-xs text-emerald-300">Share this code with teammates:</p>
-                          <p className="font-display text-xl tracking-widest text-chalk">
-                            {form.createdTeamCode}
-                          </p>
+                          <p className="font-display text-xl tracking-widest text-chalk">{form.createdTeamCode}</p>
                         </div>
                         <button
                           type="button"
@@ -392,23 +431,26 @@ export default function OnboardingWizard() {
 
                 {form.teamMode === "JOIN" && (
                   <div className="space-y-4 rounded-sm border border-chalk/15 bg-ink p-4">
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        maxLength={8}
-                        value={form.joinCode}
-                        onChange={(e) => setForm({ ...form, joinCode: e.target.value.toUpperCase() })}
-                        placeholder="8-CHAR CODE"
-                        className="flex-1 rounded-sm border border-chalk/20 bg-board px-3.5 py-2 font-display uppercase tracking-widest text-chalk"
-                      />
-                      <button
-                        type="button"
-                        disabled={lookupLoading}
-                        onClick={handleLookupTeam}
-                        className={buttonClasses("ghost", "text-xs")}
-                      >
-                        {lookupLoading ? "Searching..." : "Lookup Team"}
-                      </button>
+                    <div>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          maxLength={8}
+                          value={form.joinCode}
+                          onChange={(e) => update("joinCode", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                          placeholder="8-CHAR CODE"
+                          className={`flex-1 rounded-sm border ${inputBorderClass(Boolean(errors.joinCode))} bg-board px-3.5 py-2 font-display uppercase tracking-widest text-chalk focus:outline-none`}
+                        />
+                        <button
+                          type="button"
+                          disabled={lookupLoading}
+                          onClick={handleLookupTeam}
+                          className={buttonClasses("ghost", "text-xs")}
+                        >
+                          {lookupLoading ? "Searching..." : "Lookup Team"}
+                        </button>
+                      </div>
+                      <FieldError message={errors.joinCode} />
                     </div>
 
                     {lookupResult && (
@@ -446,18 +488,19 @@ export default function OnboardingWizard() {
                 {[
                   { key: "linkedin", label: "LinkedIn Profile URL", ph: "https://linkedin.com/in/..." },
                   { key: "github", label: "GitHub Profile URL", ph: "https://github.com/..." },
-                  { key: "instagram", label: "Instagram Handle / URL", ph: "@username" },
-                  { key: "twitter", label: "X / Twitter Handle / URL", ph: "@username" },
+                  { key: "instagram", label: "Instagram Handle / URL", ph: "@username or https://..." },
+                  { key: "twitter", label: "X / Twitter Handle / URL", ph: "@username or https://..." },
                 ].map((f) => (
                   <div key={f.key}>
                     <label className="mb-1 block text-xs uppercase text-muted">{f.label}</label>
                     <input
                       type="text"
                       value={form[f.key]}
-                      onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+                      onChange={(e) => update(f.key, e.target.value)}
                       placeholder={f.ph}
-                      className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk"
+                      className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors[f.key]))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
                     />
+                    <FieldError message={errors[f.key]} />
                   </div>
                 ))}
               </div>
@@ -503,28 +546,32 @@ export default function OnboardingWizard() {
                     <input
                       type="checkbox"
                       checked={form.whatsappJoined}
-                      onChange={(e) => setForm({ ...form, whatsappJoined: e.target.checked })}
+                      onChange={(e) => update("whatsappJoined", e.target.checked)}
                       className="mt-1 accent-evidence"
                     />
                     <span>I have joined the official WhatsApp channel.</span>
                   </label>
+                  <FieldError message={errors.whatsappJoined} />
                 </div>
 
-                <label className="flex items-start gap-2.5 text-sm text-chalk">
-                  <input
-                    type="checkbox"
-                    checked={form.termsAccepted}
-                    onChange={(e) => setForm({ ...form, termsAccepted: e.target.checked })}
-                    className="mt-1 accent-evidence"
-                  />
-                  <span>
-                    I have read and accept the{" "}
-                    <Link to="/terms" target="_blank" className="text-tape underline">
-                      Terms & Conditions
-                    </Link>
-                    .
-                  </span>
-                </label>
+                <div>
+                  <label className="flex items-start gap-2.5 text-sm text-chalk">
+                    <input
+                      type="checkbox"
+                      checked={form.termsAccepted}
+                      onChange={(e) => update("termsAccepted", e.target.checked)}
+                      className="mt-1 accent-evidence"
+                    />
+                    <span>
+                      I have read and accept the{" "}
+                      <Link to="/terms" target="_blank" className="text-tape underline">
+                        Terms & Conditions
+                      </Link>
+                      .
+                    </span>
+                  </label>
+                  <FieldError message={errors.termsAccepted} />
+                </div>
               </div>
             )}
 
@@ -532,7 +579,10 @@ export default function OnboardingWizard() {
               {step > 1 ? (
                 <button
                   type="button"
-                  onClick={() => setStep((s) => s - 1)}
+                  onClick={() => {
+                    setErrors({});
+                    setStep((s) => s - 1);
+                  }}
                   className={buttonClasses("ghost", "text-xs")}
                 >
                   Back
@@ -542,11 +592,7 @@ export default function OnboardingWizard() {
               )}
 
               {step < 4 ? (
-                <button
-                  type="button"
-                  onClick={() => setStep((s) => s + 1)}
-                  className={buttonClasses("primary", "text-xs")}
-                >
+                <button type="button" onClick={handleNext} className={buttonClasses("primary", "text-xs")}>
                   Next Step
                 </button>
               ) : (

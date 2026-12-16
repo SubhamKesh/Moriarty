@@ -5,12 +5,16 @@ import { MODULAR_ADMIN_SECTIONS } from "@/lib/constants";
 import Modal from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
+import PasswordInput from "@/components/ui/PasswordInput";
+import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
+import { validateEmail, validatePassword } from "@/lib/validation";
 
 export default function StaffManagementPanel() {
   const toast = useToast();
   const [staff, setStaff] = useState([]);
   const [form, setForm] = useState({ email: "", password: "", role: "ADMIN", fullName: "" });
   const [confirmAction, setConfirmAction] = useState(null);
+  const [errors, setErrors] = useState({});
 
   const load = useCallback(async () => {
     try {
@@ -27,6 +31,15 @@ export default function StaffManagementPanel() {
 
   const createStaff = async (e) => {
     e.preventDefault();
+    const nextErrors = {
+      email: validateEmail(form.email),
+      password: validatePassword(form.password, { requireStrength: true }),
+    };
+    if (nextErrors.email || nextErrors.password) {
+      setErrors(nextErrors);
+      return;
+    }
+    setErrors({});
     try {
       await api.post("/superadmin/staff", form);
       toast.success(`${form.role} account created.`);
@@ -80,23 +93,30 @@ export default function StaffManagementPanel() {
     <div className="space-y-6">
       <h2 className="font-display text-2xl text-chalk">Staff & Role Management (13-Tickbox Matrix)</h2>
 
-      <form onSubmit={createStaff} className="grid gap-3 rounded-sm border border-chalk/15 bg-ink p-5 sm:grid-cols-4">
-        <input
-          required
-          type="email"
-          placeholder="Staff Email *"
-          value={form.email}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
-          className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
-        />
-        <input
-          required
-          type="password"
-          minLength={8}
+      <form noValidate onSubmit={createStaff} className="grid items-start gap-3 rounded-sm border border-chalk/15 bg-ink p-5 sm:grid-cols-4">
+        <div>
+          <input
+            type="email"
+            placeholder="Staff Email *"
+            value={form.email}
+            onChange={(e) => {
+              setForm({ ...form, email: e.target.value });
+              setErrors((p) => ({ ...p, email: "" }));
+            }}
+            className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.email))} bg-board px-3 py-2 text-sm text-chalk focus:outline-none`}
+          />
+          <FieldError message={errors.email} />
+        </div>
+        <PasswordInput
+          bgClass="bg-board"
+          className="py-2"
           placeholder="Initial Password *"
           value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-          className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+          onChange={(e) => {
+            setForm({ ...form, password: e.target.value });
+            setErrors((p) => ({ ...p, password: "" }));
+          }}
+          error={errors.password}
         />
         <select
           value={form.role}

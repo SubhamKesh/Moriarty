@@ -1,14 +1,35 @@
-import { useState } from "react";
-import { Mail } from "lucide-react";
-import { LinkedinIcon, InstagramIcon } from "@/components/ui/SocialIcons";
+import { useMemo } from "react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight } from "lucide-react";
 import Container from "@/components/ui/Container";
-import Modal from "@/components/ui/Modal";
 import { useBootstrap } from "@/context/BootstrapContext";
-import OrganiserCard from "./OrganiserCard";
+import {
+  CHAPTERS,
+  getEffectiveOrganisers,
+  resolveOrganiserChapter,
+} from "./chapterUtils";
+import { GdgLogo, IeeeLogo } from "./ChapterLogos";
+
+const LOGO_COMPONENTS = {
+  ieee: IeeeLogo,
+  gdg: GdgLogo,
+};
 
 export default function Organisers() {
-  const { organisers } = useBootstrap();
-  const [active, setActive] = useState(null);
+  const { organisers, siteSettings } = useBootstrap();
+  const effectiveOrganisers = useMemo(
+    () => getEffectiveOrganisers(organisers),
+    [organisers]
+  );
+
+  const counts = useMemo(() => {
+    const map = { ieee: 0, gdg: 0 };
+    for (const o of effectiveOrganisers) {
+      const ch = resolveOrganiserChapter(o);
+      if (map[ch] !== undefined) map[ch] += 1;
+    }
+    return map;
+  }, [effectiveOrganisers]);
 
   return (
     <section id="organisers" className="relative overflow-hidden bg-ink py-24 md:py-32">
@@ -28,79 +49,78 @@ export default function Organisers() {
             Organisers
           </h2>
           <p className="mt-5 max-w-2xl font-sans text-base leading-relaxed text-[#ece3d6]/65">
-            Meet the team behind the investigation. Click any dossier card to read their bio and connect.
+            Select a student chapter dossier to inspect its organising committee, roles, and direct contact links.
           </p>
 
-          <ul className="mt-14 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {(organisers || []).map((o, i) => (
-              <li key={o.id || i}>
-                <OrganiserCard organiser={o} index={i} onSelect={setActive} />
-              </li>
-            ))}
-          </ul>
+          <div className="mt-14 grid grid-cols-1 gap-8 md:grid-cols-2">
+            {CHAPTERS.map((chapter) => {
+              const LogoSvg = LOGO_COMPONENTS[chapter.key];
+              const customLogoUrl =
+                chapter.key === "ieee"
+                  ? siteSettings?.ieeeLogoUrl
+                  : siteSettings?.gdgLogoUrl;
+              const memberCount = counts[chapter.key] || 0;
+
+              return (
+                <Link
+                  key={chapter.key}
+                  to={`/organisers/${chapter.key}`}
+                  aria-label={`Open ${chapter.name} organisers directory`}
+                  className="group relative flex flex-col justify-between overflow-hidden rounded-sm bg-[linear-gradient(155deg,#2a090d_0%,#160709_55%,#0e0708_100%)] p-8 shadow-[0_22px_50px_-14px_rgba(0,0,0,0.9)] ring-1 ring-[#c8b183]/25 transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_28px_60px_-12px_rgba(143,29,34,0.45)] hover:ring-[#c8b183]/60 focus-visible:outline-2 focus-visible:outline-tape md:p-10"
+                >
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-2.5 border border-[#c8b183]/15 transition group-hover:border-[#c8b183]/35"
+                  />
+                  <span
+                    aria-hidden
+                    className="absolute left-0 top-0 h-6 w-6 bg-[#c8b183] opacity-90 [clip-path:polygon(0_0,100%_0,0_100%)]"
+                  />
+
+                  <div>
+                    <div className="flex items-center justify-end">
+                      <span className="rounded-sm border border-[#c8b183]/25 bg-ink/70 px-2.5 py-1 font-display text-[10px] uppercase tracking-[0.2em] text-[#c8b183]">
+                        {memberCount} {memberCount === 1 ? "Member" : "Members"}
+                      </span>
+                    </div>
+
+                    <div className="mt-8 flex min-h-[5.5rem] items-center rounded-sm border border-[#c8b183]/15 bg-[#090607]/80 px-6 py-5 transition group-hover:border-[#c8b183]/40">
+                      {customLogoUrl ? (
+                        <img
+                          src={customLogoUrl}
+                          alt={chapter.name}
+                          className="h-14 w-auto object-contain"
+                        />
+                      ) : (
+                        <LogoSvg className="h-14 w-auto" />
+                      )}
+                    </div>
+
+                    <h3 className="mt-7 font-serif text-3xl tracking-tight text-[#ece3d6] md:text-4xl">
+                      {chapter.name}
+                    </h3>
+                    <p className="mt-1.5 font-display text-xs uppercase tracking-[0.2em] text-[#c8b183]">
+                      {chapter.subtitle}
+                    </p>
+                    <p className="mt-4 text-sm leading-relaxed text-[#ece3d6]/65">
+                      {chapter.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-8 flex items-center justify-between border-t border-[#c8b183]/15 pt-5">
+                    <span className="font-display text-xs uppercase tracking-[0.22em] text-[#ece3d6] transition group-hover:text-tape">
+                      Inspect Committee Roster
+                    </span>
+                    <span className="flex size-9 items-center justify-center rounded-sm border border-[#c8b183]/30 text-[#c8b183] transition group-hover:border-tape group-hover:bg-tape group-hover:text-ink">
+                      <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
         </div>
       </Container>
-
-      <Modal
-        open={Boolean(active)}
-        onClose={() => setActive(null)}
-        title={active?.name || "Organiser"}
-      >
-        {active && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-4">
-              {(active.photoUrl || active.photo_url || active.photo) && (
-                <img
-                  src={active.photoUrl || active.photo_url || active.photo}
-                  alt={active.name}
-                  className="size-16 rounded-full object-cover ring-2 ring-[#c8b183]/40"
-                />
-              )}
-              <div>
-                <p className="font-display text-xs uppercase tracking-widest text-[#c8b183]">
-                  {active.role}
-                </p>
-              </div>
-            </div>
-            <p className="text-sm leading-relaxed text-chalk/85">
-              {active.bio || "Core member of the Moriarty organising committee."}
-            </p>
-            <div className="flex items-center gap-3 pt-2">
-              {active.linkedin && (
-                <a
-                  href={active.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`${active.name} on LinkedIn`}
-                  className="rounded-sm border border-chalk/20 p-2.5 text-chalk transition hover:border-tape hover:text-tape"
-                >
-                  <LinkedinIcon className="size-4" />
-                </a>
-              )}
-              {active.instagram && (
-                <a
-                  href={active.instagram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`${active.name} on Instagram`}
-                  className="rounded-sm border border-chalk/20 p-2.5 text-chalk transition hover:border-tape hover:text-tape"
-                >
-                  <InstagramIcon className="size-4" />
-                </a>
-              )}
-              {active.email && (
-                <a
-                  href={`mailto:${active.email}`}
-                  aria-label={`Email ${active.name}`}
-                  className="rounded-sm border border-chalk/20 p-2.5 text-chalk transition hover:border-tape hover:text-tape"
-                >
-                  <Mail className="size-4" />
-                </a>
-              )}
-            </div>
-          </div>
-        )}
-      </Modal>
     </section>
   );
 }
