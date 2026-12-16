@@ -9,9 +9,9 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 async function assertNotLastActiveSuperAdmin(conn, targetUser) {
   if (targetUser.role !== 'SUPER_ADMIN' || !targetUser.is_active) return;
   const [rows] = await conn.execute(
-    `SELECT id FROM users WHERE role = 'SUPER_ADMIN' AND is_active = 1 FOR UPDATE`
+    `SELECT COUNT(*) AS cnt FROM users WHERE role = 'SUPER_ADMIN' AND is_active = 1`
   );
-  if (rows.length <= 1) {
+  if (Number(rows[0]?.cnt || 0) <= 1) {
     throw new AppError('LAST_SUPER_ADMIN', 'Cannot modify or remove the last active SUPER_ADMIN.', 409);
   }
 }
@@ -68,19 +68,11 @@ export async function handleCreateStaff(req, res) {
     const [existing] = await conn.execute(`SELECT id FROM users WHERE email = ? LIMIT 1`, [email]);
     if (existing.length) throw new AppError('EMAIL_TAKEN', 'An account with this email already exists.', 409);
 
-    let result;
-    try {
-      [result] = await conn.execute(
-        `INSERT INTO users (email, password_hash, role, full_name, email_verified_at, is_active, must_change_password, created_by)
-         VALUES (?, ?, ?, ?, UTC_TIMESTAMP(), 1, 1, ?)`,
-        [email, passwordHash, role, fullName, req.user.id]
-      );
-    } catch (err) {
-      if (err?.code === 'ER_DUP_ENTRY') {
-        throw new AppError('EMAIL_TAKEN', 'An account with this email already exists.', 409);
-      }
-      throw err;
-    }
+    const [result] = await conn.execute(
+      `INSERT INTO users (email, password_hash, role, full_name, email_verified_at, is_active, must_change_password, created_by)
+       VALUES (?, ?, ?, ?, UTC_TIMESTAMP(), 1, 1, ?)`,
+      [email, passwordHash, role, fullName, req.user.id]
+    );
 
     const staffId = result.insertId;
 

@@ -14,17 +14,10 @@ const VALID_INQUIRY_STATUSES = new Set(['NEW', 'READ', 'RESOLVED']);
 const VALID_PAYMENT_STATUSES = new Set(['UNPAID', 'PENDING_VERIFICATION', 'APPROVED', 'REJECTED']);
 const VALID_TRACKS = new Set(['HARDWARE', 'SOFTWARE']);
 
-const UPLOAD_PURPOSE_ALIASES = {
-  gallery_thumbnail: 'gallery_photo',
-  brochure_pdf: 'site_document',
-  sop_pdf: 'site_document',
-};
-
 // --- 1. ADMIN MEDIA SIGNING ---
 
 export async function handleAdminUploadSign(req, res) {
-  const { purpose: rawPurpose, mimeType, fileSizeBytes } = await readJsonBody(req);
-  const purpose = UPLOAD_PURPOSE_ALIASES[rawPurpose] || rawPurpose;
+  const { purpose, mimeType, fileSizeBytes } = await readJsonBody(req);
   const requiredSection = ADMIN_UPLOAD_PURPOSE_TO_SECTION[purpose];
 
   if (!requiredSection) {
@@ -42,55 +35,14 @@ export async function handleAdminUploadSign(req, res) {
   }
 
   const signed = signCloudinaryUpload({ purpose, mimeType, fileSizeBytes });
-
-  // Track PENDING media asset so cleanup-media.js can sweep abandoned admin uploads
-  const baseUrl = (
-    process.env.CLOUDINARY_PUBLIC_BASE_URL || `https://res.cloudinary.com/${signed.cloudName}/`
-  ).replace(/\/+$/, '');
-  const fullPublicId = `${signed.params.folder}/${signed.params.public_id}`;
-  const placeholderUrl = `${baseUrl}/${signed.resourceType}/upload/${fullPublicId}`;
-
-  await query(
-    `INSERT INTO media_assets (id, purpose, cloudinary_public_id, public_url, resource_type, mime_type, file_size_bytes, status, uploaded_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`,
-    [
-      signed.assetId,
-      purpose,
-      fullPublicId,
-      placeholderUrl,
-      signed.resourceType,
-      String(mimeType || '').trim().toLowerCase(),
-      Math.floor(Number(fileSizeBytes)),
-      req.user.id,
-    ]
-  );
-
   return sendOk(res, signed);
 }
 
 // --- 2. CONTACT INQUIRIES ---
 
-function mapInquiry(r) {
-  return {
-    id: r.id,
-    senderName: r.sender_name,
-    name: r.sender_name,
-    senderEmail: r.sender_email,
-    email: r.sender_email,
-    subject: r.subject,
-    message: r.message,
-    status: r.status,
-    handledBy: r.handled_by,
-    internalNote: r.internal_note,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
-  };
-}
-
 export async function handleListInquiries(req, res) {
   const { page, limit, offset } = parsePagination(req.query, 20, 100);
-  const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim().toUpperCase() : '';
-  const status = rawStatus === 'OPEN' ? 'NEW' : rawStatus;
+  const status = typeof req.query.status === 'string' ? req.query.status.trim().toUpperCase() : '';
   const where = [];
   const params = [];
 
@@ -103,18 +55,16 @@ export async function handleListInquiries(req, res) {
   }
 
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const safeLimit = Math.max(1, Math.floor(limit));
-  const safeOffset = Math.max(0, Math.floor(offset));
   const [countRows, rows] = await Promise.all([
     query(`SELECT COUNT(*) AS total FROM contact_inquiries ${whereSql}`, params),
     query(
-      `SELECT * FROM contact_inquiries ${whereSql} ORDER BY created_at DESC, id DESC LIMIT ${safeLimit} OFFSET ${safeOffset}`,
-      params
+      `SELECT * FROM contact_inquiries ${whereSql} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
     ),
   ]);
 
   const total = Number(countRows[0]?.total || 0);
-  return sendOk(res, rows.map(mapInquiry), { page, limit, total, totalPages: Math.ceil(total / limit) });
+  return sendOk(res, rows, { page, limit, total, totalPages: Math.ceil(total / limit) });
 }
 
 export async function handleUpdateInquiry(req, res) {
@@ -171,43 +121,12 @@ function dispatchPaymentEmailAsync(teamId, { recipients, teamName, teamCode, sta
     .catch(() => query(`UPDATE teams SET last_status_email_status = 'FAILED' WHERE id = ?`, [teamId]));
 }
 
-function mapRegistrationRow(r) {
-  return {
-    id: r.id,
-    teamCode: r.team_code,
-    code: r.team_code,
-    teamName: r.team_name,
-    name: r.team_name,
-    track: r.track,
-    paymentStatus: r.payment_status,
-    stageStatus: r.stage_status,
-    isRosterLocked: Boolean(r.is_roster_locked),
-    teamSizeSnapshot: r.team_size_snapshot,
-    amountExpectedInr: r.amount_expected_inr,
-    amount: r.amount_expected_inr,
-    utrNumber: r.utr_number,
-    utr: r.utr_number,
-    payerAccountHolderName: r.payer_account_holder_name,
-    accountHolderName: r.payer_account_holder_name,
-    paymentScreenshotUrl: r.payment_screenshot_url,
-    screenshotUrl: r.payment_screenshot_url,
-    paymentSubmittedAt: r.payment_submitted_at,
-    rejectionReason: r.rejection_reason,
-    lastStatusEmailStatus: r.last_status_email_status,
-    createdAt: r.created_at,
-    leaderName: r.leader_name,
-    leaderEmail: r.leader_email,
-    memberCount: Number(r.member_count || 0),
-  };
-}
-
 export async function handleListRegistrations(req, res) {
   const { page, limit, offset } = parsePagination(req.query, 25, 100);
-  const rawSearch = typeof req.query.q === 'string' ? req.query.q : req.query.search;
-  const q = typeof rawSearch === 'string' ? rawSearch.trim() : '';
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   const paymentStatus = typeof req.query.paymentStatus === 'string' ? req.query.paymentStatus.trim().toUpperCase() : '';
   const track = typeof req.query.track === 'string' ? req.query.track.trim().toUpperCase() : '';
-  const rawSort = typeof req.query.sort === 'string' ? req.query.sort.trim() : (typeof req.query.sortBy === 'string' ? req.query.sortBy.trim() : 'created_desc');
+  const sort = typeof req.query.sort === 'string' ? req.query.sort.trim() : 'created_desc';
 
   const where = [];
   const params = [];
@@ -230,25 +149,19 @@ export async function handleListRegistrations(req, res) {
 
   const orderMap = {
     created_desc: 't.created_at DESC',
-    createdAt: 't.created_at DESC',
     created_asc: 't.created_at ASC',
     name_asc: 't.team_name ASC',
-    name: 't.team_name ASC',
     utr_asc: 't.utr_number ASC',
-    utr: 't.utr_number ASC',
   };
-  const orderBy = orderMap[rawSort] || orderMap.created_desc;
+  const orderBy = orderMap[sort] || orderMap.created_desc;
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
-  const safeLimit = Math.max(1, Math.floor(limit));
-  const safeOffset = Math.max(0, Math.floor(offset));
   const [countRows, rows] = await Promise.all([
     query(`SELECT COUNT(*) AS total FROM teams t ${whereSql}`, params),
     query(
       `SELECT t.id, t.team_code, t.team_name, t.track, t.payment_status, t.stage_status,
               t.is_roster_locked, t.team_size_snapshot, t.amount_expected_inr,
-              t.utr_number, t.payer_account_holder_name, t.payment_screenshot_url,
-              t.payment_submitted_at, t.rejection_reason,
+              t.utr_number, t.payer_account_holder_name, t.payment_submitted_at,
               t.last_status_email_status, t.created_at,
               leader.full_name AS leader_name, leader.email AS leader_email,
               (SELECT COUNT(*) FROM users m WHERE m.team_id = t.id) AS member_count
@@ -256,13 +169,13 @@ export async function handleListRegistrations(req, res) {
        INNER JOIN users leader ON leader.id = t.leader_user_id
        ${whereSql}
        ORDER BY ${orderBy}
-       LIMIT ${safeLimit} OFFSET ${safeOffset}`,
-      params
+       LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
     ),
   ]);
 
   const total = Number(countRows[0]?.total || 0);
-  return sendOk(res, rows.map(mapRegistrationRow), { page, limit, total, totalPages: Math.ceil(total / limit) });
+  return sendOk(res, rows, { page, limit, total, totalPages: Math.ceil(total / limit) });
 }
 
 export async function handleGetRegistrationDetail(req, res) {
@@ -280,39 +193,7 @@ export async function handleGetRegistrationDetail(req, res) {
   ]);
 
   if (!teamRows.length) throw new AppError('NOT_FOUND', 'Team not found.', 404);
-  const t = teamRows[0];
-  return sendOk(res, {
-    team: {
-      id: t.id,
-      teamCode: t.team_code,
-      teamName: t.team_name,
-      track: t.track,
-      paymentStatus: t.payment_status,
-      stageStatus: t.stage_status,
-      isRosterLocked: Boolean(t.is_roster_locked),
-      teamSizeSnapshot: t.team_size_snapshot,
-      amountExpectedInr: t.amount_expected_inr,
-      utrNumber: t.utr_number,
-      payerAccountHolderName: t.payer_account_holder_name,
-      paymentScreenshotUrl: t.payment_screenshot_url,
-      paymentSubmittedAt: t.payment_submitted_at,
-      rejectionReason: t.rejection_reason,
-      adminNotes: t.admin_notes,
-      lastStatusEmailStatus: t.last_status_email_status,
-      createdAt: t.created_at,
-    },
-    members: members.map((m) => ({
-      id: m.id,
-      fullName: m.full_name,
-      email: m.email,
-      phone: m.phone,
-      college: m.college_name,
-      profilePhotoUrl: m.profile_image_url,
-      isLeader: Boolean(m.is_leader),
-      whatsappJoined: Boolean(m.whatsapp_channel_joined),
-      onboardingStep: m.onboarding_step,
-    })),
-  });
+  return sendOk(res, { team: teamRows[0], members });
 }
 
 export async function handleVerifyRegistration(req, res) {
@@ -332,39 +213,19 @@ export async function handleVerifyRegistration(req, res) {
     if (!rows.length) throw new AppError('NOT_FOUND', 'Team not found.', 404);
     const team = rows[0];
 
-    if (team.payment_status === 'UNPAID') {
-      throw new AppError(
-        'PAYMENT_NOT_SUBMITTED',
-        'Cannot approve or reject a team that has not submitted payment proof.',
-        409
-      );
-    }
-
     if (decision === 'APPROVED') {
-      const nextStage = team.stage_status === 'ONBOARDING' ? 'REGISTERED' : team.stage_status;
       await conn.execute(
         `UPDATE teams
-         SET payment_status = 'APPROVED', stage_status = ?,
+         SET payment_status = 'APPROVED', stage_status = 'REGISTERED',
              reviewed_by = ?, reviewed_at = UTC_TIMESTAMP(),
              rejection_reason = NULL, admin_notes = ?
          WHERE id = ?`,
-        [nextStage, req.user.id, b.adminNotes?.trim() || null, teamId]
+        [req.user.id, b.adminNotes?.trim() || null, teamId]
       );
     } else {
-      if (
-        team.stage_status === 'FIRST_ROUND' ||
-        team.stage_status === 'SECOND_ROUND_SELECTED' ||
-        team.stage_status === 'SECOND_ROUND_NOT_SELECTED'
-      ) {
-        throw new AppError(
-          'INVALID_STATE',
-          'Cannot reject payment for a team that has already entered judging rounds.',
-          409
-        );
-      }
       await conn.execute(
         `UPDATE teams
-         SET payment_status = 'REJECTED', stage_status = 'ONBOARDING', is_roster_locked = 0,
+         SET payment_status = 'REJECTED', is_roster_locked = 0,
              reviewed_by = ?, reviewed_at = UTC_TIMESTAMP(),
              rejection_reason = ?, admin_notes = ?
          WHERE id = ?`,
@@ -382,7 +243,7 @@ export async function handleVerifyRegistration(req, res) {
 
     const [members] = await conn.execute(`SELECT email, full_name FROM users WHERE team_id = ?`, [teamId]);
     return {
-      recipients: members.map((m) => m.email),
+      to: members.map((m) => m.email),
       teamName: team.team_name,
       teamCode: team.team_code,
       status: decision,
@@ -391,7 +252,7 @@ export async function handleVerifyRegistration(req, res) {
   });
 
   // Non-blocking email dispatch AFTER DB commit
-  if (emailContext.recipients.length > 0) {
+  if (emailContext.to.length > 0) {
     dispatchPaymentEmailAsync(teamId, emailContext);
   }
 
@@ -412,7 +273,7 @@ export async function handleResendRegistrationEmail(req, res) {
   }
 
   dispatchPaymentEmailAsync(teamId, {
-    recipients: members.map((m) => m.email),
+    to: members.map((m) => m.email),
     teamName: team.team_name,
     teamCode: team.team_code,
     status: team.payment_status,

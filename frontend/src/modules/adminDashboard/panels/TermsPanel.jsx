@@ -5,38 +5,25 @@ import { buttonClasses } from "@/components/ui/buttonStyles";
 
 export default function TermsPanel() {
   const toast = useToast();
-  const [title, setTitle] = useState("Terms & Conditions");
-  const [docVersion, setDocVersion] = useState("1.0");
   const [bodyText, setBodyText] = useState("");
-  const [lockVersion, setLockVersion] = useState(1);
+  const [version, setVersion] = useState("1.0");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     api
-      .get("/admin/terms")
+      .get("/public/terms")
       .then((res) => {
-        if (!res) return;
-        if (res.title) setTitle(res.title);
-        if (res.docVersion) setDocVersion(res.docVersion);
-        if (res.bodyText !== undefined) setBodyText(res.bodyText || "");
-        if (Number.isInteger(res.version)) setLockVersion(res.version);
+        if (res?.bodyText) setBodyText(res.bodyText);
+        if (res?.version) setVersion(res.version);
       })
-      .catch((err) => {
-        toast.error(err.message || "Could not load terms.");
-      });
-  }, [toast]);
+      .catch(() => {});
+  }, []);
 
   const handlePublish = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await api.put("/admin/terms", {
-        title: title.trim() || "Terms & Conditions",
-        docVersion: docVersion.trim() || "1.0",
-        bodyText,
-        version: lockVersion,
-      });
-      if (Number.isInteger(res?.version)) setLockVersion(res.version);
+      await api.put("/admin/terms", { bodyText, version });
       toast.success("Terms & Conditions published.");
     } catch (err) {
       toast.error(err.message);
@@ -51,20 +38,12 @@ export default function TermsPanel() {
       <p className="text-xs text-muted">
         Separate paragraphs with a blank line (plain text; rendered safely as paragraphs on /terms).
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <input
-          placeholder="Document Title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk"
-        />
-        <input
-          placeholder="Version Label (e.g. 1.1)"
-          value={docVersion}
-          onChange={(e) => setDocVersion(e.target.value)}
-          className="rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk"
-        />
-      </div>
+      <input
+        placeholder="Version (e.g. 1.1)"
+        value={version}
+        onChange={(e) => setVersion(e.target.value)}
+        className="w-40 rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk"
+      />
       <textarea
         rows={12}
         required

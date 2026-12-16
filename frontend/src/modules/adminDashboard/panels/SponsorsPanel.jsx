@@ -5,7 +5,6 @@ import { uploadImageWebP } from "@/lib/cloudinaryUpload";
 import { SPONSOR_TIERS } from "@/lib/constants";
 import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { validateOptionalSocial, validateRequired } from "@/lib/validation";
-import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
@@ -13,7 +12,6 @@ const EMPTY = { name: "", tier: "GOLD", websiteUrl: "", logoUrl: "" };
 
 export default function SponsorsPanel() {
   const toast = useToast();
-  const { refresh } = useBootstrap();
   const [items, setItems] = useState([]);
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState(null);
@@ -22,10 +20,15 @@ export default function SponsorsPanel() {
 
   const load = useCallback(async () => {
     try {
-      const res = await api.get("/admin/sponsors");
+      const res = await api.get("/superadmin/sponsors");
       setItems(res?.items || (Array.isArray(res) ? res : []));
-    } catch (err) {
-      toast.error(err.message || "Could not load sponsors.");
+    } catch {
+      try {
+        const res = await api.get("/admin/sponsors");
+        setItems(res?.items || (Array.isArray(res) ? res : []));
+      } catch (err) {
+        toast.error(err.message);
+      }
     }
   }, [toast]);
 
@@ -62,20 +65,20 @@ export default function SponsorsPanel() {
     const payload = {
       name: form.name.trim(),
       tier: form.tier,
-      websiteUrl: form.websiteUrl.trim() || null,
-      logoUrl: form.logoUrl || null,
+      websiteUrl: form.websiteUrl.trim(),
+      logoUrl: form.logoUrl,
     };
     try {
       if (editingId) {
-        await api.put(`/admin/sponsors/${editingId}`, payload);
+        await api.put(`/superadmin/sponsors/${editingId}`, payload);
         toast.success("Sponsor / Community Partner updated.");
       } else {
-        await api.post("/admin/sponsors", payload);
+        await api.post("/superadmin/sponsors", payload);
         toast.success("Sponsor / Community Partner added.");
       }
       setForm(EMPTY);
       setEditingId(null);
-      await Promise.all([load(), refresh?.()]);
+      load();
     } catch (err) {
       toast.error(err.message);
     }
@@ -94,9 +97,9 @@ export default function SponsorsPanel() {
 
   const handleRemoveLink = async (item) => {
     try {
-      await api.patch(`/admin/sponsors/${item.id}`, { websiteUrl: null });
+      await api.patch(`/superadmin/sponsors/${item.id}`, { websiteUrl: "" });
       toast.success(`Website link removed for ${item.name}.`);
-      await Promise.all([load(), refresh?.()]);
+      load();
     } catch (err) {
       toast.error(err.message);
     }
@@ -104,13 +107,13 @@ export default function SponsorsPanel() {
 
   const handleDelete = async (id) => {
     try {
-      await api.delete(`/admin/sponsors/${id}`);
+      await api.delete(`/superadmin/sponsors/${id}`);
       toast.success("Entry deleted.");
       if (editingId === id) {
         setEditingId(null);
         setForm(EMPTY);
       }
-      await Promise.all([load(), refresh?.()]);
+      load();
     } catch (err) {
       toast.error(err.message);
     }
@@ -123,7 +126,7 @@ export default function SponsorsPanel() {
           Sponsors (Gold / Silver / Bronze) & Community Partners
         </h2>
         <p className="mt-1 text-xs text-muted">
-          Manage all sponsor plaques, community partner institutions, and their clickable website links.
+          Super Admin exclusively manages all sponsor plaques, community partner institutions, and their clickable website links.
         </p>
       </div>
 

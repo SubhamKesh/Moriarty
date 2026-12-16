@@ -1,18 +1,6 @@
 import 'dotenv/config';
 import mysql from 'mysql2/promise';
 
-function buildSslConfig() {
-  const sslFlag = String(process.env.DB_SSL || '').trim().toLowerCase();
-  if (sslFlag !== 'true' && sslFlag !== '1') {
-    return undefined;
-  }
-  return {
-    rejectUnauthorized: String(process.env.DB_SSL_REJECT_UNAUTHORIZED || 'true').trim().toLowerCase() !== 'false',
-  };
-}
-
-const ssl = buildSslConfig();
-
 const dbConfig = {
   host: process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.DB_PORT) || 3306,
@@ -21,15 +9,11 @@ const dbConfig = {
   database: process.env.DB_NAME || 'moriarty_hackathon',
   waitForConnections: true,
   connectionLimit: Number(process.env.DB_POOL_LIMIT) || 10,
-  queueLimit: Number(process.env.DB_QUEUE_LIMIT) || 100,
-  connectTimeout: Number(process.env.DB_CONNECT_TIMEOUT_MS) || 10_000,
-  enableKeepAlive: true,
-  keepAliveInitialDelay: 10_000,
+  queueLimit: 0,
   timezone: 'Z',
   charset: 'utf8mb4',
   decimalNumbers: true,
   allowPublicKeyRetrieval: process.env.NODE_ENV !== 'production',
-  ...(ssl ? { ssl } : {}),
 };
 
 export const pool = mysql.createPool(dbConfig);

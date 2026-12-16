@@ -112,18 +112,21 @@ function MetallicPlateCard({ sponsor, tier }) {
     </div>
   );
 
+  const wrapperCls =
+    "w-[78vw] max-w-[290px] shrink-0 snap-center sm:w-auto sm:max-w-none";
+
   return href ? (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Visit ${sponsor.name} website (opens in a new tab)`}
-      className="block h-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tape"
+      className={`block h-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tape ${wrapperCls}`}
     >
       {plate}
     </a>
   ) : (
-    <div className="h-full">{plate}</div>
+    <div className={`h-full ${wrapperCls}`}>{plate}</div>
   );
 }
 
@@ -155,18 +158,21 @@ function CommunityPartnerCard({ partner }) {
     </div>
   );
 
+  const wrapperCls =
+    "w-[74vw] max-w-[265px] shrink-0 snap-center sm:w-auto sm:max-w-none";
+
   return href ? (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Visit ${partner.name} website (opens in a new tab)`}
-      className="block h-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tape"
+      className={`block h-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tape ${wrapperCls}`}
     >
       {card}
     </a>
   ) : (
-    <div className="h-full">{card}</div>
+    <div className={`h-full ${wrapperCls}`}>{card}</div>
   );
 }
 
@@ -184,7 +190,7 @@ export default function Sponsors() {
   );
 
   return (
-    <section id="sponsors" className="relative overflow-hidden bg-ink py-24 md:py-32">
+    <section id="sponsors" className="relative overflow-x-clip bg-ink py-24 md:py-32">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_45%_at_78%_28%,rgba(110,18,24,0.38),transparent_70%),radial-gradient(45%_40%_at_8%_92%,rgba(110,18,24,0.2),transparent_70%)]"
@@ -207,10 +213,17 @@ export default function Sponsors() {
           <div className="mt-14 space-y-12">
             {sponsorGroups.map((group) => (
               <div key={group.key}>
-                <h3 className="mb-5 font-display text-sm uppercase tracking-[0.28em] text-[#e5cb85]">
-                  {group.title}
-                </h3>
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="mb-5 flex items-center justify-between gap-3">
+                  <h3 className="font-display text-sm uppercase tracking-[0.28em] text-[#e5cb85]">
+                    {group.title}
+                  </h3>
+                  {group.items.length > 1 && (
+                    <span className="font-display text-[10px] uppercase tracking-[0.2em] text-[#c8b183]/70 sm:hidden">
+                      Swipe →
+                    </span>
+                  )}
+                </div>
+                <div className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
                   {group.items.map((s) => (
                     <MetallicPlateCard key={s.id} sponsor={s} tier={group} />
                   ))}
@@ -228,14 +241,21 @@ export default function Sponsors() {
                   Partner Institutions & Organizations
                 </span>
               </div>
-              <h3 className="mt-3 font-serif text-[clamp(2.2rem,5vw,3.5rem)] leading-tight text-[#ece3d6]">
-                Community Partners
-              </h3>
+              <div className="mt-3 flex items-baseline justify-between gap-3">
+                <h3 className="font-serif text-[clamp(2.2rem,5vw,3.5rem)] leading-tight text-[#ece3d6]">
+                  Community Partners
+                </h3>
+                {communityPartners.length > 1 && (
+                  <span className="shrink-0 font-display text-[10px] uppercase tracking-[0.2em] text-[#c8b183]/70 sm:hidden">
+                    Swipe →
+                  </span>
+                )}
+              </div>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#ece3d6]/65">
                 Student clubs, colleges, and tech communities collaborating with us to bring innovators together.
               </p>
 
-              <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="-mx-5 mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
                 {communityPartners.map((partner) => (
                   <CommunityPartnerCard key={partner.id} partner={partner} />
                 ))}

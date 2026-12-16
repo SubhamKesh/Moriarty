@@ -8,14 +8,41 @@ import HeroLogo from "./HeroLogo";
 import HeroActions from "./HeroActions";
 import { T, at } from "./timeline";
 import { preloadLogo } from "./logoLayers";
+
+const INTRO_SEEN_KEY = "moriarty_intro_seen";
+let introSeenInMemory = false;
+
+function hasSeenIntro() {
+  if (introSeenInMemory) return true;
+  try {
+    return window.sessionStorage.getItem(INTRO_SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markIntroSeen() {
+  introSeenInMemory = true;
+  try {
+    window.sessionStorage.setItem(INTRO_SEEN_KEY, "1");
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
 function Hero() {
   const reduceMotion = useReducedMotion();
-  const [revealed, setRevealed] = useState(false);
-  const [introDone, setIntroDone] = useState(false);
+  const [alreadySeen] = useState(() => hasSeenIntro());
+  const skipIntro = reduceMotion === true || alreadySeen;
+
+  const [revealed, setRevealed] = useState(skipIntro);
+  const [introDone, setIntroDone] = useState(skipIntro);
   const videoRef = useRef(null);
   const [playIntro, setPlayIntro] = useState(false);
-  const [preloaderGone, setPreloaderGone] = useState(false);
+  const [preloaderGone, setPreloaderGone] = useState(skipIntro);
+
   const onBufferDecision = (introOk) => {
+    markIntroSeen();
     if (introOk) {
       setPlayIntro(true);
       return;
@@ -29,11 +56,13 @@ function Hero() {
     setIntroDone(true);
     setRevealed(true);
   };
+
   useEffect(() => {
     preloadLogo();
   }, []);
-  const skipIntro = reduceMotion === true;
+
   const heroVisible = revealed || skipIntro;
+
   useEffect(() => {
     const root = document.documentElement;
     if (skipIntro) {
@@ -44,15 +73,24 @@ function Hero() {
       root.dataset.heroIntro = "playing";
       return;
     }
+    markIntroSeen();
     const id = window.setTimeout(() => {
       root.dataset.heroIntro = "done";
       window.dispatchEvent(new Event("hero:intro-done"));
     }, T.navbar * 1e3);
     return () => window.clearTimeout(id);
   }, [heroVisible, skipIntro]);
+
   useEffect(() => () => void (document.documentElement.dataset.heroIntro = "done"), []);
+
   return <section id="hero" className="hero" aria-labelledby="hero-heading">
-      {!skipIntro && !introDone && <IntroVideo videoRef={videoRef} play={playIntro} onReveal={() => setRevealed(true)} onDone={() => setIntroDone(true)} />}
+      {!skipIntro && !introDone && <IntroVideo videoRef={videoRef} play={playIntro} onReveal={() => {
+        markIntroSeen();
+        setRevealed(true);
+      }} onDone={() => {
+        markIntroSeen();
+        setIntroDone(true);
+      }} />}
       {!skipIntro && !preloaderGone && <Preloader videoRef={videoRef} onDecision={onBufferDecision} onGone={() => setPreloaderGone(true)} />}
 
       {
@@ -64,9 +102,9 @@ function Hero() {
           <motion.div
     className="hero-vignette"
     aria-hidden="true"
-    initial={{ opacity: reduceMotion ? 1 : 0 }}
+    initial={{ opacity: reduceMotion || alreadySeen ? 1 : 0 }}
     animate={{ opacity: 1 }}
-    transition={{ delay: at(reduceMotion, T.rain), duration: at(reduceMotion, T.rainDur), ease: "easeOut" }}
+    transition={{ delay: at(reduceMotion || alreadySeen, T.rain), duration: at(reduceMotion || alreadySeen, T.rainDur), ease: "easeOut" }}
   />
           <div className="hero-content">
             <HeroLogo />
@@ -75,9 +113,9 @@ function Hero() {
           <motion.a
     className="scroll-cue"
     href="#about"
-    initial={{ opacity: 0 }}
+    initial={{ opacity: alreadySeen ? 1 : 0 }}
     animate={{ opacity: 1 }}
-    transition={{ delay: at(reduceMotion, T.scrollCue), duration: 0.8 }}
+    transition={{ delay: at(reduceMotion || alreadySeen, T.scrollCue), duration: alreadySeen ? 0 : 0.8 }}
   >
             <span>SCROLL TO UNCOVER THE MYSTERY</span>
             <i aria-hidden="true">↓</i>
