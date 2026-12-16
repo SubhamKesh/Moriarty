@@ -1,0 +1,321 @@
+import { query, withTransaction } from '../../core/db.js';
+import { AppError, readJsonBody, sendOk } from '../../core/http.js';
+import { signCloudinaryUpload } from '../../core/cloudinarySign.js';
+import { sendPaymentStatusEmail } from '../../core/emailService.js';
+import {
+  ADMIN_UPLOAD_PURPOSE_TO_SECTION,
+  logAdminAudit,
+  parsePagination,
+  parsePositiveInt,
+  sanitizeCsvCell,
+} from './adminCms.helpers.js';
+
+const VALID_INQUIRY_STATUSES = new Set(['NEW', 'READ', 'RESOLVED']);
+const VALID_PAYMENT_STATUSES = new Set(['UNPAID', 'PENDING_VERIFICATION', 'APPROVED', 'REJECTED']);
+const VALID_TRACKS = new Set(['HARDWARE', 'SOFTWARE']);
+
+// --- 1. ADMIN MEDIA SIGNING ---
+
+export async function handleAdminUploadSign(req, res) {
+  const { purpose, mimeType, fileSizeBytes } = await readJsonBody(req);
+  const requiredSection = ADMIN_UPLOAD_PURPOSE_TO_SECTION[purpose];
+
+  if (!requiredSection) {
+    throw new AppError('FORBIDDEN_PURPOSE', 'Invalid or unauthorized upload purpose for Admin.', 403);
+  }
+
+  if (req.user.role !== 'SUPER_ADMIN') {
+    const perms = await query(
+      `SELECT 1 FROM admin_permissions WHERE admin_id = ? AND section_key = ? LIMIT 1`,
+      [req.user.id, requiredSection]
+    );
+    if (!perms.length) {
+      throw new AppError('FORBIDDEN', `Missing permission for section: ${requiredSection}.`, 403);
+    }
+  }
+
+  const signed = signCloudinaryUpload({ purpose, mimeType, fileSizeBytes });
+  return sendOk(res, signed);
+}
+
+// --- 2. CONTACT INQUIRIES ---
+
+export async function handleListInquiries(req, res) {
+  const { page, limit, offset } = parsePagination(req.query, 20, 100);
+  const status = typeof req.query.status === 'string' ? req.query.status.trim().toUpperCase() : '';
+  const where = [];
+  const params = [];
+
+  if (status) {
+    if (!VALID_INQUIRY_STATUSES.has(status)) {
+      throw new AppError('VALIDATION_ERROR', 'Invalid status filter.', 400);
+    }
+    where.push('status = ?');
+    params.push(status);
+  }
+
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const [countRows, rows] = await Promise.all([
+    query(`SELECT COUNT(*) AS total FROM contact_inquiries ${whereSql}`, params),
+    query(
+      `SELECT * FROM contact_inquiries ${whereSql} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    ),
+  ]);
+
+  const total = Number(countRows[0]?.total || 0);
+  return sendOk(res, rows, { page, limit, total, totalPages: Math.ceil(total / limit) });
+}
+
+export async function handleUpdateInquiry(req, res) {
+  const id = parsePositiveInt(req.params.id);
+  const b = await readJsonBody(req);
+  const existing = await query(`SELECT * FROM contact_inquiries WHERE id = ? LIMIT 1`, [id]);
+  if (!existing.length) throw new AppError('NOT_FOUND', 'Inquiry not found.', 404);
+  const prev = existing[0];
+
+  const status = b.status ? b.status.toUpperCase() : prev.status;
+  if (!VALID_INQUIRY_STATUSES.has(status)) {
+    throw new AppError('VALIDATION_ERROR', 'status must be NEW, READ, or RESOLVED.', 400);
+  }
+
+  await withTransaction(async (conn) => {
+    await conn.execute(
+      `UPDATE contact_inquiries SET status = ?, internal_note = ?, handled_by = ? WHERE id = ?`,
+      [status, b.internalNote !== undefined ? (b.internalNote?.trim() || null) : prev.internal_note, req.user.id, id]
+    );
+    await logAdminAudit(conn, req, {
+      sectionKey: 'inquiries',
+      action: 'UPDATE',
+      entityId: id,
+      beforeSnapshot: { status: prev.status },
+      afterSnapshot: { status },
+    });
+  });
+
+  return sendOk(res, { id, status });
+}
+
+// --- 3. REGISTRATIONS & PAYMENT VERIFICATION ---
+
+function dispatchPaymentEmailAsync(teamId, { recipients, teamName, teamCode, status, rejectionReason }) {
+  Promise.resolve()
+    .then(() =>
+      sendPaymentStatusEmail({
+        to: recipients.join(', '),
+        teamName,
+        teamCode,
+        status,
+        rejectionReason,
+      })
+    )
+    .then((result) => {
+      if (result.sent) {
+        return query(
+          `UPDATE teams SET last_status_email_status = 'SENT', last_status_email_sent_at = UTC_TIMESTAMP() WHERE id = ?`,
+          [teamId]
+        );
+      }
+      return query(`UPDATE teams SET last_status_email_status = 'FAILED' WHERE id = ?`, [teamId]);
+    })
+    .catch(() => query(`UPDATE teams SET last_status_email_status = 'FAILED' WHERE id = ?`, [teamId]));
+}
+
+export async function handleListRegistrations(req, res) {
+  const { page, limit, offset } = parsePagination(req.query, 25, 100);
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const paymentStatus = typeof req.query.paymentStatus === 'string' ? req.query.paymentStatus.trim().toUpperCase() : '';
+  const track = typeof req.query.track === 'string' ? req.query.track.trim().toUpperCase() : '';
+  const sort = typeof req.query.sort === 'string' ? req.query.sort.trim() : 'created_desc';
+
+  const where = [];
+  const params = [];
+
+  if (paymentStatus && VALID_PAYMENT_STATUSES.has(paymentStatus)) {
+    where.push('t.payment_status = ?');
+    params.push(paymentStatus);
+  }
+  if (track && VALID_TRACKS.has(track)) {
+    where.push('t.track = ?');
+    params.push(track);
+  }
+  if (q) {
+    const like = `%${q}%`;
+    where.push(
+      `(t.team_name LIKE ? OR t.team_code LIKE ? OR t.utr_number LIKE ? OR EXISTS (SELECT 1 FROM users u WHERE u.team_id = t.id AND (u.full_name LIKE ? OR u.email LIKE ?)))`
+    );
+    params.push(like, like, like, like, like);
+  }
+
+  const orderMap = {
+    created_desc: 't.created_at DESC',
+    created_asc: 't.created_at ASC',
+    name_asc: 't.team_name ASC',
+    utr_asc: 't.utr_number ASC',
+  };
+  const orderBy = orderMap[sort] || orderMap.created_desc;
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
+  const [countRows, rows] = await Promise.all([
+    query(`SELECT COUNT(*) AS total FROM teams t ${whereSql}`, params),
+    query(
+      `SELECT t.id, t.team_code, t.team_name, t.track, t.payment_status, t.stage_status,
+              t.is_roster_locked, t.team_size_snapshot, t.amount_expected_inr,
+              t.utr_number, t.payer_account_holder_name, t.payment_submitted_at,
+              t.last_status_email_status, t.created_at,
+              leader.full_name AS leader_name, leader.email AS leader_email,
+              (SELECT COUNT(*) FROM users m WHERE m.team_id = t.id) AS member_count
+       FROM teams t
+       INNER JOIN users leader ON leader.id = t.leader_user_id
+       ${whereSql}
+       ORDER BY ${orderBy}
+       LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    ),
+  ]);
+
+  const total = Number(countRows[0]?.total || 0);
+  return sendOk(res, rows, { page, limit, total, totalPages: Math.ceil(total / limit) });
+}
+
+export async function handleGetRegistrationDetail(req, res) {
+  const teamId = parsePositiveInt(req.params.teamId, 'teamId');
+  const [teamRows, members] = await Promise.all([
+    query(`SELECT * FROM teams WHERE id = ? LIMIT 1`, [teamId]),
+    query(
+      `SELECT id, full_name, email, phone, college_name, profile_image_url, is_leader,
+              whatsapp_channel_joined, onboarding_step
+       FROM users
+       WHERE team_id = ?
+       ORDER BY is_leader DESC, id ASC`,
+      [teamId]
+    ),
+  ]);
+
+  if (!teamRows.length) throw new AppError('NOT_FOUND', 'Team not found.', 404);
+  return sendOk(res, { team: teamRows[0], members });
+}
+
+export async function handleVerifyRegistration(req, res) {
+  const teamId = parsePositiveInt(req.params.teamId, 'teamId');
+  const b = await readJsonBody(req);
+  const decision = typeof b.decision === 'string' ? b.decision.trim().toUpperCase() : '';
+
+  if (decision !== 'APPROVED' && decision !== 'REJECTED') {
+    throw new AppError('VALIDATION_ERROR', 'decision must be APPROVED or REJECTED.', 400);
+  }
+  if (decision === 'REJECTED' && !b.rejectionReason?.trim()) {
+    throw new AppError('VALIDATION_ERROR', 'rejectionReason is required when rejecting payment.', 400);
+  }
+
+  const emailContext = await withTransaction(async (conn) => {
+    const [rows] = await conn.execute(`SELECT * FROM teams WHERE id = ? FOR UPDATE`, [teamId]);
+    if (!rows.length) throw new AppError('NOT_FOUND', 'Team not found.', 404);
+    const team = rows[0];
+
+    if (decision === 'APPROVED') {
+      await conn.execute(
+        `UPDATE teams
+         SET payment_status = 'APPROVED', stage_status = 'REGISTERED',
+             reviewed_by = ?, reviewed_at = UTC_TIMESTAMP(),
+             rejection_reason = NULL, admin_notes = ?
+         WHERE id = ?`,
+        [req.user.id, b.adminNotes?.trim() || null, teamId]
+      );
+    } else {
+      await conn.execute(
+        `UPDATE teams
+         SET payment_status = 'REJECTED', is_roster_locked = 0,
+             reviewed_by = ?, reviewed_at = UTC_TIMESTAMP(),
+             rejection_reason = ?, admin_notes = ?
+         WHERE id = ?`,
+        [req.user.id, b.rejectionReason.trim(), b.adminNotes?.trim() || null, teamId]
+      );
+    }
+
+    await logAdminAudit(conn, req, {
+      sectionKey: 'registrations',
+      action: decision === 'APPROVED' ? 'APPROVE_PAYMENT' : 'REJECT_PAYMENT',
+      entityId: teamId,
+      beforeSnapshot: { paymentStatus: team.payment_status, stageStatus: team.stage_status },
+      afterSnapshot: { paymentStatus: decision, rejectionReason: b.rejectionReason?.trim() || null },
+    });
+
+    const [members] = await conn.execute(`SELECT email, full_name FROM users WHERE team_id = ?`, [teamId]);
+    return {
+      to: members.map((m) => m.email),
+      teamName: team.team_name,
+      teamCode: team.team_code,
+      status: decision,
+      rejectionReason: b.rejectionReason?.trim() || null,
+    };
+  });
+
+  // Non-blocking email dispatch AFTER DB commit
+  if (emailContext.to.length > 0) {
+    dispatchPaymentEmailAsync(teamId, emailContext);
+  }
+
+  return sendOk(res, { teamId, paymentStatus: decision });
+}
+
+export async function handleResendRegistrationEmail(req, res) {
+  const teamId = parsePositiveInt(req.params.teamId, 'teamId');
+  const [teamRows, members] = await Promise.all([
+    query(`SELECT * FROM teams WHERE id = ? LIMIT 1`, [teamId]),
+    query(`SELECT email FROM users WHERE team_id = ?`, [teamId]),
+  ]);
+
+  if (!teamRows.length) throw new AppError('NOT_FOUND', 'Team not found.', 404);
+  const team = teamRows[0];
+  if (team.payment_status !== 'APPROVED' && team.payment_status !== 'REJECTED') {
+    throw new AppError('INVALID_STATE', 'Can only resend status email for APPROVED or REJECTED teams.', 409);
+  }
+
+  dispatchPaymentEmailAsync(teamId, {
+    to: members.map((m) => m.email),
+    teamName: team.team_name,
+    teamCode: team.team_code,
+    status: team.payment_status,
+    rejectionReason: team.rejection_reason,
+  });
+
+  return sendOk(res, { queued: true, teamId });
+}
+
+export async function handleExportRegistrationsCsv(req, res) {
+  const rows = await query(
+    `SELECT t.team_code, t.team_name, t.track, t.payment_status, t.stage_status,
+            t.amount_expected_inr, t.utr_number, t.payer_account_holder_name,
+            leader.full_name AS leader_name, leader.email AS leader_email, leader.phone AS leader_phone,
+            (SELECT COUNT(*) FROM users m WHERE m.team_id = t.id) AS member_count,
+            t.created_at
+     FROM teams t
+     INNER JOIN users leader ON leader.id = t.leader_user_id
+     ORDER BY t.created_at DESC`
+  );
+
+  const headers = [
+    'Team Code', 'Team Name', 'Track', 'Payment Status', 'Stage Status',
+    'Members', 'Expected INR', 'UTR', 'Payer Name', 'Leader Name', 'Leader Email', 'Leader Phone', 'Created At',
+  ];
+
+  const csvLines = [
+    headers.map(sanitizeCsvCell).join(','),
+    ...rows.map((r) =>
+      [
+        r.team_code, r.team_name, r.track, r.payment_status, r.stage_status,
+        r.member_count, r.amount_expected_inr, r.utr_number, r.payer_account_holder_name,
+        r.leader_name, r.leader_email, r.leader_phone, r.created_at,
+      ]
+        .map(sanitizeCsvCell)
+        .join(',')
+    ),
+  ];
+
+  res.writeHead(200, {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': 'attachment; filename="moriarty_registrations.csv"',
+  });
+  res.end(csvLines.join('\n'));
+}

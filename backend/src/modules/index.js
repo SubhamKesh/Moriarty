@@ -1,7 +1,8 @@
 import { registerAuthModule } from './auth/index.js';
 import { registerJudgePortalModule } from './judgePortal/index.js';
 import { registerPublicCmsRoutes } from './publicCms/index.js';
-import { registerUserPortalModule } from './userPortal/index.js';
+import { registerAdminCmsModule } from './adminCms/index.js';
+import { registerSuperAdminModule } from './superAdmin/index.js';import { registerUserPortalModule } from './userPortal/index.js';
 
 /**
  * Central module registration hub.
@@ -16,7 +17,7 @@ export function registerModules(router) {
   registerJudgePortalModule(router);
 
   // --- SUBHAM MODULES ---
-  registerPublicCmsRoutes(router);
-  // Phase 3: registerAdminCmsModule(router);
-  // Phase 3: registerSuperAdminModule(router);
+registerPublicCmsRoutes(router);
+  registerAdminCmsModule(router);
+  registerSuperAdminModule(router);
 }
