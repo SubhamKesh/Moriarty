@@ -96,38 +96,26 @@ async function run() {
   }
 
   // Mode 2: Sweep stale PENDING rows from MySQL `media_assets`
-  const sslFlag = String(process.env.DB_SSL || '').trim().toLowerCase();
-  const ssl =
-    sslFlag === 'true' || sslFlag === '1'
-      ? {
-          rejectUnauthorized:
-            String(process.env.DB_SSL_REJECT_UNAUTHORIZED || 'true').trim().toLowerCase() !== 'false',
-        }
-      : undefined;
-
   const conn = await mysql.createConnection({
     host: process.env.DB_HOST || '127.0.0.1',
     port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER || 'moriarty_app',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'moriarty_hackathon',
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
     timezone: 'Z',
-    charset: 'utf8mb4',
-    allowPublicKeyRetrieval: process.env.NODE_ENV !== 'production',
-    ...(ssl ? { ssl } : {}),
   });
 
   try {
-    const safeHours = Math.max(0, Math.floor(args.hours));
     const [rows] = await conn.execute(
       `
       SELECT id, cloudinary_public_id, resource_type, created_at
       FROM media_assets
       WHERE status = 'PENDING'
-        AND created_at < (UTC_TIMESTAMP() - INTERVAL ${safeHours} HOUR)
+        AND created_at < (UTC_TIMESTAMP() - INTERVAL ? HOUR)
       ORDER BY created_at ASC
       LIMIT 200
-      `
+      `,
+      [args.hours]
     );
 
     if (rows.length === 0) {

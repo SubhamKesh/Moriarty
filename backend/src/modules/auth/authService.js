@@ -221,7 +221,7 @@ export async function issueEmailOtp(
 export async function verifyEmailOtpRow(conn, { email, purpose, otp }) {
   const normalizedOtp = String(otp || '').trim();
   if (!/^\d{6}$/.test(normalizedOtp)) {
-    return { error: new AppError('INVALID_OTP', 'OTP must be a 6-digit number.', 400) };
+    throw new AppError('INVALID_OTP', 'OTP must be a 6-digit number.', 400);
   }
 
   const [rows] = await conn.execute(
@@ -235,20 +235,17 @@ export async function verifyEmailOtpRow(conn, { email, purpose, otp }) {
   );
 
   if (!rows.length) {
-    return { error: new AppError('OTP_EXPIRED_OR_INVALID', 'OTP is invalid or has expired.', 400) };
+    throw new AppError('OTP_EXPIRED_OR_INVALID', 'OTP is invalid or has expired.', 400);
   }
 
   const row = rows[0];
   if (Number(row.attempt_count) >= OTP_MAX_ATTEMPTS) {
     await conn.execute('UPDATE email_otps SET is_used = 1 WHERE id = ?', [row.id]);
-    return {
-      error: new AppError(
-        'OTP_MAX_ATTEMPTS',
-        'Too many invalid OTP attempts. Please request a new code.',
-        429,
-        { remainingAttempts: 0 }
-      ),
-    };
+    throw new AppError(
+      'OTP_MAX_ATTEMPTS',
+      'Too many invalid OTP attempts. Please request a new code.',
+      429
+    );
   }
 
   const expectedHash = hashOtp(row.otp_salt, normalizedOtp);
@@ -265,18 +262,16 @@ export async function verifyEmailOtpRow(conn, { email, purpose, otp }) {
       [newAttempts, exhausted ? 1 : 0, row.id]
     );
     const remainingAttempts = Math.max(0, OTP_MAX_ATTEMPTS - newAttempts);
-    return {
-      error: new AppError(
-        exhausted ? 'OTP_MAX_ATTEMPTS' : 'INVALID_OTP',
-        exhausted
-          ? 'Too many invalid OTP attempts. Please request a new code.'
-          : 'Invalid OTP code.',
-        exhausted ? 429 : 400,
-        { remainingAttempts }
-      ),
-    };
+    throw new AppError(
+      exhausted ? 'OTP_MAX_ATTEMPTS' : 'INVALID_OTP',
+      exhausted
+        ? 'Too many invalid OTP attempts. Please request a new code.'
+        : 'Invalid OTP code.',
+      exhausted ? 429 : 400,
+      { remainingAttempts }
+    );
   }
 
   await conn.execute('UPDATE email_otps SET is_used = 1 WHERE id = ?', [row.id]);
-  return { row };
+  return row;
 }

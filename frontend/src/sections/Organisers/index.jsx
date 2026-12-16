@@ -32,7 +32,7 @@ export default function Organisers() {
   }, [effectiveOrganisers]);
 
   return (
-    <section id="organisers" className="relative overflow-hidden bg-ink py-24 md:py-32">
+    <section id="organisers" className="relative overflow-x-clip bg-ink py-24 md:py-32">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_45%_at_20%_25%,rgba(110,18,24,0.35),transparent_70%),radial-gradient(45%_40%_at_90%_90%,rgba(110,18,24,0.2),transparent_70%)]"
@@ -45,14 +45,19 @@ export default function Organisers() {
               Case Archive · Chapter IV
             </span>
           </div>
-          <h2 className="mt-5 font-serif text-[clamp(3rem,8vw,5.5rem)] leading-[0.95] tracking-tight text-[#ece3d6]">
-            Organisers
-          </h2>
+          <div className="mt-5 flex items-baseline justify-between gap-3">
+            <h2 className="font-serif text-[clamp(3rem,8vw,5.5rem)] leading-[0.95] tracking-tight text-[#ece3d6]">
+              Organisers
+            </h2>
+            <span className="shrink-0 font-display text-[10px] uppercase tracking-[0.2em] text-[#c8b183]/70 md:hidden">
+              Swipe →
+            </span>
+          </div>
           <p className="mt-5 max-w-2xl font-sans text-base leading-relaxed text-[#ece3d6]/65">
             Select a student chapter dossier to inspect its organising committee, roles, and direct contact links.
           </p>
 
-          <div className="mt-14 grid grid-cols-1 gap-8 md:grid-cols-2">
+          <div className="-mx-5 mt-14 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-2 md:gap-8 md:overflow-visible md:px-0 md:pb-0">
             {CHAPTERS.map((chapter) => {
               const LogoSvg = LOGO_COMPONENTS[chapter.key];
               const customLogoUrl =
@@ -66,7 +71,7 @@ export default function Organisers() {
                   key={chapter.key}
                   to={`/organisers/${chapter.key}`}
                   aria-label={`Open ${chapter.name} organisers directory`}
-                  className="group relative flex flex-col justify-between overflow-hidden rounded-sm bg-[linear-gradient(155deg,#2a090d_0%,#160709_55%,#0e0708_100%)] p-8 shadow-[0_22px_50px_-14px_rgba(0,0,0,0.9)] ring-1 ring-[#c8b183]/25 transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_28px_60px_-12px_rgba(143,29,34,0.45)] hover:ring-[#c8b183]/60 focus-visible:outline-2 focus-visible:outline-tape md:p-10"
+                  className="group relative flex w-[84vw] max-w-[360px] shrink-0 snap-center flex-col justify-between overflow-hidden rounded-sm bg-[linear-gradient(155deg,#2a090d_0%,#160709_55%,#0e0708_100%)] p-8 shadow-[0_22px_50px_-14px_rgba(0,0,0,0.9)] ring-1 ring-[#c8b183]/25 transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_28px_60px_-12px_rgba(143,29,34,0.45)] hover:ring-[#c8b183]/60 focus-visible:outline-2 focus-visible:outline-tape md:w-auto md:max-w-none md:p-10"
                 >
                   <span
                     aria-hidden

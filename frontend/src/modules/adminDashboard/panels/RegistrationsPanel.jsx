@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+<<<<<<< HEAD
 import { Check, X, Download, Mail, Eye, Search, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+=======
+import { Check, X, Download, Mail, Eye, Search } from "lucide-react";
+>>>>>>> 321a81109b8dc1580bfd680e4199ea2126317240
 import { api } from "@/lib/apiClient";
 import { downloadCsv } from "@/lib/textFormat";
 import Modal from "@/components/ui/Modal";
@@ -10,10 +14,14 @@ export default function RegistrationsPanel() {
   const toast = useToast();
   const [rows, setRows] = useState([]);
   const [search, setSearch] = useState("");
+<<<<<<< HEAD
   const [paymentStatus, setPaymentStatus] = useState("");
   const [sortBy, setSortBy] = useState("created_desc");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+=======
+  const [sortBy, setSortBy] = useState("createdAt");
+>>>>>>> 321a81109b8dc1580bfd680e4199ea2126317240
   const [loading, setLoading] = useState(true);
   const [inspectRow, setInspectRow] = useState(null);
   const [rejectRow, setRejectRow] = useState(null);
@@ -23,42 +31,31 @@ export default function RegistrationsPanel() {
     setLoading(true);
     try {
       const res = await api.get("/admin/registrations", {
+<<<<<<< HEAD
         query: { q: search.trim(), paymentStatus, sort: sortBy, page, limit: 25 },
+=======
+        query: { search: search.trim(), sortBy },
+>>>>>>> 321a81109b8dc1580bfd680e4199ea2126317240
       });
       setRows(res?.items || (Array.isArray(res) ? res : []));
-      setTotalPages(Math.max(1, res?.totalPages || res?.meta?.totalPages || 1));
     } catch (err) {
       toast.error(err.message || "Could not load registrations.");
     } finally {
       setLoading(false);
     }
+<<<<<<< HEAD
   }, [search, paymentStatus, sortBy, page, toast]);
+=======
+  }, [search, sortBy, toast]);
+>>>>>>> 321a81109b8dc1580bfd680e4199ea2126317240
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const handleInspect = async (row) => {
-    setInspectRow(row);
-    try {
-      const detail = await api.get(`/admin/registrations/${row.id}`);
-      if (detail) {
-        setInspectRow({
-          ...row,
-          ...(detail.team || {}),
-          members: detail.members || [],
-        });
-      }
-    } catch {
-      // Keep summary row open if detail fetch fails
-    }
-  };
-
   const handleVerify = async (row) => {
     try {
-      await api.patch(`/admin/registrations/${row.id}/verify`, {
-        decision: "APPROVED",
-      });
+      await api.post(`/admin/registrations/${row.id}/verify`, {});
       toast.success(`Verified payment for ${row.teamName || row.name}`);
       if (inspectRow?.id === row.id) {
         setInspectRow((prev) =>
@@ -82,10 +79,15 @@ export default function RegistrationsPanel() {
     e.preventDefault();
     if (!rejectRow) return;
     try {
+<<<<<<< HEAD
       const reason = rejectReason.trim() || "Payment proof could not be verified.";
       await api.patch(`/admin/registrations/${rejectRow.id}/verify`, {
         decision: "REJECTED",
         rejectionReason: reason,
+=======
+      await api.post(`/admin/registrations/${rejectRow.id}/reject`, {
+        reason: rejectReason.trim() || "Payment proof could not be verified.",
+>>>>>>> 321a81109b8dc1580bfd680e4199ea2126317240
       });
       toast.success("Payment rejected and participant notified.");
       if (inspectRow?.id === rejectRow.id) {
@@ -145,10 +147,7 @@ export default function RegistrationsPanel() {
           <input
             type="search"
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by team name, leader, or UTR..."
             className="w-full rounded-sm border border-chalk/20 bg-ink py-2 pl-9 pr-3 text-sm text-chalk"
           />
@@ -169,15 +168,12 @@ export default function RegistrationsPanel() {
         </select>
         <select
           value={sortBy}
-          onChange={(e) => {
-            setSortBy(e.target.value);
-            setPage(1);
-          }}
+          onChange={(e) => setSortBy(e.target.value)}
           className="rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk"
         >
-          <option value="created_desc">Sort: Latest</option>
-          <option value="name_asc">Sort: Name</option>
-          <option value="utr_asc">Sort: UTR</option>
+          <option value="createdAt">Sort: Latest</option>
+          <option value="name">Sort: Name</option>
+          <option value="utr">Sort: UTR</option>
         </select>
       </div>
 
@@ -223,7 +219,7 @@ export default function RegistrationsPanel() {
                       <button
                         type="button"
                         title="Inspect proof"
-                        onClick={() => handleInspect(r)}
+                        onClick={() => setInspectRow(r)}
                         className="rounded-sm border border-chalk/20 p-1.5 text-chalk hover:border-tape"
                       >
                         <Eye className="size-3.5" />
@@ -263,20 +259,9 @@ export default function RegistrationsPanel() {
         </table>
       </div>
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-4">
-          <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="inline-flex items-center gap-1 rounded-sm border border-chalk/20 px-3 py-1 text-xs disabled:opacity-40">
-            <ChevronLeft className="size-4" /> Prev
-          </button>
-          <span className="font-display text-xs text-muted">Page {page} of {totalPages}</span>
-          <button type="button" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="inline-flex items-center gap-1 rounded-sm border border-chalk/20 px-3 py-1 text-xs disabled:opacity-40">
-            Next <ChevronRight className="size-4" />
-          </button>
-        </div>
-      )}
-
       <Modal open={Boolean(inspectRow)} onClose={() => setInspectRow(null)} title="Payment Proof Details">
         {inspectRow && (
+<<<<<<< HEAD
           <div className="max-h-[75vh] space-y-3 overflow-y-auto pr-1 text-sm">
             <div className="grid gap-1.5 rounded-sm border border-chalk/10 bg-ink p-3 text-xs sm:grid-cols-2">
               <p className="text-muted">Team: <strong className="text-chalk">{inspectRow.teamName || inspectRow.name} ({inspectRow.teamCode || "—"})</strong></p>
@@ -348,6 +333,19 @@ export default function RegistrationsPanel() {
                   <X className="size-3.5" /> Reject Payment
                 </button>
               </div>
+=======
+          <div className="space-y-3 text-sm">
+            <p><strong>Team:</strong> {inspectRow.teamName || inspectRow.name}</p>
+            <p><strong>UTR:</strong> {inspectRow.utr || "—"}</p>
+            <p><strong>Account Holder:</strong> {inspectRow.accountHolderName || "—"}</p>
+            <p><strong>Amount:</strong> ₹{inspectRow.amount || "—"}</p>
+            {inspectRow.screenshotUrl && (
+              <img
+                src={inspectRow.screenshotUrl}
+                alt="Payment screenshot"
+                className="max-h-80 w-full rounded-sm border border-chalk/15 object-contain"
+              />
+>>>>>>> 321a81109b8dc1580bfd680e4199ea2126317240
             )}
           </div>
         )}

@@ -3,7 +3,6 @@ import {
   createContactInquiry,
   getPublicBootstrap,
   getPublicFaqs,
-  getPublicGallery,
   getPublicNotices,
   getPublicTerms,
   lookupTeamByCode,
@@ -15,11 +14,6 @@ const TEAM_CODE_REGEX = /^[A-Z0-9]{8}$/;
 
 export async function handleBootstrap(req, res) {
   const data = await getPublicBootstrap();
-  return sendOk(res, data);
-}
-
-export async function handleGetGallery(req, res) {
-  const data = await getPublicGallery();
   return sendOk(res, data);
 }
 

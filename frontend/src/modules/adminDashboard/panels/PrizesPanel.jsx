@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Trash } from "lucide-react";
 import { api } from "@/lib/apiClient";
-import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
 export default function PrizesPanel() {
   const toast = useToast();
-  const { refresh } = useBootstrap();
   const [mode, setMode] = useState("SINGLE_SUMMARY");
   const [summaryText, setSummaryText] = useState("₹1 Lakh+");
   const [items, setItems] = useState([]);
@@ -18,9 +16,7 @@ export default function PrizesPanel() {
       const res = await api.get("/admin/prizes");
       setItems(res?.items || (Array.isArray(res) ? res : []));
       if (res?.prizeDisplayMode) setMode(res.prizeDisplayMode);
-      if (res?.prizeSummaryText || res?.prizeSummaryHeadline) {
-        setSummaryText(res.prizeSummaryText || res.prizeSummaryHeadline);
-      }
+      if (res?.prizeSummaryText) setSummaryText(res.prizeSummaryText);
     } catch (err) {
       toast.error(err.message);
     }
@@ -38,7 +34,6 @@ export default function PrizesPanel() {
         prizeSummaryText: summaryText,
       });
       toast.success("Prize pool display mode updated.");
-      refresh?.();
     } catch (err) {
       toast.error(err.message);
     }
@@ -47,25 +42,10 @@ export default function PrizesPanel() {
   const addPrize = async (e) => {
     e.preventDefault();
     try {
-      await api.post("/admin/prizes", {
-        title: form.title.trim(),
-        amount: form.amount.trim(),
-        tagline: form.tagline.trim() || null,
-        rankPosition: Number(form.rank) || 1,
-      });
+      await api.post("/admin/prizes", form);
       toast.success("Prize card added.");
-      setForm({ title: "", amount: "", tagline: "", rank: items.length + 2 });
-      await Promise.all([load(), refresh?.()]);
-    } catch (err) {
-      toast.error(err.message);
-    }
-  };
-
-  const deletePrize = async (id) => {
-    try {
-      await api.delete(`/admin/prizes/${id}`);
-      toast.success("Prize card deleted.");
-      await Promise.all([load(), refresh?.()]);
+      setForm({ title: "", amount: "", tagline: "", rank: items.length + 1 });
+      load();
     } catch (err) {
       toast.error(err.message);
     }
@@ -148,7 +128,10 @@ export default function PrizesPanel() {
             <span className="text-sm text-chalk">{p.title} — <strong className="text-tape">{p.amount}</strong></span>
             <button
               type="button"
-              onClick={() => deletePrize(p.id)}
+              onClick={async () => {
+                await api.delete(`/admin/prizes/${p.id}`);
+                load();
+              }}
               className="text-evidence-glow"
             >
               <Trash className="size-4" />

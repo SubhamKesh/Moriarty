@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
@@ -10,8 +11,11 @@ import {
   ExternalLink,
   Mail,
 } from "lucide-react";
+=======
+import { useCallback, useEffect, useState } from "react";
+import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+>>>>>>> 321a81109b8dc1580bfd680e4199ea2126317240
 import { api } from "@/lib/apiClient";
-import Modal from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
@@ -29,19 +33,26 @@ export default function UserProfilesPanel() {
   const [groupBy, setGroupBy] = useState("TEAM"); // TEAM | COLLEGE | PAYMENT
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+<<<<<<< HEAD
   const [detail, setDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [rejectTarget, setRejectTarget] = useState(null); // { teamId, teamName }
   const [rejectReason, setRejectReason] = useState("");
   const [verifyingTeamId, setVerifyingTeamId] = useState(null);
+=======
+>>>>>>> 321a81109b8dc1580bfd680e4199ea2126317240
 
   const load = useCallback(async () => {
     try {
       const res = await api.get("/superadmin/users", {
+<<<<<<< HEAD
         query: { page, limit: 50, q: search.trim() },
+=======
+        query: { page, limit: 25, search: search.trim() },
+>>>>>>> 321a81109b8dc1580bfd680e4199ea2126317240
       });
       setUsers(res?.items || (Array.isArray(res) ? res : []));
-      setTotalPages(Math.max(1, res?.totalPages || res?.meta?.totalPages || 1));
+      setTotalPages(Math.max(1, res?.totalPages || 1));
     } catch (err) {
       toast.error(err.message);
     }
@@ -51,6 +62,7 @@ export default function UserProfilesPanel() {
     load();
   }, [load]);
 
+<<<<<<< HEAD
   const inspectUser = async (userId) => {
     setLoadingDetail(true);
     try {
@@ -195,6 +207,8 @@ export default function UserProfilesPanel() {
     activeTeam?.screenshotUrl ||
     null;
 
+=======
+>>>>>>> 321a81109b8dc1580bfd680e4199ea2126317240
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -238,6 +252,7 @@ export default function UserProfilesPanel() {
         />
       </div>
 
+<<<<<<< HEAD
       {groups.length === 0 ? (
         <div className="rounded-sm border border-chalk/15 bg-board px-4 py-10 text-center text-sm text-muted">
           No user profiles found.
@@ -265,6 +280,34 @@ export default function UserProfilesPanel() {
                             {tm.paymentStatus}
                           </span>
                         )}
+=======
+      <div className="overflow-x-auto rounded-sm border border-chalk/15">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-chalk/15 bg-ink font-display uppercase text-tape">
+            <tr>
+              <th className="px-4 py-3">Participant</th>
+              <th className="px-4 py-3">College</th>
+              <th className="px-4 py-3">WhatsApp</th>
+              <th className="px-4 py-3">Team & Payment</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-chalk/10 bg-board">
+            {users.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="px-4 py-8 text-center text-muted">No user profiles found.</td>
+              </tr>
+            ) : (
+              users.map((u) => (
+                <tr key={u.id}>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2.5">
+                      {u.profilePhotoUrl && (
+                        <img src={u.profilePhotoUrl} alt={u.fullName} className="size-8 rounded-full object-cover" />
+                      )}
+                      <div>
+                        <p className="font-medium text-chalk">{u.fullName || "—"}</p>
+                        <p className="text-muted">{u.email}</p>
+>>>>>>> 321a81109b8dc1580bfd680e4199ea2126317240
                       </div>
                       {grp.subtitle && (
                         <p className="mt-0.5 text-xs text-muted">
@@ -275,6 +318,7 @@ export default function UserProfilesPanel() {
                         </p>
                       )}
                     </div>
+<<<<<<< HEAD
                   </div>
 
                   {tm && (
@@ -389,6 +433,21 @@ export default function UserProfilesPanel() {
           })}
         </div>
       )}
+=======
+                  </td>
+                  <td className="px-4 py-3 text-muted">{u.college || "—"}</td>
+                  <td className="px-4 py-3">{u.whatsappJoined ? "Joined" : "No"}</td>
+                  <td className="px-4 py-3">
+                    <p className="text-chalk">{u.teamName || "No team"}</p>
+                    <p className="text-tape">{u.paymentStatus || "UNPAID"} {u.utr ? `· ${u.utr}` : ""}</p>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+>>>>>>> 321a81109b8dc1580bfd680e4199ea2126317240
 
       {totalPages > 1 && (
         <div className="flex items-center justify-center gap-4">
@@ -413,6 +472,7 @@ export default function UserProfilesPanel() {
           </button>
         </div>
       )}
+<<<<<<< HEAD
 
       <Modal open={Boolean(detail)} onClose={() => setDetail(null)} title="Participant & Payment Dossier">
         {detail && (
@@ -563,6 +623,8 @@ export default function UserProfilesPanel() {
           </button>
         </form>
       </Modal>
+=======
+>>>>>>> 321a81109b8dc1580bfd680e4199ea2126317240
     </div>
   );
 }

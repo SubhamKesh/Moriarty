@@ -17,28 +17,6 @@ export async function handleSuperAdminUploadSign(req, res) {
     throw new AppError('FORBIDDEN_PURPOSE', 'Use /api/v1/admin/uploads/sign for CMS uploads.', 400);
   }
   const signed = signCloudinaryUpload({ purpose, mimeType, fileSizeBytes });
-
-  const baseUrl = (
-    process.env.CLOUDINARY_PUBLIC_BASE_URL || `https://res.cloudinary.com/${signed.cloudName}/`
-  ).replace(/\/+$/, '');
-  const fullPublicId = `${signed.params.folder}/${signed.params.public_id}`;
-  const placeholderUrl = `${baseUrl}/${signed.resourceType}/upload/${fullPublicId}`;
-
-  await query(
-    `INSERT INTO media_assets (id, purpose, cloudinary_public_id, public_url, resource_type, mime_type, file_size_bytes, status, uploaded_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`,
-    [
-      signed.assetId,
-      purpose,
-      fullPublicId,
-      placeholderUrl,
-      signed.resourceType,
-      String(mimeType || '').trim().toLowerCase(),
-      Math.floor(Number(fileSizeBytes)),
-      req.user.id,
-    ]
-  );
-
   return sendOk(res, signed);
 }
 

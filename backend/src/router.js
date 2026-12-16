@@ -140,27 +140,6 @@ export function createRouter() {
         sendError(res, err.code, err.message, err.status, err.details);
         return;
       }
-      if (err?.code === 'ER_DUP_ENTRY') {
-        sendError(res, 'DUPLICATE_ENTRY', 'A record with this unique value already exists.', 409);
-        return;
-      }
-      if (err?.code === 'ER_ROW_IS_REFERENCED_2') {
-        sendError(
-          res,
-          'RESOURCE_IN_USE',
-          'Cannot delete this record because it is referenced by existing data.',
-          409
-        );
-        return;
-      }
-      if (err?.code === 'ER_NO_REFERENCED_ROW_2') {
-        sendError(res, 'INVALID_REFERENCE', 'Referenced record does not exist.', 400);
-        return;
-      }
-      if (err?.code === 'ER_LOCK_DEADLOCK' || err?.code === 'ER_LOCK_WAIT_TIMEOUT') {
-        sendError(res, 'DB_BUSY', 'Database was busy processing a concurrent request. Please retry.', 503);
-        return;
-      }
       console.error(`[router] Unhandled error on ${method} ${pathname}:`, err);
       const isProd = process.env.NODE_ENV === 'production';
       sendError(

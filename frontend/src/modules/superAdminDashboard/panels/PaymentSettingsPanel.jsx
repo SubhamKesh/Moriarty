@@ -36,10 +36,8 @@ export default function PaymentSettingsPanel() {
           }));
         }
       })
-      .catch((err) => {
-        toast.error(err.message || "Could not load payment settings.");
-      });
-  }, [toast]);
+      .catch(() => {});
+  }, []);
 
   const saveSettings = async (e) => {
     e.preventDefault();

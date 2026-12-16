@@ -8,16 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const MIGRATIONS_DIR = path.resolve(__dirname, '../migrations');
 
-function buildSslConfig() {
-  const sslFlag = String(process.env.DB_SSL || '').trim().toLowerCase();
-  if (sslFlag !== 'true' && sslFlag !== '1') return undefined;
-  return {
-    rejectUnauthorized: String(process.env.DB_SSL_REJECT_UNAUTHORIZED || 'true').trim().toLowerCase() !== 'false',
-  };
-}
-
 async function runMigrations() {
-  const ssl = buildSslConfig();
   const conn = await mysql.createConnection({
     host: process.env.DB_HOST || '127.0.0.1',
     port: Number(process.env.DB_PORT) || 3306,
@@ -28,7 +19,6 @@ async function runMigrations() {
     charset: 'utf8mb4',
     multipleStatements: true,
     allowPublicKeyRetrieval: process.env.NODE_ENV !== 'production',
-    ...(ssl ? { ssl } : {}),
   });
 
   try {

@@ -4,7 +4,6 @@ import { Navigate } from "react-router-dom";
 import { api } from "@/lib/apiClient";
 import { uploadImageWebP } from "@/lib/cloudinaryUpload";
 import { useAuth } from "@/context/AuthContext";
-import { useBootstrap } from "@/context/BootstrapContext";
 import { ROLES } from "@/lib/constants";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
@@ -28,7 +27,6 @@ const EMPTY = {
 
 export default function OrganisersPanel() {
   const { user, permissions } = useAuth();
-  const { refresh } = useBootstrap();
   const toast = useToast();
   const [items, setItems] = useState([]);
   const [activeTab, setActiveTab] = useState("ieee");
@@ -37,6 +35,7 @@ export default function OrganisersPanel() {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // Only accessible once logged in as SUPER_ADMIN, or an ADMIN explicitly granted `organisers` by Super Admin
   const isSuperAdmin = user?.role === ROLES.SUPER_ADMIN;
   const isPermittedAdmin =
     user?.role === ROLES.ADMIN && Array.isArray(permissions) && permissions.includes("organisers");
@@ -102,8 +101,8 @@ export default function OrganisersPanel() {
       name: organiser.name || "",
       role: cleanOrganiserRole(organiser.role),
       bio: organiser.bio || "",
-      linkedin: organiser.linkedinUrl || organiser.linkedin || "",
-      instagram: organiser.instagramUrl || organiser.instagram || "",
+      linkedin: organiser.linkedin || "",
+      instagram: organiser.instagram || "",
       email: organiser.email || "",
       photoUrl: organiser.photoUrl || organiser.photo_url || organiser.photo || "",
     });
@@ -128,7 +127,7 @@ export default function OrganisersPanel() {
       }
       resetForm(form.chapter);
       setActiveTab(form.chapter);
-      await Promise.all([load(), refresh?.()]);
+      load();
     } catch (err) {
       toast.error(err.message || "Could not save organiser.");
     } finally {
@@ -141,7 +140,7 @@ export default function OrganisersPanel() {
       await api.delete(`/admin/organisers/${id}`);
       if (editingId === id) resetForm();
       toast.success("Organiser removed.");
-      await Promise.all([load(), refresh?.()]);
+      load();
     } catch (err) {
       toast.error(err.message);
     }
@@ -157,6 +156,7 @@ export default function OrganisersPanel() {
           </p>
         </div>
 
+        {/* Chapter Filter Tabs */}
         <div className="flex items-center gap-2 rounded-sm border border-chalk/15 bg-ink p-1">
           {CHAPTERS.map((ch) => {
             const count = items.filter((o) => resolveOrganiserChapter(o) === ch.key).length;
@@ -181,6 +181,7 @@ export default function OrganisersPanel() {
         </div>
       </div>
 
+      {/* Add / Edit Form */}
       <form
         onSubmit={handleSubmit}
         className="grid gap-3 rounded-sm border border-chalk/15 bg-ink p-5 sm:grid-cols-2"
@@ -279,6 +280,7 @@ export default function OrganisersPanel() {
         </button>
       </form>
 
+      {/* Filtered Chapter Roster */}
       <div className="grid gap-3 sm:grid-cols-2">
         {filteredItems.length === 0 ? (
           <p className="rounded-sm border border-dashed border-chalk/15 bg-ink/50 p-6 text-center text-xs text-muted sm:col-span-2">
