@@ -80,13 +80,27 @@ const DEFAULT_BOOTSTRAP = {
     instagram: o.instagram || "",
     email: o.email || "",
   })),
-  howToReach: {
-    venueName: fallbackSite.venue,
-    address: "College Campus Main Auditorium",
-    mapUrl: "https://maps.google.com",
+howToReach: {
+    venueName: "Government College of Engineering & Textile Technology, Berhampore",
+    address: "4, Cantonment Road, P.O. Berhampore, District Murshidabad, West Bengal, India — 742101",
+    emails: ["gcettb@gmail.com", "principal@gcettb.ac.in"],
+    mapUrl: "https://maps.google.com/?q=Government+College+of+Engineering+and+Textile+Technology+Berhampore",
     routes: [
-      { mode: "Rail", details: "Nearest railway station is 15 minutes away by cab or auto-rickshaw." },
-      { mode: "Road", details: "Direct city bus and cab connectivity to the main college gate." },
+      {
+        mode: "By Air",
+        details:
+          "The nearest airport, Netaji Subhash Chandra Bose International Airport (CCU), Kolkata, is approximately 185 km from Berhampore and is well connected to major Indian cities including Mumbai, Delhi, Chennai, and Bengaluru. Taxis, buses, and trains are available from the airport to Berhampore.",
+      },
+      {
+        mode: "By Rail",
+        details:
+          "Coming from Sealdah or Howrah, the nearest railway stations to GCETTB are Berhampore Court and Khagraghat Road respectively. Autos, e-rickshaws (toto), and taxis are readily available from both stations.",
+      },
+      {
+        mode: "By Road",
+        details:
+          "Berhampore is well connected by road. State-run buses ply regularly to Murshidabad from Kolkata, Burdwan, Rampurhat, Suri, Bolpur, Malda, and Krishnanagar; and taxis can also be hired from these locations. NBSTC, SBSTC, and WBTC buses, along with AC Volvo services, operate from Esplanade (Kolkata) and Siliguri.",
+      },
     ],
   },
   faqs: fallbackFaqs,

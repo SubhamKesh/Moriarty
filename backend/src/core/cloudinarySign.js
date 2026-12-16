@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { AppError } from './http.js';
 
 const MB = 1024 * 1024;
 const STANDARD_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -140,8 +141,12 @@ export const UPLOAD_RULES = Object.freeze({
  */
 export function generateCloudinarySignature(params, apiSecret = process.env.CLOUDINARY_API_SECRET) {
   if (!apiSecret) {
-    throw new Error('Missing CLOUDINARY_API_SECRET environment variable');
-  }
+      throw new AppError(
+        'CLOUDINARY_NOT_CONFIGURED',
+        'Missing CLOUDINARY_API_SECRET environment variable',
+        500
+      );
+    }
 
   const sortedQuery = Object.keys(params)
     .filter((key) => params[key] !== undefined && params[key] !== null && params[key] !== '')
@@ -162,29 +167,30 @@ export function generateCloudinarySignature(params, apiSecret = process.env.CLOU
 export function signCloudinaryUpload({ purpose, mimeType, fileSizeBytes }) {
   const rule = UPLOAD_RULES[purpose];
   if (!rule) {
-    const err = new Error(`Unsupported upload purpose: ${purpose}`);
-    err.code = 'INVALID_UPLOAD_PURPOSE';
-    err.status = 400;
-    throw err;
-  }
+      throw new AppError(
+        'INVALID_UPLOAD_PURPOSE',
+        `Unsupported upload purpose: ${purpose}`,
+        400
+      );
+    }
 
   const normalizedMime = String(mimeType || '').trim().toLowerCase();
-  if (!rule.allowedMimes.includes(normalizedMime)) {
-    const err = new Error(
-      `Invalid file type "${normalizedMime}" for ${purpose}. Allowed: ${rule.allowedMimes.join(', ')}`
-    );
-    err.code = 'INVALID_FILE_TYPE';
-    err.status = 400;
-    throw err;
-  }
+    if (!rule.allowedMimes.includes(normalizedMime)) {
+      throw new AppError(
+        'INVALID_FILE_TYPE',
+        `Invalid file type "${mimeType}" for ${purpose}. Allowed: ${rule.allowedMimes.join(', ')}`,
+        400
+      );
+    }
 
   const size = Number(fileSizeBytes);
   if (!Number.isFinite(size) || size <= 0 || size > rule.maxBytes) {
-    const maxMb = (rule.maxBytes / MB).toFixed(0);
-    const err = new Error(`File size must be between 1 byte and ${maxMb} MB for ${purpose}`);
-    err.code = 'FILE_TOO_LARGE';
-    err.status = 400;
-    throw err;
+    const maxMb = Math.round((rule.maxBytes / (1024 * 1024)) * 10) / 10;
+      throw new AppError(
+        'FILE_TOO_LARGE',
+        `File size must be between 1 byte and ${maxMb} MB for ${purpose}`,
+        400
+      );
   }
 
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
@@ -192,11 +198,12 @@ export function signCloudinaryUpload({ purpose, mimeType, fileSizeBytes }) {
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
 
   if (!cloudName || !apiKey || !apiSecret) {
-    const err = new Error('Cloudinary environment variables are not configured');
-    err.code = 'CLOUDINARY_NOT_CONFIGURED';
-    err.status = 500;
-    throw err;
-  }
+      throw new AppError(
+        'CLOUDINARY_NOT_CONFIGURED',
+        'Cloudinary environment variables are not configured',
+        500
+      );
+    }
 
   const assetId = crypto.randomUUID();
   const timestamp = Math.floor(Date.now() / 1000);
