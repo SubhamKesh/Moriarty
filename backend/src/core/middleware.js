@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { query } from './db.js';
 import {
   AppError,
+  CSRF_COMPAT_COOKIE_NAME,
   CSRF_COOKIE_NAME,
   SESSION_COOKIE_NAME,
   getClientIp,
@@ -38,7 +39,6 @@ export function applyCors(req, res) {
         sendError(res, 'CORS_FORBIDDEN', 'Origin not allowed by CORS policy.', 403);
         return true;
       }
-      // Do not echo disallowed origin headers
       return false;
     }
     res.setHeader('Access-Control-Allow-Origin', origin);
@@ -76,7 +76,8 @@ function timingSafeStringEqual(a, b) {
 
 /**
  * Double-submit CSRF guard for mutating routes.
- * Validates X-CSRF-Token header against moriarty_csrf cookie (and req.session.csrfToken if present).
+ * Validates X-CSRF-Token header against moriarty_csrf (or csrf_token) cookie
+ * and req.session.csrfToken if present.
  */
 export async function requireCsrf(req) {
   if (!MUTATING_METHODS.has(req.method)) return;
@@ -84,7 +85,7 @@ export async function requireCsrf(req) {
   const cookies = req.cookies || parseCookies(req);
   req.cookies = cookies;
 
-  const cookieToken = cookies[CSRF_COOKIE_NAME];
+  const cookieToken = cookies[CSRF_COOKIE_NAME] || cookies[CSRF_COMPAT_COOKIE_NAME];
   const headerToken = req.headers['x-csrf-token'];
 
   if (

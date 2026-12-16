@@ -1,0 +1,1230 @@
+import { isValidCloudinaryUrl, signCloudinaryUpload } from '../../core/cloudinarySign.js';
+import { query, withTransaction } from '../../core/db.js';
+import { sendPptReceivedEmail } from '../../core/emailService.js';
+import { AppError, readJsonBody, sendOk } from '../../core/http.js';
+import { rateLimit, requireAuth, requireCsrf, requireRole } from '../../core/middleware.js';
+import {
+  ALLOWED_PPT_MIMES,
+  MAX_PPT_BYTES,
+  MAX_PPT_PAGES,
+  VALID_TRACKS,
+  buildUserPortalPayload,
+  findActiveQrForTeam,
+  generateTeamCode,
+  getPaymentSettings,
+  getSiteLimits,
+  hasValidPptExtension,
+  markMediaAttached,
+  resolvePptMimeType,
+} from './userPortalService.js';
+
+const USER_ALLOWED_UPLOAD_PURPOSES = new Set([
+  'profile_image',
+  'payment_proof',
+  'ppt_submission',
+]);
+
+async function requireVerifiedUser(req) {
+  if (!req.user?.emailVerifiedAt) {
+    throw new AppError(
+      'EMAIL_NOT_VERIFIED',
+      'Please verify your email address before continuing.',
+      403
+    );
+  }
+}
+
+/**
+ * GET /api/v1/user/me  (alias: GET /api/v1/user/dashboard)
+ */
+async function handleGetMe(req, res) {
+  const payload = await buildUserPortalPayload(req.user.id);
+  if (!payload) {
+    throw new AppError('USER_NOT_FOUND', 'Account not found.', 404);
+  }
+  sendOk(res, payload);
+}
+
+/**
+ * PUT /api/v1/user/profile
+ */
+async function handleUpdateProfile(req, res) {
+  const body = await readJsonBody(req);
+  const fullName = String(body.fullName || '').trim();
+  const phone = body.phone !== undefined && body.phone !== null ? String(body.phone).trim() : null;
+  const collegeName = String(body.collegeName || body.college || '').trim();
+  const selectedTrack = body.selectedTrack || body.track || null;
+  const profileImageUrl = body.profileImageUrl || body.profilePhotoUrl || null;
+  const profileImageAssetId = body.profileImageAssetId || null;
+
+  if (!fullName || fullName.length > 120) {
+    throw new AppError('INVALID_INPUT', 'Full name is required (max 120 characters).', 400);
+  }
+  if (!collegeName || collegeName.length > 200) {
+    throw new AppError('INVALID_INPUT', 'College name is required (max 200 characters).', 400);
+  }
+  if (phone && phone.length > 20) {
+    throw new AppError('INVALID_INPUT', 'Phone number must be 20 characters or fewer.', 400);
+  }
+  if (selectedTrack && !VALID_TRACKS.has(selectedTrack)) {
+    throw new AppError('INVALID_TRACK', 'Track must be HARDWARE or SOFTWARE.', 400);
+  }
+  if (profileImageUrl && !isValidCloudinaryUrl(profileImageUrl)) {
+    throw new AppError(
+      'INVALID_MEDIA_URL',
+      'Profile image URL must be a valid Cloudinary URL.',
+      400
+    );
+  }
+
+  await withTransaction(async (conn) => {
+    const [rows] = await conn.execute(
+      'SELECT team_id, selected_track FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+      [req.user.id]
+    );
+    if (!rows.length) {
+      throw new AppError('USER_NOT_FOUND', 'Account not found.', 404);
+    }
+    if (rows[0].team_id && selectedTrack && rows[0].selected_track && selectedTrack !== rows[0].selected_track) {
+      throw new AppError(
+        'TRACK_LOCKED_BY_TEAM',
+        'Cannot change track while assigned to an existing team.',
+        409
+      );
+    }
+
+    await conn.execute(
+      `UPDATE users
+       SET full_name = ?,
+           phone = ?,
+           college_name = ?,
+           selected_track = COALESCE(?, selected_track),
+           profile_image_url = COALESCE(?, profile_image_url),
+           profile_image_asset_id = COALESCE(?, profile_image_asset_id)
+       WHERE id = ?`,
+      [
+        fullName,
+        phone || null,
+        collegeName,
+        selectedTrack,
+        profileImageUrl || null,
+        profileImageAssetId || null,
+        req.user.id,
+      ]
+    );
+
+    await markMediaAttached(conn, profileImageAssetId, req.user.id);
+  });
+
+  const payload = await buildUserPortalPayload(req.user.id);
+  sendOk(res, payload);
+}
+
+/**
+ * POST /api/v1/user/team/create  (alias: POST /api/v1/teams)
+ */
+async function handleCreateTeam(req, res) {
+  const body = await readJsonBody(req);
+  const rawName = String(body.teamName || body.name || '').trim();
+  const requestedTrack = body.track || body.selectedTrack || null;
+
+  if (!rawName || rawName.length > 120) {
+    throw new AppError('INVALID_TEAM_NAME', 'Team name is required (max 120 characters).', 400);
+  }
+  if (requestedTrack && !VALID_TRACKS.has(requestedTrack)) {
+    throw new AppError('INVALID_TRACK', 'Track must be HARDWARE or SOFTWARE.', 400);
+  }
+
+  const created = await withTransaction(async (conn) => {
+    const [userRows] = await conn.execute(
+      'SELECT id, team_id, selected_track FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+      [req.user.id]
+    );
+    if (!userRows.length) {
+      throw new AppError('USER_NOT_FOUND', 'Account not found.', 404);
+    }
+    const userRow = userRows[0];
+    if (userRow.team_id) {
+      throw new AppError('ALREADY_IN_TEAM', 'You are already part of a team.', 409);
+    }
+
+    const track = requestedTrack || userRow.selected_track;
+    if (!track || !VALID_TRACKS.has(track)) {
+      throw new AppError(
+        'TRACK_REQUIRED',
+        'Please select a track (HARDWARE or SOFTWARE) before creating a team.',
+        400
+      );
+    }
+
+    // Generate unique 8-char team_code (retry on rare collision)
+    let teamCode = null;
+    let teamId = null;
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const candidate = generateTeamCode();
+      try {
+        const [ins] = await conn.execute(
+          `INSERT INTO teams (team_code, team_name, track, leader_user_id, payment_status, stage_status)
+           VALUES (?, ?, ?, ?, 'UNPAID', 'ONBOARDING')`,
+          [candidate, rawName, track, req.user.id]
+        );
+        teamCode = candidate;
+        teamId = ins.insertId;
+        break;
+      } catch (err) {
+        if (err?.code === 'ER_DUP_ENTRY') continue;
+        throw err;
+      }
+    }
+
+    if (!teamId || !teamCode) {
+      throw new AppError('TEAM_CODE_GENERATION_FAILED', 'Could not generate a unique team code.', 500);
+    }
+
+    await conn.execute(
+      `UPDATE users
+       SET team_id = ?,
+           is_leader = 1,
+           selected_track = ?
+       WHERE id = ?`,
+      [teamId, track, req.user.id]
+    );
+
+    return {
+      id: teamId,
+      code: teamCode,
+      teamCode,
+      joinCode: teamCode,
+      name: rawName,
+      teamName: rawName,
+      track,
+      isLeader: true,
+      memberCount: 1,
+    };
+  });
+
+  sendOk(res, created, null, 201);
+}
+
+/**
+ * GET /api/v1/teams/lookup?code=XXXXXXXX (Authenticated USER alias for OnboardingWizard)
+ */
+async function handleUserTeamLookup(req, res) {
+  const code = String(req.query?.code || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{8}$/.test(code)) {
+    throw new AppError('INVALID_TEAM_CODE', 'Team code must be 8 alphanumeric characters.', 400);
+  }
+
+  const rows = await query(
+    `SELECT t.id, t.team_code, t.team_name, t.track, t.is_roster_locked,
+            l.full_name AS leader_name,
+            (SELECT COUNT(*) FROM users m WHERE m.team_id = t.id) AS member_count
+     FROM teams t
+     INNER JOIN users l ON l.id = t.leader_user_id
+     WHERE t.team_code = ?
+     LIMIT 1`,
+    [code]
+  );
+
+  if (!rows.length) {
+    throw new AppError('TEAM_NOT_FOUND', 'No team found with that join code.', 404);
+  }
+
+  const t = rows[0];
+  const limits = await getSiteLimits();
+  sendOk(res, {
+    id: t.id,
+    code: t.team_code,
+    teamCode: t.team_code,
+    name: t.team_name,
+    teamName: t.team_name,
+    track: t.track,
+    leaderName: t.leader_name,
+    memberCount: Number(t.member_count),
+    maxTeamSize: limits.maxTeamSize,
+    isRosterLocked: Boolean(t.is_roster_locked),
+  });
+}
+
+/**
+ * POST /api/v1/user/team/join  (alias: POST /api/v1/teams/join)
+ * Concurrency-safe join using SELECT ... FOR UPDATE on teams row.
+ */
+async function handleJoinTeam(req, res) {
+  const body = await readJsonBody(req);
+  const code = String(body.teamCode || body.code || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{8}$/.test(code)) {
+    throw new AppError('INVALID_TEAM_CODE', 'Team join code must be 8 alphanumeric characters.', 400);
+  }
+
+  const joined = await withTransaction(async (conn) => {
+    const [userRows] = await conn.execute(
+      'SELECT id, team_id, selected_track FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+      [req.user.id]
+    );
+    if (!userRows.length) {
+      throw new AppError('USER_NOT_FOUND', 'Account not found.', 404);
+    }
+    const userRow = userRows[0];
+    if (userRow.team_id) {
+      throw new AppError('ALREADY_IN_TEAM', 'You are already part of a team.', 409);
+    }
+
+    // Lock the target team row to serialize concurrent joins
+    const [teamRows] = await conn.execute(
+      `SELECT id, team_code, team_name, track, leader_user_id, is_roster_locked
+       FROM teams
+       WHERE team_code = ?
+       LIMIT 1
+       FOR UPDATE`,
+      [code]
+    );
+
+    if (!teamRows.length) {
+      throw new AppError('TEAM_NOT_FOUND', 'No team found with that join code.', 404);
+    }
+
+    const team = teamRows[0];
+    if (team.is_roster_locked) {
+      throw new AppError(
+        'TEAM_ROSTER_LOCKED',
+        'This team roster is locked because payment has already been submitted.',
+        409
+      );
+    }
+
+    if (userRow.selected_track && userRow.selected_track !== team.track) {
+      throw new AppError(
+        'TRACK_MISMATCH',
+        `This team is registered under the ${team.track} track, which does not match your selected track (${userRow.selected_track}).`,
+        409
+      );
+    }
+
+    const limits = await getSiteLimits(conn);
+    const [countRows] = await conn.execute(
+      'SELECT COUNT(*) AS cnt FROM users WHERE team_id = ?',
+      [team.id]
+    );
+    const currentCount = Number(countRows[0]?.cnt || 0);
+    if (currentCount >= limits.maxTeamSize) {
+      throw new AppError(
+        'TEAM_FULL',
+        `This team already has the maximum of ${limits.maxTeamSize} members.`,
+        409
+      );
+    }
+
+    await conn.execute(
+      `UPDATE users
+       SET team_id = ?,
+           is_leader = 0,
+           selected_track = ?
+       WHERE id = ?`,
+      [team.id, team.track, req.user.id]
+    );
+
+    return {
+      id: team.id,
+      code: team.team_code,
+      teamCode: team.team_code,
+      name: team.team_name,
+      teamName: team.team_name,
+      track: team.track,
+      isLeader: false,
+      memberCount: currentCount + 1,
+    };
+  });
+
+  sendOk(res, joined);
+}
+
+/**
+ * POST /api/v1/teams/members/:memberId/remove
+ * Allows team leader to remove a non-leader member (or a non-leader to leave) while roster is unlocked.
+ */
+async function handleRemoveTeamMember(req, res) {
+  const memberId = Number(req.params.memberId);
+  if (!Number.isInteger(memberId) || memberId <= 0) {
+    throw new AppError('INVALID_MEMBER_ID', 'Invalid team member ID.', 400);
+  }
+
+  await withTransaction(async (conn) => {
+    const [actorRows] = await conn.execute(
+      'SELECT id, team_id, is_leader FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+      [req.user.id]
+    );
+    const actor = actorRows[0];
+    if (!actor?.team_id) {
+      throw new AppError('TEAM_REQUIRED', 'You are not in a team.', 400);
+    }
+
+    const [teamRows] = await conn.execute(
+      'SELECT id, leader_user_id, is_roster_locked FROM teams WHERE id = ? LIMIT 1 FOR UPDATE',
+      [actor.team_id]
+    );
+    if (!teamRows.length) {
+      throw new AppError('TEAM_NOT_FOUND', 'Team not found.', 404);
+    }
+    const team = teamRows[0];
+    if (team.is_roster_locked) {
+      throw new AppError(
+        'TEAM_ROSTER_LOCKED',
+        'Cannot modify roster after payment has been submitted.',
+        409
+      );
+    }
+
+    if (Number(team.leader_user_id) === memberId) {
+      throw new AppError('LEADER_CANNOT_LEAVE', 'The team leader cannot be removed.', 400);
+    }
+
+    const isLeader = Number(team.leader_user_id) === Number(actor.id);
+    const isSelf = Number(actor.id) === memberId;
+    if (!isLeader && !isSelf) {
+      throw new AppError('FORBIDDEN', 'Only the team leader can remove other members.', 403);
+    }
+
+    const [result] = await conn.execute(
+      'UPDATE users SET team_id = NULL, is_leader = 0 WHERE id = ? AND team_id = ?',
+      [memberId, team.id]
+    );
+    if (result.affectedRows === 0) {
+      throw new AppError('MEMBER_NOT_FOUND', 'Member does not belong to your team.', 404);
+    }
+  });
+
+  sendOk(res, { removed: true, memberId });
+}
+
+/**
+ * PUT /api/v1/user/profile/socials
+ */
+async function handleUpdateSocials(req, res) {
+  const body = await readJsonBody(req);
+  const src = body.socials && typeof body.socials === 'object' ? body.socials : body;
+  const socials = {
+    github: String(src.github || '').trim().slice(0, 255),
+    linkedin: String(src.linkedin || '').trim().slice(0, 255),
+    instagram: String(src.instagram || '').trim().slice(0, 255),
+    twitter: String(src.twitter || '').trim().slice(0, 255),
+    portfolio: String(src.portfolio || '').trim().slice(0, 255),
+  };
+
+  await query(
+    `UPDATE users
+     SET socials_json = ?,
+         onboarding_step = CASE
+           WHEN onboarding_step IN ('PROFILE_AND_TEAM', 'SOCIALS') THEN 'COLLEGE_HANDLES'
+           ELSE onboarding_step
+         END
+     WHERE id = ?`,
+    [JSON.stringify(socials), req.user.id]
+  );
+
+  sendOk(res, { socials });
+}
+
+/**
+ * POST /api/v1/user/onboarding/complete  (alias: POST /api/v1/user/onboarding)
+ * Supports both the step-by-step backend contract payload and OnboardingWizard's combined payload.
+ */
+async function handleCompleteOnboarding(req, res) {
+  const body = await readJsonBody(req);
+
+  const whatsappJoined = Boolean(body.whatsappChannelJoined ?? body.whatsappJoined);
+  const termsAcceptedFlag = body.termsAccepted !== undefined ? Boolean(body.termsAccepted) : true;
+  const collegeHandlesAck =
+    body.collegeHandlesAcknowledged !== undefined ? Boolean(body.collegeHandlesAcknowledged) : true;
+
+  if (!collegeHandlesAck) {
+    throw new AppError(
+      'COLLEGE_HANDLES_REQUIRED',
+      'Please acknowledge the official college handles before continuing.',
+      400
+    );
+  }
+  if (!termsAcceptedFlag && !body.termsVersionAccepted) {
+    throw new AppError(
+      'TERMS_REQUIRED',
+      'You must accept the Terms & Conditions to complete onboarding.',
+      400
+    );
+  }
+
+  let termsVersion = body.termsVersionAccepted ? String(body.termsVersionAccepted).trim().slice(0, 32) : null;
+  if (!termsVersion) {
+    try {
+      const tRows = await query('SELECT doc_version FROM terms_documents WHERE id = 1 LIMIT 1');
+      termsVersion = tRows[0]?.doc_version || '1.0';
+    } catch {
+      termsVersion = '1.0';
+    }
+  }
+
+  // Optional combined profile/socials fields from OnboardingWizard.jsx
+  const fullName = body.fullName !== undefined ? String(body.fullName).trim().slice(0, 120) : null;
+  const collegeName =
+    body.collegeName !== undefined || body.college !== undefined
+      ? String(body.collegeName || body.college || '').trim().slice(0, 200)
+      : null;
+  const phone = body.phone !== undefined ? String(body.phone || '').trim().slice(0, 20) : null;
+  const track = body.selectedTrack || body.track || null;
+  const profileImageUrl = body.profileImageUrl || body.profilePhotoUrl || null;
+
+  if (track && !VALID_TRACKS.has(track)) {
+    throw new AppError('INVALID_TRACK', 'Track must be HARDWARE or SOFTWARE.', 400);
+  }
+  if (profileImageUrl && !isValidCloudinaryUrl(profileImageUrl)) {
+    throw new AppError(
+      'INVALID_MEDIA_URL',
+      'Profile photo URL must be a valid Cloudinary URL.',
+      400
+    );
+  }
+
+  let socialsJson = null;
+  if (body.socials && typeof body.socials === 'object') {
+    socialsJson = JSON.stringify({
+      github: String(body.socials.github || '').trim().slice(0, 255),
+      linkedin: String(body.socials.linkedin || '').trim().slice(0, 255),
+      instagram: String(body.socials.instagram || '').trim().slice(0, 255),
+      twitter: String(body.socials.twitter || '').trim().slice(0, 255),
+      portfolio: String(body.socials.portfolio || '').trim().slice(0, 255),
+      ...(body.department ? { department: String(body.department).trim().slice(0, 120) } : {}),
+      ...(body.yearOfStudy ? { yearOfStudy: String(body.yearOfStudy).trim().slice(0, 40) } : {}),
+    });
+  }
+
+  await withTransaction(async (conn) => {
+    const [uRows] = await conn.execute(
+      'SELECT id, team_id, full_name, college_name, selected_track FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+      [req.user.id]
+    );
+    if (!uRows.length) {
+      throw new AppError('USER_NOT_FOUND', 'Account not found.', 404);
+    }
+
+    const finalName = fullName || uRows[0].full_name;
+    const finalCollege = collegeName || uRows[0].college_name;
+    const finalTrack = track || uRows[0].selected_track;
+
+    await conn.execute(
+      `UPDATE users
+       SET full_name = COALESCE(NULLIF(?, ''), full_name),
+           college_name = COALESCE(NULLIF(?, ''), college_name),
+           phone = COALESCE(NULLIF(?, ''), phone),
+           selected_track = COALESCE(?, selected_track),
+           profile_image_url = COALESCE(?, profile_image_url),
+           socials_json = COALESCE(?, socials_json),
+           college_handles_acknowledged = 1,
+           whatsapp_channel_joined = ?,
+           terms_version_accepted = ?,
+           onboarding_step = 'DASHBOARD'
+       WHERE id = ?`,
+      [
+        finalName || '',
+        finalCollege || '',
+        phone || '',
+        finalTrack,
+        profileImageUrl || null,
+        socialsJson,
+        whatsappJoined ? 1 : 0,
+        termsVersion,
+        req.user.id,
+      ]
+    );
+  });
+
+  const payload = await buildUserPortalPayload(req.user.id);
+  sendOk(res, {
+    ...payload,
+    onboardingCompleted: true,
+    dashboardRoute: '/dashboard',
+  });
+}
+
+/**
+ * POST /api/v1/user/uploads/sign
+ * Delegates to Subham's cloudinarySign.js for profile_image, leader-only payment_proof, or verified-team ppt_submission.
+ */
+async function handleSignUserUpload(req, res) {
+  const body = await readJsonBody(req);
+  let purpose = String(body.purpose || '').trim();
+  if (purpose === 'profile_photo') purpose = 'profile_image';
+
+  if (!USER_ALLOWED_UPLOAD_PURPOSES.has(purpose)) {
+    throw new AppError(
+      'INVALID_UPLOAD_PURPOSE',
+      'Participants may only upload profile_image, payment_proof, or ppt_submission.',
+      400
+    );
+  }
+
+  const fileName = String(body.fileName || body.originalFilename || '').trim();
+  let mimeType = String(body.mimeType || body.contentType || '').trim().toLowerCase();
+  const fileSizeBytes = Number(body.fileSizeBytes ?? body.sizeBytes);
+
+  if (purpose === 'ppt_submission') {
+    mimeType = resolvePptMimeType(fileName, mimeType);
+  }
+
+  // Enforce role & team state gates before signing
+  if (purpose === 'payment_proof') {
+    if (!req.user.teamId || !req.user.isLeader) {
+      throw new AppError(
+        'LEADER_ONLY',
+        'Only the team leader can upload payment proof.',
+        403
+      );
+    }
+  }
+
+  if (purpose === 'ppt_submission') {
+    if (!req.user.teamId) {
+      throw new AppError('TEAM_REQUIRED', 'Join or create a team before uploading a PPT.', 400);
+    }
+    const teamRows = await query(
+      'SELECT payment_status FROM teams WHERE id = ? LIMIT 1',
+      [req.user.teamId]
+    );
+    if (!teamRows.length || teamRows[0].payment_status !== 'APPROVED') {
+      throw new AppError(
+        'PAYMENT_NOT_VERIFIED',
+        'PPT upload unlocks only after your team payment is verified.',
+        403
+      );
+    }
+    const limits = await getSiteLimits();
+    if (limits.hasRow && !limits.pptSubmissionOpen) {
+      throw new AppError(
+        'PPT_SUBMISSION_CLOSED',
+        'PPT submission window is currently closed.',
+        403
+      );
+    }
+  }
+
+  let signed;
+  try {
+    signed = signCloudinaryUpload({ purpose, mimeType, fileSizeBytes });
+  } catch (err) {
+    throw new AppError(
+      err.code || 'UPLOAD_SIGN_FAILED',
+      err.message || 'Could not sign upload request.',
+      err.status || 400
+    );
+  }
+
+  // Track PENDING media asset for Subham's cleanup-media.js
+  const baseUrl = (process.env.CLOUDINARY_PUBLIC_BASE_URL || `https://res.cloudinary.com/${signed.cloudName}/`).replace(/\/+$/, '');
+  const fullPublicId = `${signed.params.folder}/${signed.params.public_id}`;
+  const placeholderUrl = `${baseUrl}/${signed.resourceType}/upload/${fullPublicId}`;
+
+  await query(
+    `INSERT INTO media_assets (id, purpose, cloudinary_public_id, public_url, resource_type, mime_type, file_size_bytes, status, uploaded_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`,
+    [
+      signed.assetId,
+      purpose,
+      fullPublicId,
+      placeholderUrl,
+      signed.resourceType,
+      mimeType,
+      Math.floor(fileSizeBytes),
+      req.user.id,
+    ]
+  );
+
+  // Return both structured params (contract) and flattened fields (frontend cloudinaryUpload.js)
+  sendOk(res, {
+    ...signed,
+    timestamp: signed.params.timestamp,
+    folder: signed.params.folder,
+    publicId: signed.params.public_id,
+    format: signed.params.format,
+    transformation: signed.params.transformation,
+  });
+}
+
+/**
+ * Shared loader for payment QR / checkout info.
+ * - leaderOnly = true for GET /api/v1/user/payment/qr (backend contract)
+ * - leaderOnly = false for GET /api/v1/payments/checkout-info (frontend PaymentPage.jsx shows leader status to members)
+ */
+function createPaymentQrHandler({ leaderOnly }) {
+  return async (req, res) => {
+    if (!req.user.teamId) {
+      throw new AppError('TEAM_REQUIRED', 'Create or join a team before accessing payment.', 400);
+    }
+
+    const teamRows = await query(
+      `SELECT t.id, t.team_code, t.team_name, t.track, t.leader_user_id,
+              t.is_roster_locked, t.payment_status, t.rejection_reason,
+              t.amount_expected_inr, l.full_name AS leader_name
+       FROM teams t
+       INNER JOIN users l ON l.id = t.leader_user_id
+       WHERE t.id = ?
+       LIMIT 1`,
+      [req.user.teamId]
+    );
+
+    if (!teamRows.length) {
+      throw new AppError('TEAM_NOT_FOUND', 'Team not found.', 404);
+    }
+
+    const team = teamRows[0];
+    const isLeader = Number(team.leader_user_id) === Number(req.user.id);
+
+    if (leaderOnly && !isLeader) {
+      throw new AppError('LEADER_ONLY', 'Only the team leader can fetch the payment QR code.', 403);
+    }
+
+    const memberRows = await query(
+      `SELECT id, full_name, email, college_name, is_leader
+       FROM users
+       WHERE team_id = ?
+       ORDER BY is_leader DESC, id ASC`,
+      [team.id]
+    );
+
+    const memberCount = memberRows.length;
+    if (memberCount < 1 || memberCount > 5) {
+      throw new AppError('INVALID_TEAM_SIZE', 'Team size must be between 1 and 5 members.', 400);
+    }
+
+    const paySettings = await getPaymentSettings();
+    const feePerPerson =
+      team.track === 'HARDWARE'
+        ? paySettings.hardwareFeePerPersonInr
+        : paySettings.softwareFeePerPersonInr;
+
+    let qr = null;
+    if (isLeader && team.payment_status !== 'APPROVED') {
+      qr = await findActiveQrForTeam(null, team.track, memberCount);
+      if (!qr) {
+        throw new AppError(
+          'PAYMENT_QR_UNAVAILABLE',
+          `No active payment QR code is configured for ${team.track} track (team of ${memberCount}). Please contact the organisers.`,
+          409
+        );
+      }
+    }
+
+    const totalAmount = qr?.fixed_amount_inr ?? team.amount_expected_inr ?? feePerPerson * memberCount;
+
+    sendOk(res, {
+      isLeader,
+      leaderName: team.leader_name,
+      teamId: team.id,
+      teamCode: team.team_code,
+      teamName: team.team_name,
+      track: team.track,
+      teamSize: memberCount,
+      members: memberRows.map((m) => ({
+        id: m.id,
+        fullName: m.full_name,
+        email: m.email,
+        college: m.college_name,
+        isLeader: Boolean(m.is_leader),
+      })),
+      feePerPerson,
+      totalAmount,
+      fixedAmountInr: totalAmount,
+      qrId: qr?.id || null,
+      qrLabel: qr?.label || null,
+      qrUrl: qr?.qr_image_url || null,
+      upiId: qr?.upi_id || null,
+      payeeName: qr?.payee_name || null,
+      paymentStatus: team.payment_status,
+      rejectionReason: team.rejection_reason,
+      isRosterLocked: Boolean(team.is_roster_locked),
+      confirmationEtaText: paySettings.confirmationEtaText,
+      instructionsText: paySettings.instructionsText,
+      refundPolicyNote: paySettings.refundPolicyNote,
+    });
+  };
+}
+
+/**
+ * POST /api/v1/user/payment  (alias: POST /api/v1/payments/submit)
+ * Leader only + Idempotency-Key support + team-size/QR re-verification + roster lock + unique active UTR.
+ */
+async function handleSubmitPayment(req, res) {
+  if (!req.user.teamId || !req.user.isLeader) {
+    throw new AppError('LEADER_ONLY', 'Only the team leader can submit payment proof.', 403);
+  }
+
+  const body = await readJsonBody(req);
+  const idempotencyKeyHeader = String(req.headers['idempotency-key'] || '').trim().slice(0, 64) || null;
+  const paymentProofUrl = String(body.paymentProofUrl || body.screenshotUrl || '').trim();
+  const paymentProofAssetId = body.paymentProofAssetId ? String(body.paymentProofAssetId).trim() : null;
+  const utrNumber = String(body.utrNumber || body.utr || '').trim().toUpperCase();
+  const payerAccountHolderName = String(
+    body.payerAccountHolderName || body.accountHolderName || ''
+  ).trim();
+  const expectedTeamSize =
+    body.teamSize !== undefined && body.teamSize !== null ? Number(body.teamSize) : null;
+  const expectedQrId = body.qrId !== undefined && body.qrId !== null ? Number(body.qrId) : null;
+  const extraFields =
+    body.extraFields && typeof body.extraFields === 'object'
+      ? body.extraFields
+      : body.extraPaymentFields && typeof body.extraPaymentFields === 'object'
+        ? body.extraPaymentFields
+        : null;
+
+  if (!paymentProofUrl || !isValidCloudinaryUrl(paymentProofUrl)) {
+    throw new AppError(
+      'INVALID_PAYMENT_PROOF',
+      'A valid Cloudinary payment screenshot URL is required.',
+      400
+    );
+  }
+  if (!utrNumber || utrNumber.length < 4 || utrNumber.length > 64) {
+    throw new AppError(
+      'INVALID_UTR',
+      'A valid UTR / transaction ID (4–64 characters) is required.',
+      400
+    );
+  }
+  if (!payerAccountHolderName || payerAccountHolderName.length > 160) {
+    throw new AppError(
+      'INVALID_ACCOUNT_HOLDER',
+      'Payer bank account holder name is required (max 160 characters).',
+      400
+    );
+  }
+
+  const result = await withTransaction(async (conn) => {
+    const [teamRows] = await conn.execute(
+      `SELECT id, team_code, team_name, track, leader_user_id, payment_status,
+              idempotency_key, team_size_snapshot, amount_expected_inr, utr_number,
+              payment_submitted_at
+       FROM teams
+       WHERE id = ?
+       LIMIT 1
+       FOR UPDATE`,
+      [req.user.teamId]
+    );
+
+    if (!teamRows.length) {
+      throw new AppError('TEAM_NOT_FOUND', 'Team not found.', 404);
+    }
+
+    const team = teamRows[0];
+    if (Number(team.leader_user_id) !== Number(req.user.id)) {
+      throw new AppError('LEADER_ONLY', 'Only the team leader can submit payment proof.', 403);
+    }
+
+    // Idempotent replay check
+    if (idempotencyKeyHeader && team.idempotency_key === idempotencyKeyHeader) {
+      return {
+        teamId: team.id,
+        teamCode: team.team_code,
+        paymentStatus: team.payment_status,
+        stageStatus: 'ONBOARDING',
+        teamSizeSnapshot: team.team_size_snapshot,
+        amountExpectedInr: team.amount_expected_inr,
+        utrNumber: team.utr_number,
+        isRosterLocked: true,
+        idempotentReplay: true,
+      };
+    }
+
+    if (team.payment_status === 'APPROVED') {
+      throw new AppError('ALREADY_PAID', 'Your team payment has already been approved.', 409);
+    }
+    if (team.payment_status === 'PENDING_VERIFICATION') {
+      throw new AppError(
+        'PAYMENT_PENDING',
+        'A payment proof is already pending verification for your team.',
+        409
+      );
+    }
+
+    // Count members inside transaction so roster changes mid-payment are caught
+    const [countRows] = await conn.execute(
+      'SELECT COUNT(*) AS cnt FROM users WHERE team_id = ?',
+      [team.id]
+    );
+    const memberCount = Number(countRows[0]?.cnt || 0);
+    if (memberCount < 1 || memberCount > 5) {
+      throw new AppError('INVALID_TEAM_SIZE', 'Team size must be between 1 and 5 members.', 400);
+    }
+
+    if (expectedTeamSize !== null && expectedTeamSize !== memberCount) {
+      throw new AppError(
+        'TEAM_SIZE_CHANGED',
+        `Your team size changed to ${memberCount} members. Please reload the QR code matching your updated team size before submitting.`,
+        409,
+        { currentTeamSize: memberCount }
+      );
+    }
+
+    let qr = null;
+    if (expectedQrId) {
+      const [qrRows] = await conn.execute(
+        `SELECT id, track, team_size, fixed_amount_inr
+         FROM payment_qr_codes
+         WHERE id = ? AND is_active = 1
+         LIMIT 1`,
+        [expectedQrId]
+      );
+      if (qrRows.length > 0) {
+        if (qrRows[0].track !== team.track || Number(qrRows[0].team_size) !== memberCount) {
+          throw new AppError(
+            'TEAM_SIZE_CHANGED',
+            'Your team size or track no longer matches the QR code. Please refresh to fetch the updated QR.',
+            409,
+            { currentTeamSize: memberCount }
+          );
+        }
+        qr = qrRows[0];
+      }
+    }
+
+    if (!qr) {
+      qr = await findActiveQrForTeam(conn, team.track, memberCount);
+    }
+    if (!qr) {
+      throw new AppError(
+        'PAYMENT_QR_UNAVAILABLE',
+        `No active payment QR code is available for ${team.track} track (team of ${memberCount}).`,
+        409
+      );
+    }
+
+    try {
+      await conn.execute(
+        `UPDATE teams
+         SET is_roster_locked = 1,
+             assigned_qr_id = ?,
+             payment_status = 'PENDING_VERIFICATION',
+             stage_status = 'ONBOARDING',
+             idempotency_key = ?,
+             team_size_snapshot = ?,
+             amount_expected_inr = ?,
+             utr_number = ?,
+             payer_account_holder_name = ?,
+             payment_proof_url = ?,
+             payment_proof_asset_id = ?,
+             extra_payment_fields_json = ?,
+             payment_submitted_at = UTC_TIMESTAMP(),
+             rejection_reason = NULL
+         WHERE id = ?`,
+        [
+          qr.id,
+          idempotencyKeyHeader,
+          memberCount,
+          qr.fixed_amount_inr,
+          utrNumber,
+          payerAccountHolderName,
+          paymentProofUrl,
+          paymentProofAssetId,
+          extraFields ? JSON.stringify(extraFields) : null,
+          team.id,
+        ]
+      );
+    } catch (err) {
+      if (err?.code === 'ER_DUP_ENTRY') {
+        const msg = String(err.sqlMessage || '');
+        if (msg.includes('uq_teams_active_utr') || msg.includes('active_utr_guard')) {
+          throw new AppError(
+            'DUPLICATE_UTR',
+            'This UTR / transaction ID has already been used by another team.',
+            409
+          );
+        }
+        if (msg.includes('idempotency_key')) {
+          throw new AppError(
+            'DUPLICATE_IDEMPOTENCY_KEY',
+            'This Idempotency-Key was already used for another payment.',
+            409
+          );
+        }
+      }
+      throw err;
+    }
+
+    await conn.execute(
+      `UPDATE payment_qr_codes
+       SET usage_count = usage_count + 1,
+           last_assigned_at = UTC_TIMESTAMP()
+       WHERE id = ?`,
+      [qr.id]
+    );
+
+    await markMediaAttached(conn, paymentProofAssetId, req.user.id);
+
+    return {
+      teamId: team.id,
+      teamCode: team.team_code,
+      paymentStatus: 'PENDING_VERIFICATION',
+      stageStatus: 'ONBOARDING',
+      teamSizeSnapshot: memberCount,
+      amountExpectedInr: qr.fixed_amount_inr,
+      utrNumber,
+      isRosterLocked: true,
+    };
+  });
+
+  sendOk(res, result);
+}
+
+/**
+ * GET /api/v1/user/ppt  (alias: GET /api/v1/submissions/ppt)
+ */
+async function handleGetPpt(req, res) {
+  if (!req.user.teamId) {
+    sendOk(res, null);
+    return;
+  }
+
+  const rows = await query(
+    `SELECT id, team_id, file_url, file_asset_id, original_filename, mime_type,
+            file_size_bytes, declared_page_count, submitted_by, submitted_at, updated_at
+     FROM ppt_submissions
+     WHERE team_id = ?
+     LIMIT 1`,
+    [req.user.teamId]
+  );
+
+  if (!rows.length) {
+    sendOk(res, null);
+    return;
+  }
+
+  const r = rows[0];
+  sendOk(res, {
+    id: r.id,
+    teamId: r.team_id,
+    fileUrl: r.file_url,
+    fileAssetId: r.file_asset_id,
+    originalFilename: r.original_filename,
+    fileName: r.original_filename,
+    mimeType: r.mime_type,
+    fileSizeBytes: r.file_size_bytes,
+    declaredPageCount: r.declared_page_count,
+    submittedBy: r.submitted_by,
+    submittedAt: r.submitted_at,
+    updatedAt: r.updated_at,
+  });
+}
+
+/**
+ * POST /api/v1/user/ppt  (alias: POST /api/v1/submissions/ppt)
+ * Requires payment_status === 'APPROVED' and ppt_submission_open === 1.
+ * Enforces <= 15 MB, 1..6 declared pages, .pdf/.ppt/.pptx, and transitions stage_status to FIRST_ROUND.
+ */
+async function handleSubmitPpt(req, res) {
+  if (!req.user.teamId) {
+    throw new AppError('TEAM_REQUIRED', 'Join or create a team before submitting a PPT.', 400);
+  }
+
+  const body = await readJsonBody(req);
+  const fileUrl = String(body.fileUrl || '').trim();
+  const fileAssetId = body.fileAssetId ? String(body.fileAssetId).trim() : null;
+  const originalFilename = String(body.originalFilename || body.fileName || '').trim();
+  const mimeType = resolvePptMimeType(originalFilename, body.mimeType);
+  const fileSizeBytes = Number(body.fileSizeBytes);
+  const declaredPageCount = Number(body.declaredPageCount);
+
+  if (!fileUrl || !isValidCloudinaryUrl(fileUrl)) {
+    throw new AppError(
+      'INVALID_FILE_URL',
+      'PPT file URL must be a valid Cloudinary URL.',
+      400
+    );
+  }
+  if (!originalFilename || originalFilename.length > 255 || !hasValidPptExtension(originalFilename)) {
+    throw new AppError(
+      'INVALID_FILE_TYPE',
+      'Only .pdf, .ppt, or .pptx presentation files are accepted.',
+      400
+    );
+  }
+  if (!ALLOWED_PPT_MIMES.has(mimeType)) {
+    throw new AppError(
+      'INVALID_FILE_TYPE',
+      'Invalid MIME type. Accepted formats: PDF, PPT, PPTX.',
+      400
+    );
+  }
+  if (!Number.isInteger(fileSizeBytes) || fileSizeBytes <= 0 || fileSizeBytes > MAX_PPT_BYTES) {
+    throw new AppError(
+      'FILE_TOO_LARGE',
+      'PPT file size must be between 1 byte and 15 MB (15,728,640 bytes).',
+      400
+    );
+  }
+  if (!Number.isInteger(declaredPageCount) || declaredPageCount < 1 || declaredPageCount > MAX_PPT_PAGES) {
+    throw new AppError(
+      'INVALID_PAGE_COUNT',
+      `Declared page/slide count must be an integer between 1 and ${MAX_PPT_PAGES}.`,
+      400
+    );
+  }
+
+  const saved = await withTransaction(async (conn) => {
+    const limits = await getSiteLimits(conn);
+    if (limits.hasRow && !limits.pptSubmissionOpen) {
+      throw new AppError(
+        'PPT_SUBMISSION_CLOSED',
+        'The PPT submission window is currently closed.',
+        403
+      );
+    }
+    if (limits.pptSubmissionDeadline && new Date(limits.pptSubmissionDeadline).getTime() < Date.now()) {
+      throw new AppError(
+        'PPT_DEADLINE_PASSED',
+        'The PPT submission deadline has passed.',
+        403
+      );
+    }
+
+    const [teamRows] = await conn.execute(
+      `SELECT t.id, t.team_code, t.team_name, t.payment_status, t.stage_status,
+              l.email AS leader_email
+       FROM teams t
+       INNER JOIN users l ON l.id = t.leader_user_id
+       WHERE t.id = ?
+       LIMIT 1
+       FOR UPDATE`,
+      [req.user.teamId]
+    );
+
+    if (!teamRows.length) {
+      throw new AppError('TEAM_NOT_FOUND', 'Team not found.', 404);
+    }
+
+    const team = teamRows[0];
+    if (team.payment_status !== 'APPROVED') {
+      throw new AppError(
+        'PAYMENT_NOT_VERIFIED',
+        'Your team payment must be verified and approved before uploading a PPT.',
+        403
+      );
+    }
+
+    await conn.execute(
+      `INSERT INTO ppt_submissions (
+         team_id, file_url, file_asset_id, original_filename, mime_type,
+         file_size_bytes, declared_page_count, submitted_by
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         file_url = VALUES(file_url),
+         file_asset_id = VALUES(file_asset_id),
+         original_filename = VALUES(original_filename),
+         mime_type = VALUES(mime_type),
+         file_size_bytes = VALUES(file_size_bytes),
+         declared_page_count = VALUES(declared_page_count),
+         submitted_by = VALUES(submitted_by),
+         updated_at = UTC_TIMESTAMP()`,
+      [
+        team.id,
+        fileUrl,
+        fileAssetId,
+        originalFilename,
+        mimeType,
+        fileSizeBytes,
+        declaredPageCount,
+        req.user.id,
+      ]
+    );
+
+    const nextStage =
+      team.stage_status === 'ONBOARDING' || team.stage_status === 'REGISTERED'
+        ? 'FIRST_ROUND'
+        : team.stage_status;
+
+    if (nextStage !== team.stage_status) {
+      await conn.execute('UPDATE teams SET stage_status = ? WHERE id = ?', [
+        nextStage,
+        team.id,
+      ]);
+    }
+
+    await markMediaAttached(conn, fileAssetId, req.user.id);
+
+    const [pptRows] = await conn.execute(
+      'SELECT id, submitted_at, updated_at FROM ppt_submissions WHERE team_id = ? LIMIT 1',
+      [team.id]
+    );
+
+    return {
+      id: pptRows[0].id,
+      teamId: team.id,
+      teamCode: team.team_code,
+      teamName: team.team_name,
+      leaderEmail: team.leader_email,
+      fileUrl,
+      fileAssetId,
+      originalFilename,
+      fileName: originalFilename,
+      mimeType,
+      fileSizeBytes,
+      declaredPageCount,
+      stageStatus: nextStage,
+      submittedAt: pptRows[0].submitted_at,
+      updatedAt: pptRows[0].updated_at,
+    };
+  });
+
+  // Non-blocking confirmation email after DB commit
+  const recipients = new Set([saved.leaderEmail, req.user.email].filter(Boolean));
+  for (const to of recipients) {
+    void sendPptReceivedEmail({
+      to,
+      teamName: saved.teamName,
+      teamCode: saved.teamCode,
+      originalFilename: saved.originalFilename,
+    });
+  }
+
+  const { leaderEmail: _omit, ...responsePayload } = saved;
+  sendOk(res, responsePayload, null, 201);
+}
+
+/**
+ * Register all Participant (USER) Portal routes.
+ * @param {ReturnType<import('../../router.js').createRouter>} router
+ */
+export function registerUserPortalModule(router) {
+  const userGuards = [requireAuth, requireRole('USER'), requireVerifiedUser];
+  const userMutateGuards = [...userGuards, requireCsrf];
+  const paymentLimiter = rateLimit({ key: 'user:payment', windowMs: 15 * 60 * 1000, max: 15 });
+  const uploadSignLimiter = rateLimit({ key: 'user:upload_sign', windowMs: 15 * 60 * 1000, max: 30 });
+
+  // Profile & Dynamic Team-Status Dashboard
+  router.get('/api/v1/user/me', ...userGuards, handleGetMe);
+  router.get('/api/v1/user/dashboard', ...userGuards, handleGetMe);
+  router.put('/api/v1/user/profile', ...userMutateGuards, handleUpdateProfile);
+  router.put('/api/v1/user/profile/socials', ...userMutateGuards, handleUpdateSocials);
+
+  // Onboarding completion (contract + OnboardingWizard alias)
+  router.post('/api/v1/user/onboarding/complete', ...userMutateGuards, handleCompleteOnboarding);
+  router.post('/api/v1/user/onboarding', ...userMutateGuards, handleCompleteOnboarding);
+
+  // Team creation, lookup, join, and roster management
+  router.post('/api/v1/user/team/create', ...userMutateGuards, handleCreateTeam);
+  router.post('/api/v1/teams', ...userMutateGuards, handleCreateTeam);
+  router.get('/api/v1/teams/lookup', ...userGuards, handleUserTeamLookup);
+  router.post('/api/v1/user/team/join', ...userMutateGuards, handleJoinTeam);
+  router.post('/api/v1/teams/join', ...userMutateGuards, handleJoinTeam);
+  router.post('/api/v1/teams/members/:memberId/remove', ...userMutateGuards, handleRemoveTeamMember);
+
+  // Signed Cloudinary uploads (profile_image, payment_proof, ppt_submission)
+  router.post('/api/v1/user/uploads/sign', ...userMutateGuards, uploadSignLimiter, handleSignUserUpload);
+
+  // Leader Payment QR & Submission (contract + PaymentPage aliases)
+  router.get('/api/v1/user/payment/qr', ...userGuards, createPaymentQrHandler({ leaderOnly: true }));
+  router.get('/api/v1/payments/checkout-info', ...userGuards, createPaymentQrHandler({ leaderOnly: false }));
+  router.post('/api/v1/user/payment', ...userMutateGuards, paymentLimiter, handleSubmitPayment);
+  router.post('/api/v1/payments/submit', ...userMutateGuards, paymentLimiter, handleSubmitPayment);
+
+  // PPT Submission (contract + SubmitPptPage aliases)
+  router.get('/api/v1/user/ppt', ...userGuards, handleGetPpt);
+  router.get('/api/v1/submissions/ppt', ...userGuards, handleGetPpt);
+  router.post('/api/v1/user/ppt', ...userMutateGuards, handleSubmitPpt);
+  router.post('/api/v1/submissions/ppt', ...userMutateGuards, handleSubmitPpt);
+}
