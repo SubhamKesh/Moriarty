@@ -14,10 +14,17 @@ const VALID_INQUIRY_STATUSES = new Set(['NEW', 'READ', 'RESOLVED']);
 const VALID_PAYMENT_STATUSES = new Set(['UNPAID', 'PENDING_VERIFICATION', 'APPROVED', 'REJECTED']);
 const VALID_TRACKS = new Set(['HARDWARE', 'SOFTWARE']);
 
+const UPLOAD_PURPOSE_ALIASES = {
+  gallery_thumbnail: 'gallery_photo',
+  brochure_pdf: 'site_document',
+  sop_pdf: 'site_document',
+};
+
 // --- 1. ADMIN MEDIA SIGNING ---
 
 export async function handleAdminUploadSign(req, res) {
-  const { purpose, mimeType, fileSizeBytes } = await readJsonBody(req);
+  const { purpose: rawPurpose, mimeType, fileSizeBytes } = await readJsonBody(req);
+  const purpose = UPLOAD_PURPOSE_ALIASES[rawPurpose] || rawPurpose;
   const requiredSection = ADMIN_UPLOAD_PURPOSE_TO_SECTION[purpose];
 
   if (!requiredSection) {
@@ -63,9 +70,27 @@ export async function handleAdminUploadSign(req, res) {
 
 // --- 2. CONTACT INQUIRIES ---
 
+function mapInquiry(r) {
+  return {
+    id: r.id,
+    senderName: r.sender_name,
+    name: r.sender_name,
+    senderEmail: r.sender_email,
+    email: r.sender_email,
+    subject: r.subject,
+    message: r.message,
+    status: r.status,
+    handledBy: r.handled_by,
+    internalNote: r.internal_note,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
 export async function handleListInquiries(req, res) {
   const { page, limit, offset } = parsePagination(req.query, 20, 100);
-  const status = typeof req.query.status === 'string' ? req.query.status.trim().toUpperCase() : '';
+  const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim().toUpperCase() : '';
+  const status = rawStatus === 'OPEN' ? 'NEW' : rawStatus;
   const where = [];
   const params = [];
 
@@ -89,7 +114,7 @@ export async function handleListInquiries(req, res) {
   ]);
 
   const total = Number(countRows[0]?.total || 0);
-  return sendOk(res, rows, { page, limit, total, totalPages: Math.ceil(total / limit) });
+  return sendOk(res, rows.map(mapInquiry), { page, limit, total, totalPages: Math.ceil(total / limit) });
 }
 
 export async function handleUpdateInquiry(req, res) {
@@ -146,12 +171,43 @@ function dispatchPaymentEmailAsync(teamId, { recipients, teamName, teamCode, sta
     .catch(() => query(`UPDATE teams SET last_status_email_status = 'FAILED' WHERE id = ?`, [teamId]));
 }
 
+function mapRegistrationRow(r) {
+  return {
+    id: r.id,
+    teamCode: r.team_code,
+    code: r.team_code,
+    teamName: r.team_name,
+    name: r.team_name,
+    track: r.track,
+    paymentStatus: r.payment_status,
+    stageStatus: r.stage_status,
+    isRosterLocked: Boolean(r.is_roster_locked),
+    teamSizeSnapshot: r.team_size_snapshot,
+    amountExpectedInr: r.amount_expected_inr,
+    amount: r.amount_expected_inr,
+    utrNumber: r.utr_number,
+    utr: r.utr_number,
+    payerAccountHolderName: r.payer_account_holder_name,
+    accountHolderName: r.payer_account_holder_name,
+    paymentScreenshotUrl: r.payment_screenshot_url,
+    screenshotUrl: r.payment_screenshot_url,
+    paymentSubmittedAt: r.payment_submitted_at,
+    rejectionReason: r.rejection_reason,
+    lastStatusEmailStatus: r.last_status_email_status,
+    createdAt: r.created_at,
+    leaderName: r.leader_name,
+    leaderEmail: r.leader_email,
+    memberCount: Number(r.member_count || 0),
+  };
+}
+
 export async function handleListRegistrations(req, res) {
   const { page, limit, offset } = parsePagination(req.query, 25, 100);
-  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const rawSearch = typeof req.query.q === 'string' ? req.query.q : req.query.search;
+  const q = typeof rawSearch === 'string' ? rawSearch.trim() : '';
   const paymentStatus = typeof req.query.paymentStatus === 'string' ? req.query.paymentStatus.trim().toUpperCase() : '';
   const track = typeof req.query.track === 'string' ? req.query.track.trim().toUpperCase() : '';
-  const sort = typeof req.query.sort === 'string' ? req.query.sort.trim() : 'created_desc';
+  const rawSort = typeof req.query.sort === 'string' ? req.query.sort.trim() : (typeof req.query.sortBy === 'string' ? req.query.sortBy.trim() : 'created_desc');
 
   const where = [];
   const params = [];
@@ -174,11 +230,14 @@ export async function handleListRegistrations(req, res) {
 
   const orderMap = {
     created_desc: 't.created_at DESC',
+    createdAt: 't.created_at DESC',
     created_asc: 't.created_at ASC',
     name_asc: 't.team_name ASC',
+    name: 't.team_name ASC',
     utr_asc: 't.utr_number ASC',
+    utr: 't.utr_number ASC',
   };
-  const orderBy = orderMap[sort] || orderMap.created_desc;
+  const orderBy = orderMap[rawSort] || orderMap.created_desc;
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
   const safeLimit = Math.max(1, Math.floor(limit));
@@ -188,7 +247,8 @@ export async function handleListRegistrations(req, res) {
     query(
       `SELECT t.id, t.team_code, t.team_name, t.track, t.payment_status, t.stage_status,
               t.is_roster_locked, t.team_size_snapshot, t.amount_expected_inr,
-              t.utr_number, t.payer_account_holder_name, t.payment_submitted_at,
+              t.utr_number, t.payer_account_holder_name, t.payment_screenshot_url,
+              t.payment_submitted_at, t.rejection_reason,
               t.last_status_email_status, t.created_at,
               leader.full_name AS leader_name, leader.email AS leader_email,
               (SELECT COUNT(*) FROM users m WHERE m.team_id = t.id) AS member_count
@@ -202,7 +262,7 @@ export async function handleListRegistrations(req, res) {
   ]);
 
   const total = Number(countRows[0]?.total || 0);
-  return sendOk(res, rows, { page, limit, total, totalPages: Math.ceil(total / limit) });
+  return sendOk(res, rows.map(mapRegistrationRow), { page, limit, total, totalPages: Math.ceil(total / limit) });
 }
 
 export async function handleGetRegistrationDetail(req, res) {
@@ -220,7 +280,39 @@ export async function handleGetRegistrationDetail(req, res) {
   ]);
 
   if (!teamRows.length) throw new AppError('NOT_FOUND', 'Team not found.', 404);
-  return sendOk(res, { team: teamRows[0], members });
+  const t = teamRows[0];
+  return sendOk(res, {
+    team: {
+      id: t.id,
+      teamCode: t.team_code,
+      teamName: t.team_name,
+      track: t.track,
+      paymentStatus: t.payment_status,
+      stageStatus: t.stage_status,
+      isRosterLocked: Boolean(t.is_roster_locked),
+      teamSizeSnapshot: t.team_size_snapshot,
+      amountExpectedInr: t.amount_expected_inr,
+      utrNumber: t.utr_number,
+      payerAccountHolderName: t.payer_account_holder_name,
+      paymentScreenshotUrl: t.payment_screenshot_url,
+      paymentSubmittedAt: t.payment_submitted_at,
+      rejectionReason: t.rejection_reason,
+      adminNotes: t.admin_notes,
+      lastStatusEmailStatus: t.last_status_email_status,
+      createdAt: t.created_at,
+    },
+    members: members.map((m) => ({
+      id: m.id,
+      fullName: m.full_name,
+      email: m.email,
+      phone: m.phone,
+      college: m.college_name,
+      profilePhotoUrl: m.profile_image_url,
+      isLeader: Boolean(m.is_leader),
+      whatsappJoined: Boolean(m.whatsapp_channel_joined),
+      onboardingStep: m.onboarding_step,
+    })),
+  });
 }
 
 export async function handleVerifyRegistration(req, res) {

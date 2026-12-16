@@ -122,7 +122,26 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (payload && typeof payload === "object" && "data" in payload) {
-    return payload.data;
+    const data = payload.data;
+    if (payload.meta && data && typeof data === "object") {
+      const meta = payload.meta;
+      const attach = (key, value) => {
+        if (value !== undefined && !(key in data)) {
+          Object.defineProperty(data, key, {
+            value,
+            enumerable: false,
+            configurable: true,
+            writable: true,
+          });
+        }
+      };
+      attach("meta", meta);
+      attach("totalPages", meta.totalPages);
+      attach("total", meta.total);
+      attach("page", meta.page);
+      attach("limit", meta.limit);
+    }
+    return data;
   }
   return payload;
 }

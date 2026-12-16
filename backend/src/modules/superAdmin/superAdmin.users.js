@@ -2,9 +2,36 @@ import { query } from '../../core/db.js';
 import { AppError, sendOk } from '../../core/http.js';
 import { parseJsonField, parsePagination, parsePositiveInt } from '../adminCms/adminCms.helpers.js';
 
+function mapUserRow(u) {
+  return {
+    id: u.id,
+    email: u.email,
+    fullName: u.full_name,
+    phone: u.phone,
+    college: u.college_name,
+    collegeName: u.college_name,
+    profilePhotoUrl: u.profile_image_url,
+    profileImageUrl: u.profile_image_url,
+    selectedTrack: u.selected_track,
+    isLeader: Boolean(u.is_leader),
+    whatsappJoined: Boolean(u.whatsapp_channel_joined),
+    onboardingStep: u.onboarding_step,
+    emailVerifiedAt: u.email_verified_at,
+    createdAt: u.created_at,
+    teamId: u.team_id,
+    teamCode: u.team_code,
+    teamName: u.team_name,
+    paymentStatus: u.payment_status,
+    stageStatus: u.stage_status,
+    utr: u.utr_number,
+    utrNumber: u.utr_number,
+  };
+}
+
 export async function handleListUsers(req, res) {
   const { page, limit, offset } = parsePagination(req.query, 25, 100);
-  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const rawSearch = typeof req.query.q === 'string' ? req.query.q : req.query.search;
+  const q = typeof rawSearch === 'string' ? rawSearch.trim() : '';
   const where = [`u.role = 'USER'`];
   const params = [];
 
@@ -35,7 +62,7 @@ export async function handleListUsers(req, res) {
   ]);
 
   const total = Number(countRows[0]?.total || 0);
-  return sendOk(res, rows, { page, limit, total, totalPages: Math.ceil(total / limit) });
+  return sendOk(res, rows.map(mapUserRow), { page, limit, total, totalPages: Math.ceil(total / limit) });
 }
 
 export async function handleGetUserDetail(req, res) {
@@ -53,18 +80,52 @@ export async function handleGetUserDetail(req, res) {
   );
 
   if (!rows.length) throw new AppError('NOT_FOUND', 'Participant not found.', 404);
-  const user = rows[0];
+  const u = rows[0];
 
   let team = null;
-  if (user.team_id) {
-    const teamRows = await query(`SELECT * FROM teams WHERE id = ? LIMIT 1`, [user.team_id]);
-    team = teamRows[0] || null;
+  if (u.team_id) {
+    const teamRows = await query(`SELECT * FROM teams WHERE id = ? LIMIT 1`, [u.team_id]);
+    const t = teamRows[0] || null;
+    if (t) {
+      team = {
+        id: t.id,
+        teamCode: t.team_code,
+        teamName: t.team_name,
+        track: t.track,
+        paymentStatus: t.payment_status,
+        stageStatus: t.stage_status,
+        isRosterLocked: Boolean(t.is_roster_locked),
+        amountExpectedInr: t.amount_expected_inr,
+        utrNumber: t.utr_number,
+        payerAccountHolderName: t.payer_account_holder_name,
+        paymentScreenshotUrl: t.payment_screenshot_url,
+        paymentSubmittedAt: t.payment_submitted_at,
+        rejectionReason: t.rejection_reason,
+      };
+    }
   }
 
   return sendOk(res, {
     user: {
-      ...user,
-      socials: parseJsonField(user.socials_json, {}),
+      id: u.id,
+      email: u.email,
+      fullName: u.full_name,
+      phone: u.phone,
+      college: u.college_name,
+      collegeName: u.college_name,
+      profilePhotoUrl: u.profile_image_url,
+      selectedTrack: u.selected_track,
+      teamId: u.team_id,
+      isLeader: Boolean(u.is_leader),
+      socials: parseJsonField(u.socials_json, {}),
+      collegeHandlesAcknowledged: Boolean(u.college_handles_acknowledged),
+      whatsappJoined: Boolean(u.whatsapp_channel_joined),
+      termsVersionAccepted: u.terms_version_accepted,
+      onboardingStep: u.onboarding_step,
+      emailVerifiedAt: u.email_verified_at,
+      isActive: Boolean(u.is_active),
+      lastLoginAt: u.last_login_at,
+      createdAt: u.created_at,
     },
     team,
   });

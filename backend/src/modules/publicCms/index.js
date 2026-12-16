@@ -3,6 +3,7 @@ import {
   handleBootstrap,
   handleCreateInquiry,
   handleGetFaqs,
+  handleGetGallery,
   handleGetNotices,
   handleGetTerms,
   handleTeamLookup,
@@ -16,6 +17,7 @@ const inquiryRateLimiter = rateLimit({
 
 export function registerPublicCmsRoutes(router) {
   router.get('/api/v1/public/bootstrap', handleBootstrap);
+  router.get('/api/v1/public/gallery', handleGetGallery);
   router.get('/api/v1/public/faqs', handleGetFaqs);
   router.get('/api/v1/public/terms', handleGetTerms);
   router.get('/api/v1/public/notices', handleGetNotices);

@@ -11,6 +11,7 @@ import {
   faqCategoriesHandlers,
   faqsHandlers,
   galleryHandlers,
+  handleUpdatePrizeMode,
   noticesHandlers,
   organisersHandlers,
   prizesHandlers,
@@ -58,10 +59,12 @@ export function registerAdminCmsModule(router) {
   registerCrud(router, '/api/v1/admin/organisers', 'organisers', organisersHandlers);
   registerCrud(router, '/api/v1/admin/notices', 'notices', noticesHandlers);
   registerCrud(router, '/api/v1/admin/themes', 'themes', themesHandlers);
+  router.patch('/api/v1/admin/prizes/mode', requireAuth, requireCsrf, requireSection('prizes'), handleUpdatePrizeMode);
   registerCrud(router, '/api/v1/admin/prizes', 'prizes', prizesHandlers);
   registerCrud(router, '/api/v1/admin/timeline', 'timeline', timelineHandlers);
   registerCrud(router, '/api/v1/admin/gallery', 'gallery', galleryHandlers);
   registerCrud(router, '/api/v1/admin/sponsors', 'sponsors', sponsorsHandlers);
+  router.patch('/api/v1/admin/sponsors/:id', requireAuth, requireCsrf, requireSection('sponsors'), sponsorsHandlers.update);
   registerCrud(router, '/api/v1/admin/faq-categories', 'faqs', faqCategoriesHandlers);
   registerCrud(router, '/api/v1/admin/faqs', 'faqs', faqsHandlers);
 

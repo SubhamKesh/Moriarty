@@ -3,11 +3,13 @@ import { Image, Play, Trash, Upload, Video } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import { uploadImageWebP } from "@/lib/cloudinaryUpload";
 import { parseYouTubeUrl } from "@/lib/youtube";
+import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
 export default function GalleryPanel() {
   const toast = useToast();
+  const { refresh } = useBootstrap();
   const [items, setItems] = useState([]);
   const [mediaType, setMediaType] = useState("PHOTO"); // PHOTO | VIDEO
   const [title, setTitle] = useState("");
@@ -18,7 +20,7 @@ export default function GalleryPanel() {
 
   const load = useCallback(async () => {
     try {
-      const res = await api.get("/superadmin/gallery");
+      const res = await api.get("/admin/gallery");
       setItems(res?.items || (Array.isArray(res) ? res : []));
     } catch (err) {
       toast.error(err.message || "Could not load gallery items.");
@@ -36,7 +38,7 @@ export default function GalleryPanel() {
     try {
       const up = await uploadImageWebP(file, {
         scope: "admin",
-        purpose: mediaType === "VIDEO" ? "gallery_thumbnail" : "gallery_photo",
+        purpose: "gallery_photo",
       });
       setImageUrl(up.url);
       toast.success(
@@ -60,20 +62,20 @@ export default function GalleryPanel() {
       return toast.error("Please enter a valid YouTube video URL.");
     }
     try {
-      await api.post("/superadmin/gallery", {
+      await api.post("/admin/gallery", {
         mediaType,
         title: title.trim(),
-        caption: caption.trim(),
-        imageUrl: imageUrl || "",
-        thumbnailUrl: mediaType === "VIDEO" ? imageUrl || "" : "",
-        youtubeUrl: mediaType === "VIDEO" ? youtubeUrl.trim() : "",
+        caption: caption.trim() || null,
+        imageUrl: mediaType === "PHOTO" ? imageUrl : imageUrl || null,
+        thumbnailUrl: mediaType === "VIDEO" ? imageUrl || null : null,
+        youtubeUrl: mediaType === "VIDEO" ? youtubeUrl.trim() : null,
       });
       toast.success(mediaType === "VIDEO" ? "YouTube video post added." : "Photo post added.");
       setTitle("");
       setCaption("");
       setImageUrl("");
       setYoutubeUrl("");
-      load();
+      await Promise.all([load(), refresh?.()]);
     } catch (err) {
       toast.error(err.message);
     }
@@ -85,7 +87,7 @@ export default function GalleryPanel() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-2xl text-chalk">
-          Event Photo & YouTube Video Gallery (Super Admin)
+          Event Photo & YouTube Video Gallery
         </h2>
         <div className="flex gap-2">
           <button
@@ -199,9 +201,9 @@ export default function GalleryPanel() {
                   type="button"
                   onClick={async () => {
                     try {
-                      await api.delete(`/superadmin/gallery/${g.id}`);
+                      await api.delete(`/admin/gallery/${g.id}`);
                       toast.success("Post deleted.");
-                      load();
+                      await Promise.all([load(), refresh?.()]);
                     } catch (err) {
                       toast.error(err.message);
                     }
