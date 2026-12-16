@@ -1,3 +1,5 @@
+import { registerAuthModule } from './auth/index.js';
+
 /**
  * Central module registration hub.
  * Keep Sourat's and Subham's module registrations in separate blocks to avoid merge conflicts.
@@ -6,7 +8,7 @@
  */
 export function registerModules(router) {
   // --- SOURAT MODULES ---
-  // Phase 2: registerAuthModule(router);
+  registerAuthModule(router);
   // Phase 3: registerUserPortalModule(router);
   // Phase 3: registerJudgePortalModule(router);
 
@@ -14,6 +16,4 @@ export function registerModules(router) {
   // Phase 2: registerPublicCmsModule(router);
   // Phase 3: registerAdminCmsModule(router);
   // Phase 3: registerSuperAdminModule(router);
-
-  void router;
 }
