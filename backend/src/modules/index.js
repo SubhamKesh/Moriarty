@@ -1,5 +1,7 @@
 import { registerAuthModule } from './auth/index.js';
+import { registerJudgePortalModule } from './judgePortal/index.js';
 import { registerPublicCmsRoutes } from './publicCms/index.js';
+import { registerUserPortalModule } from './userPortal/index.js';
 
 /**
  * Central module registration hub.
@@ -10,8 +12,8 @@ import { registerPublicCmsRoutes } from './publicCms/index.js';
 export function registerModules(router) {
   // --- SOURAT MODULES ---
   registerAuthModule(router);
-  // Phase 3: registerUserPortalModule(router);
-  // Phase 3: registerJudgePortalModule(router);
+  registerUserPortalModule(router);
+  registerJudgePortalModule(router);
 
   // --- SUBHAM MODULES ---
   registerPublicCmsRoutes(router);
