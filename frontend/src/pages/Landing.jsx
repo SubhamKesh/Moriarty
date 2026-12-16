@@ -30,7 +30,7 @@ const SECTION_MAP = {
 };
 
 export default function Landing() {
-  const { siteSections } = useBootstrap();
+  const { siteSections, themes } = useBootstrap();
   const ordered = [...(siteSections || [])]
     .filter((s) => s.visible !== false)
     .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
@@ -41,7 +41,9 @@ export default function Landing() {
       <main>
         {ordered.map((sec) => {
           const Component = SECTION_MAP[sec.key];
-          return Component ? <Component key={sec.key} /> : null;
+          if (!Component) return null;
+const props = sec.key === "themes" ? { themes } : {};
+return <Component key={sec.key} {...props} />;
         })}
       </main>
       <Footer />

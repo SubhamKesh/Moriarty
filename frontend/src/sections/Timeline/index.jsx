@@ -2,7 +2,7 @@ import { useMemo, useRef } from "react";
 import { useReducedMotion } from "motion/react";
 import "@fontsource/im-fell-english/400.css";
 import "@fontsource/im-fell-english/400-italic.css";
-import { timeline } from "@/data/timeline";
+import { useBootstrap } from "@/context/BootstrapContext";
 import Container from "@/components/ui/Container";
 import { cssVars } from "./config";
 import InvestigationBoard from "./InvestigationBoard";
@@ -13,17 +13,23 @@ import { useBoardCamera } from "./useBoardCamera";
 import "./timeline.css";
 function TimelineSection() {
   const reduceMotion = useReducedMotion();
+  const { timeline } = useBootstrap();
+  const items = useMemo(
+    () => [...(timeline || [])].sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999)),
+    [timeline]
+  );
   const portrait = useIsPortrait();
   const lite = useMemo(() => detectLite(), []);
   const layout = useMemo(
-    () => computeLayout(timeline, portrait ? "portrait" : "landscape"),
-    [portrait]
+    () => computeLayout(items, portrait ? "portrait" : "landscape"),
+    [items, portrait]
   );
   const rootRef = useRef(null);
   const animated = !reduceMotion;
   useBoardCamera(rootRef, layout, { enabled: animated, lite });
-  const total = String(timeline.length).padStart(2, "0");
+  const total = String(items.length).padStart(2, "0");
   const classes = ["tc-section", lite ? "tc-lite" : ""].join(" ").trim();
+  if (items.length === 0) return null;
   return <section id="timeline" ref={rootRef} className={classes} style={cssVars()}>
       {animated ? <div className="tc-stage">
           <h2 className="sr-only">Timeline</h2>
@@ -39,16 +45,16 @@ function TimelineSection() {
             </p>
             <p className="tc-hint">Scroll to follow the thread</p>
           </div>
-        </div> : <StaticTimeline />}
+        </div> : <StaticTimeline items={items} />}
       <span id="timeline-end" />
     </section>;
 }
-function StaticTimeline() {
+function StaticTimeline({ items }) {
   return <div className="tc-static">
       <Container>
         <h2 className="font-display text-3xl tc-static-heading">Timeline</h2>
         <ol className="tc-static-list">
-          {timeline.map((item, i) => <TimelineCard
+          {items.map((item, i) => <TimelineCard
     key={item.id}
     item={item}
     index={i}

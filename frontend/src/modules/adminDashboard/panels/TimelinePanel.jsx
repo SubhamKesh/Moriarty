@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Trash } from "lucide-react";
+import { Pencil, Trash } from "lucide-react";
 import { api } from "@/lib/apiClient";
+import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
@@ -10,6 +11,8 @@ export default function TimelinePanel() {
   const toast = useToast();
   const [items, setItems] = useState([]);
   const [form, setForm] = useState(EMPTY);
+  const [editingId, setEditingId] = useState(null);
+  const { refresh } = useBootstrap();
 
   const load = useCallback(async () => {
     try {
@@ -24,13 +27,40 @@ export default function TimelinePanel() {
     load();
   }, [load]);
 
-  const handleAdd = async (e) => {
+  const reset = () => {
+    setEditingId(null);
+    setForm({ ...EMPTY, sortOrder: items.length + 1 });
+  };
+
+  const startEdit = (t) => {
+    setEditingId(t.id);
+    setForm({
+      title: t.title || "",
+      date: t.date || "",
+      description: t.description || "",
+      sortOrder: t.sortOrder ?? 1,
+    });
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await api.post("/admin/timeline", form);
-      toast.success("Timeline item added.");
-      setForm(EMPTY);
-      load();
+      if (editingId !== null) await api.patch(`/admin/timeline/${editingId}`, form);
+      else await api.post("/admin/timeline", form);
+      toast.success(editingId !== null ? "Milestone updated." : "Milestone added.");
+      reset();
+      await Promise.all([load(), refresh()]);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const handleDelete = async (t) => {
+    if (!window.confirm(`Delete "${t.title}"?`)) return;
+    try {
+      await api.delete(`/admin/timeline/${t.id}`);
+      if (editingId === t.id) reset();
+      await Promise.all([load(), refresh()]);
     } catch (err) {
       toast.error(err.message);
     }
@@ -39,7 +69,7 @@ export default function TimelinePanel() {
   return (
     <div className="space-y-6">
       <h2 className="font-display text-2xl text-chalk">Event Timeline</h2>
-      <form onSubmit={handleAdd} className="grid gap-3 rounded-sm border border-chalk/15 bg-ink p-5 sm:grid-cols-3">
+      <form onSubmit={handleSubmit} className="grid gap-3 rounded-sm border border-chalk/15 bg-ink p-5 sm:grid-cols-3">
         <input
           required
           placeholder="Milestone Title *"
@@ -69,8 +99,13 @@ export default function TimelinePanel() {
           className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk sm:col-span-3"
         />
         <button type="submit" className={buttonClasses("primary", "text-xs sm:col-span-3")}>
-          Add Milestone
+          {editingId !== null ? "Update Milestone" : "Add Milestone"}
         </button>
+        {editingId !== null && (
+          <button type="button" onClick={reset} className={buttonClasses("ghost", "text-xs sm:col-span-3")}>
+            Cancel Edit
+          </button>
+        )}
       </form>
 
       <div className="space-y-2">
@@ -80,16 +115,14 @@ export default function TimelinePanel() {
               <p className="font-display text-sm text-chalk">{t.title}</p>
               <p className="text-xs text-tape">{t.date}</p>
             </div>
-            <button
-              type="button"
-              onClick={async () => {
-                await api.delete(`/admin/timeline/${t.id}`);
-                load();
-              }}
-              className="text-evidence-glow"
-            >
-              <Trash className="size-4" />
-            </button>
+            <div className="flex gap-3">
+              <button type="button" aria-label={`Edit ${t.title}`} onClick={() => startEdit(t)} className="text-tape">
+                <Pencil className="size-4" />
+              </button>
+              <button type="button" aria-label={`Delete ${t.title}`} onClick={() => handleDelete(t)} className="text-evidence-glow">
+                <Trash className="size-4" />
+              </button>
+            </div>
           </div>
         ))}
       </div>

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/apiClient";
 import { site as fallbackSite } from "@/data/site";
-import { themes as fallbackThemes } from "@/data/themes";
+import { DEFAULT_THEMES } from "@/sections/Theme/themeData";
 import { prizes as fallbackPrizes } from "@/data/prizes";
 import { sponsors as fallbackSponsors } from "@/data/sponsors";
 import { organisers as fallbackOrganisers } from "@/data/organisers";
@@ -47,15 +47,13 @@ const DEFAULT_BOOTSTRAP = {
     softwareFee: 49,
   },
   siteSections: DEFAULT_SECTIONS,
-  themes: fallbackThemes.map((t, i) => ({ id: `theme-${i + 1}`, ...t })),
+    themes: DEFAULT_THEMES,
   notices: [
     {
       id: "n-1",
       type: "PROBLEM_STATEMENT",
       title: "Jan 1 Problem Statements Release",
       summary: "Official problem statements across all hackathon themes will be linked here on January 1.",
-      themeId: "theme-1",
-      themeName: "Cipher & Deduction",
       externalUrl: "",
       publishedAt: "2027-01-01",
     },
@@ -113,9 +111,9 @@ export function BootstrapProvider({ children }) {
             Array.isArray(res.siteSections || res.site_sections) && (res.siteSections || res.site_sections).length > 0
               ? res.siteSections || res.site_sections
               : prev.siteSections,
-          themes: Array.isArray(res.themes) && res.themes.length > 0 ? res.themes : prev.themes,
+          themes: Array.isArray(res.themes) ? res.themes : prev.themes,
           notices: Array.isArray(res.notices) ? res.notices : prev.notices,
-          timeline: Array.isArray(res.timeline) && res.timeline.length > 0 ? res.timeline : prev.timeline,
+         timeline: Array.isArray(res.timeline) ? res.timeline : prev.timeline,
           prizes: Array.isArray(res.prizes) && res.prizes.length > 0 ? res.prizes : prev.prizes,
           sponsors: Array.isArray(res.sponsors) ? res.sponsors : prev.sponsors,
           gallery: Array.isArray(res.gallery) ? res.gallery : prev.gallery,
