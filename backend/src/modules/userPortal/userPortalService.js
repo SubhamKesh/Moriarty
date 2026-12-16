@@ -102,6 +102,7 @@ export async function getSiteLimits(conn = null) {
 export async function getPaymentSettings(conn = null) {
   const sql = `
     SELECT is_payment_required, hardware_fee_per_person_inr, software_fee_per_person_inr,
+           upi_id, payee_name,
            confirmation_eta_text, instructions_text, refund_policy_note
     FROM payment_settings
     WHERE id = 1
@@ -113,6 +114,8 @@ export async function getPaymentSettings(conn = null) {
       isPaymentRequired: Boolean(rows[0].is_payment_required),
       hardwareFeePerPersonInr: Number(rows[0].hardware_fee_per_person_inr),
       softwareFeePerPersonInr: Number(rows[0].software_fee_per_person_inr),
+      upiId: rows[0].upi_id || null,
+      payeeName: rows[0].payee_name || 'Moriarty Hackathon',
       confirmationEtaText: rows[0].confirmation_eta_text,
       instructionsText: rows[0].instructions_text,
       refundPolicyNote: rows[0].refund_policy_note || null,
@@ -122,12 +125,23 @@ export async function getPaymentSettings(conn = null) {
     isPaymentRequired: true,
     hardwareFeePerPersonInr: 100,
     softwareFeePerPersonInr: 49,
+    upiId: null,
+    payeeName: 'Moriarty Hackathon',
     confirmationEtaText:
       'Confirmation expected within ~1 week. An email will be sent once verified.',
     instructionsText:
       'Scan the UPI QR code matching your track and team size, then upload your payment proof.',
     refundPolicyNote: null,
   };
+}
+// export add buildUpiPaymentUri 
+// Build an NPCI-compliant UPI payment URI with locked payable amount.
+export function buildUpiPaymentUri({ upiId, payeeName, amountInr, teamCode }) {
+  const pa = encodeURIComponent(upiId.trim());
+  const pn = encodeURIComponent((payeeName || 'Moriarty Hackathon').trim());
+  const am = Number(amountInr).toFixed(2);
+  const tn = encodeURIComponent(`Moriarty ${teamCode}`);
+  return `upi://pay?pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
 }
 
 /**

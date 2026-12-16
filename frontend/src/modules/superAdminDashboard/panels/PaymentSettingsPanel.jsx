@@ -1,72 +1,94 @@
 import { useEffect, useState } from "react";
-import { Upload } from "lucide-react";
 import { api } from "@/lib/apiClient";
-import { uploadPaymentQrPng } from "@/lib/cloudinaryUpload";
 import { DEFAULT_FEES } from "@/lib/constants";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
-
-const TEAM_SIZES = [1, 2, 3, 4, 5];
 
 export default function PaymentSettingsPanel() {
   const toast = useToast();
   const [settings, setSettings] = useState({
     hardwareFee: DEFAULT_FEES.HARDWARE,
     softwareFee: DEFAULT_FEES.SOFTWARE,
+    upiId: "",
+    payeeName: "Moriarty Hackathon",
     confirmationEta: "Approximately 1 week",
     instructionsText: "",
     portalEnabled: true,
-    qrMap: {}, // key: `${track}_${size}` -> url
+    version: 1,
   });
-  const [uploadingKey, setUploadingKey] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     api
       .get("/superadmin/payment-settings")
       .then((res) => {
-        if (res) setSettings((prev) => ({ ...prev, ...res }));
+        if (res) {
+          setSettings((prev) => ({
+            ...prev,
+            hardwareFee: res.hardwareFeePerPersonInr ?? res.hardwareFee ?? prev.hardwareFee,
+            softwareFee: res.softwareFeePerPersonInr ?? res.softwareFee ?? prev.softwareFee,
+            upiId: res.upiId ?? "",
+            payeeName: res.payeeName ?? "Moriarty Hackathon",
+            confirmationEta: res.confirmationEtaText ?? res.confirmationEta ?? prev.confirmationEta,
+            instructionsText: res.instructionsText ?? "",
+            portalEnabled: res.isPaymentRequired ?? res.portalEnabled ?? true,
+            version: res.version ?? 1,
+          }));
+        }
       })
       .catch(() => {});
   }, []);
 
   const saveSettings = async (e) => {
     e.preventDefault();
+    setSaving(true);
     try {
-      await api.put("/superadmin/payment-settings", settings);
-      toast.success("Payment settings saved.");
-    } catch (err) {
-      toast.error(err.message);
-    }
-  };
-
-  const handleQrUpload = async (track, size, file) => {
-    if (!file) return;
-    const key = `${track}_${size}`;
-    setUploadingKey(key);
-    try {
-      const up = await uploadPaymentQrPng(file, { track, teamSize: size });
-      await api.put("/superadmin/payment-settings/qr", {
-        track,
-        teamSize: size,
-        qrUrl: up.url,
-      });
-      setSettings((prev) => ({
-        ...prev,
-        qrMap: { ...(prev.qrMap || {}), [key]: up.url },
-      }));
-      toast.success(`Lossless PNG QR saved for ${track} (${size} member${size > 1 ? "s" : ""}).`);
+      const res = await api.put("/superadmin/payment-settings", settings);
+      if (res?.version) {
+        setSettings((prev) => ({ ...prev, version: res.version }));
+      }
+      toast.success("Payment & UPI QR settings saved.");
     } catch (err) {
       toast.error(err.message);
     } finally {
-      setUploadingKey("");
+      setSaving(false);
     }
   };
 
   return (
     <div className="space-y-8">
-      <h2 className="font-display text-2xl text-chalk">Payment Settings & Lossless PNG UPI QRs</h2>
+      <div>
+        <h2 className="font-display text-2xl text-chalk">Payment & Dynamic UPI QR Settings</h2>
+        <p className="mt-1 text-xs text-muted">
+          Exact-amount UPI QR codes are generated automatically for every team based on track, team size, and the UPI ID below.
+        </p>
+      </div>
 
       <form onSubmit={saveSettings} className="space-y-4 rounded-sm border border-chalk/15 bg-ink p-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs uppercase text-muted">Receiving UPI ID *</label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. moriarty@okaxis"
+              value={settings.upiId}
+              onChange={(e) => setSettings({ ...settings, upiId: e.target.value })}
+              className="w-full rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs uppercase text-muted">Payee Display Name</label>
+            <input
+              type="text"
+              placeholder="Moriarty Hackathon"
+              value={settings.payeeName}
+              onChange={(e) => setSettings({ ...settings, payeeName: e.target.value })}
+              className="w-full rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+            />
+          </div>
+        </div>
+
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-xs uppercase text-muted">Hardware Fee / Person (₹)</label>
@@ -116,56 +138,10 @@ export default function PaymentSettingsPanel() {
           Payment Portal Enabled
         </label>
 
-        <button type="submit" className={buttonClasses("primary", "text-xs")}>
-          Save Fee & Instruction Settings
+        <button type="submit" disabled={saving} className={buttonClasses("primary", "text-xs disabled:opacity-60")}>
+          {saving ? "Saving..." : "Save Payment & UPI Settings"}
         </button>
       </form>
-
-      {/* Track × Team Size (1–5) Lossless PNG QR Grid */}
-      {["HARDWARE", "SOFTWARE"].map((track) => {
-        const fee = track === "HARDWARE" ? settings.hardwareFee : settings.softwareFee;
-        return (
-          <div key={track} className="space-y-3">
-            <h3 className="font-display text-lg text-tape">
-              {track} Track — Lossless PNG QR Codes (Strictly image/png, Max 1 MB)
-            </h3>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              {TEAM_SIZES.map((size) => {
-                const key = `${track}_${size}`;
-                const qrUrl = settings.qrMap?.[key];
-                return (
-                  <div
-                    key={key}
-                    className="flex flex-col items-center rounded-sm border border-chalk/15 bg-ink p-4 text-center"
-                  >
-                    <p className="font-display text-xs text-chalk">
-                      {size === 1 ? "Solo (1)" : `Team of ${size}`}
-                    </p>
-                    <p className="text-xs text-tape">Fixed: ₹{fee * size}</p>
-                    <div className="my-3 flex h-28 w-28 items-center justify-center rounded-sm bg-white/95 p-1.5">
-                      {qrUrl ? (
-                        <img src={qrUrl} alt={`${track} ${size} QR`} className="h-full w-full object-contain" />
-                      ) : (
-                        <span className="text-[11px] text-ink/60">No PNG</span>
-                      )}
-                    </div>
-                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-sm border border-chalk/25 px-2.5 py-1 text-[11px] text-chalk hover:border-tape">
-                      <Upload className="size-3" />
-                      {uploadingKey === key ? "Uploading..." : qrUrl ? "Replace PNG" : "Upload PNG"}
-                      <input
-                        type="file"
-                        accept="image/png"
-                        onChange={(e) => handleQrUpload(track, size, e.target.files?.[0])}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
     </div>
   );
 }

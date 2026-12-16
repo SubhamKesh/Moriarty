@@ -159,7 +159,23 @@ export default function PaymentPage() {
                             />
                           </div>
                         ) : (
-                          <p className="mt-6 text-xs text-muted">QR image not uploaded yet.</p>
+                          <p className="mt-6 text-xs text-muted">QR image not configured yet.</p>
+                        )}
+                        {info?.upiId && (
+                          <div className="mt-3 space-y-1 text-xs text-muted">
+                            <p>
+                              UPI ID: <strong className="select-all text-chalk">{info.upiId}</strong>
+                            </p>
+                            {info?.payeeName && <p>Payee: {info.payeeName}</p>}
+                            {info?.upiUri && (
+                              <a
+                                href={info.upiUri}
+                                className="mt-2 inline-block rounded-sm border border-tape/50 px-3 py-1.5 font-display text-xs text-tape hover:bg-tape/10"
+                              >
+                                Open in UPI App (₹{totalAmount})
+                              </a>
+                            )}
+                          </div>
                         )}
                         {info?.instructionsText && (
                           <div className="mt-4 text-left text-xs text-muted">

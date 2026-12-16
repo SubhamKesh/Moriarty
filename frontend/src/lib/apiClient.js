@@ -18,7 +18,13 @@ function readCookie(name) {
 }
 
 function getCsrfToken() {
-  return readCookie("XSRF-TOKEN") || readCookie("csrf_token") || readCookie("csrfToken") || "";
+  return (
+    readCookie("moriarty_csrf") ||
+    readCookie("XSRF-TOKEN") ||
+    readCookie("csrf_token") ||
+    readCookie("csrfToken") ||
+    ""
+  );
 }
 
 let onUnauthorizedHandler = null;

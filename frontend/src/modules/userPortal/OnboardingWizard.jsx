@@ -75,7 +75,7 @@ export default function OnboardingWizard() {
     if (!file) return;
     setUploadingPhoto(true);
     try {
-      const uploaded = await uploadImageWebP(file, { scope: "user", purpose: "profile_photo" });
+      const uploaded = await uploadImageWebP(file, { scope: "user", purpose: "profile_image" });
       setForm((prev) => ({ ...prev, profilePhotoUrl: uploaded.url }));
       toast.success("Profile photo compressed (WebP) and uploaded!");
     } catch (err) {
@@ -161,7 +161,7 @@ export default function OnboardingWizard() {
         department: form.department.trim(),
         yearOfStudy: form.yearOfStudy.trim(),
         phone: form.phone.trim(),
-        profilePhotoUrl: form.profilePhotoUrl,
+        profilePhotoUrl: form.profilePhotoUrl?.trim() || null,
         socials: {
           linkedin: form.linkedin.trim(),
           github: form.github.trim(),

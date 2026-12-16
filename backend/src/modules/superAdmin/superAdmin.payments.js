@@ -20,27 +20,12 @@ export async function handleSuperAdminUploadSign(req, res) {
   return sendOk(res, signed);
 }
 
-export async function handleGetPaymentSettings(req, res) {
-  const rows = await query(`SELECT * FROM payment_settings WHERE id = 1 LIMIT 1`);
-  if (!rows.length) throw new AppError('NOT_FOUND', 'Payment settings not initialized.', 404);
-  const r = rows[0];
-  return sendOk(res, {
-    isPaymentRequired: Boolean(r.is_payment_required),
-    hardwareFeePerPersonInr: r.hardware_fee_per_person_inr,
-    softwareFeePerPersonInr: r.software_fee_per_person_inr,
-    confirmationEtaText: r.confirmation_eta_text,
-    instructionsText: r.instructions_text,
-    refundPolicyNote: r.refund_policy_note,
-    extraConfig: parseJsonField(r.extra_config_json, {}),
-    version: r.version,
-    updatedAt: r.updated_at,
-  });
-}
-
 export async function handleUpdatePaymentSettings(req, res) {
   const b = await readJsonBody(req);
-  if (!Number.isInteger(b.version) || b.version < 1) {
-    throw new AppError('VALIDATION_ERROR', 'Current version integer is required.', 400);
+
+  const upiId = b.upiId !== undefined ? String(b.upiId || '').trim() : undefined;
+  if (upiId && !/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,64}$/.test(upiId)) {
+    throw new AppError('VALIDATION_ERROR', 'Invalid UPI ID format (expected e.g. name@bank).', 400);
   }
 
   const updated = await withTransaction(async (conn) => {
@@ -48,28 +33,33 @@ export async function handleUpdatePaymentSettings(req, res) {
     if (!rows.length) throw new AppError('NOT_FOUND', 'Payment settings not initialized.', 404);
     const prev = rows[0];
 
-    if (prev.version !== b.version) {
+    if (b.version !== undefined && prev.version !== b.version) {
       throw new AppError('VERSION_CONFLICT', 'Payment settings changed. Refresh and retry.', 409);
     }
 
-    const hwFee = Number.isInteger(b.hardwareFeePerPersonInr) && b.hardwareFeePerPersonInr >= 0
-      ? b.hardwareFeePerPersonInr
-      : prev.hardware_fee_per_person_inr;
-    const swFee = Number.isInteger(b.softwareFeePerPersonInr) && b.softwareFeePerPersonInr >= 0
-      ? b.softwareFeePerPersonInr
-      : prev.software_fee_per_person_inr;
+    const rawHw = b.hardwareFeePerPersonInr ?? b.hardwareFee;
+    const rawSw = b.softwareFeePerPersonInr ?? b.softwareFee;
+    const hwFee = Number.isInteger(Number(rawHw)) && Number(rawHw) >= 0 ? Number(rawHw) : prev.hardware_fee_per_person_inr;
+    const swFee = Number.isInteger(Number(rawSw)) && Number(rawSw) >= 0 ? Number(rawSw) : prev.software_fee_per_person_inr;
+    const isReq = b.isPaymentRequired ?? b.portalEnabled;
+    const eta = b.confirmationEtaText ?? b.confirmationEta;
+    const nextUpiId = upiId !== undefined ? (upiId || null) : prev.upi_id;
+    const nextPayeeName = b.payeeName !== undefined ? (String(b.payeeName || '').trim() || 'Moriarty Hackathon') : prev.payee_name;
 
     await conn.execute(
       `UPDATE payment_settings
        SET is_payment_required = ?, hardware_fee_per_person_inr = ?, software_fee_per_person_inr = ?,
+           upi_id = ?, payee_name = ?,
            confirmation_eta_text = ?, instructions_text = ?, refund_policy_note = ?,
            extra_config_json = ?, version = version + 1, updated_by = ?
        WHERE id = 1`,
       [
-        b.isPaymentRequired !== undefined ? (b.isPaymentRequired ? 1 : 0) : prev.is_payment_required,
+        isReq !== undefined ? (isReq ? 1 : 0) : prev.is_payment_required,
         hwFee,
         swFee,
-        typeof b.confirmationEtaText === 'string' && b.confirmationEtaText.trim() ? b.confirmationEtaText.trim() : prev.confirmation_eta_text,
+        nextUpiId,
+        nextPayeeName,
+        typeof eta === 'string' && eta.trim() ? eta.trim() : prev.confirmation_eta_text,
         typeof b.instructionsText === 'string' ? b.instructionsText : prev.instructions_text,
         b.refundPolicyNote !== undefined ? b.refundPolicyNote : prev.refund_policy_note,
         b.extraConfig !== undefined ? JSON.stringify(b.extraConfig) : JSON.stringify(parseJsonField(prev.extra_config_json, {})),
@@ -82,11 +72,11 @@ export async function handleUpdatePaymentSettings(req, res) {
       sectionKey: 'registrations',
       action: 'UPDATE_PAYMENT_SETTINGS',
       entityId: 1,
-      beforeSnapshot: { hwFee: prev.hardware_fee_per_person_inr, swFee: prev.software_fee_per_person_inr },
-      afterSnapshot: { hwFee, swFee, version: nextVersion },
+      beforeSnapshot: { hwFee: prev.hardware_fee_per_person_inr, swFee: prev.software_fee_per_person_inr, upiId: prev.upi_id },
+      afterSnapshot: { hwFee, swFee, upiId: nextUpiId, version: nextVersion },
     });
 
-    return { version: nextVersion };
+    return { version: nextVersion, upiId: nextUpiId, payeeName: nextPayeeName };
   });
 
   return sendOk(res, updated);

@@ -47,7 +47,12 @@ export async function compressImageToWebP(file, quality = 0.82, maxDimension = 1
 }
 
 async function requestSignature({ scope = "user", purpose, fileName, contentType, sizeBytes }) {
-  const payload = { purpose, fileName, contentType, sizeBytes };
+  const payload = {
+    purpose,
+    fileName,
+    mimeType: contentType,
+    fileSizeBytes: sizeBytes,
+  };
   const primary = scope === "admin" ? "/admin/uploads/sign" : "/user/uploads/sign";
   try {
     return await api.post(primary, payload);
@@ -66,19 +71,27 @@ function postToCloudinary(signData, file, onProgress) {
     `https://api.cloudinary.com/v1_1/${signData.cloudName || signData.cloud_name}/${signData.resourceType || signData.resource_type || "auto"}/upload`;
 
   const formData = new FormData();
-  formData.append("file", file);
-  const fields = {
-    api_key: signData.apiKey || signData.api_key,
-    timestamp: signData.timestamp,
-    signature: signData.signature,
-    folder: signData.folder,
-    public_id: signData.publicId || signData.public_id,
-    upload_preset: signData.uploadPreset || signData.upload_preset,
-  };
-  Object.entries(fields).forEach(([k, v]) => {
-    if (v !== undefined && v !== null && v !== "") formData.append(k, String(v));
-  });
+    formData.append("file", file);
 
+    const signedParams = signData.params || signData.uploadParams || {};
+    const fields = {
+      api_key: signData.apiKey || signData.api_key,
+      timestamp: signData.timestamp ?? signedParams.timestamp,
+      signature: signData.signature,
+      folder: signData.folder ?? signedParams.folder,
+      public_id: signData.publicId || signData.public_id || signedParams.public_id,
+      upload_preset: signData.uploadPreset || signData.upload_preset || signedParams.upload_preset,
+      format: signData.format ?? signedParams.format,
+      quality: signData.quality ?? signedParams.quality,
+      transformation: signData.transformation ?? signedParams.transformation,
+      ...signedParams,
+    };
+
+    for (const [key, value] of Object.entries(fields)) {
+      if (value !== undefined && value !== null && value !== "") {
+        formData.append(key, String(value));
+      }
+    }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", uploadUrl);

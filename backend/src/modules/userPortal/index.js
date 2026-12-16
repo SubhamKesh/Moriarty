@@ -3,13 +3,14 @@ import { query, withTransaction } from '../../core/db.js';
 import { sendPptReceivedEmail } from '../../core/emailService.js';
 import { AppError, readJsonBody, sendOk } from '../../core/http.js';
 import { rateLimit, requireAuth, requireCsrf, requireRole } from '../../core/middleware.js';
+import { generateQrDataUri } from '../../core/totpService.js';
 import {
   ALLOWED_PPT_MIMES,
   MAX_PPT_BYTES,
   MAX_PPT_PAGES,
   VALID_TRACKS,
+  buildUpiPaymentUri,
   buildUserPortalPayload,
-  findActiveQrForTeam,
   generateTeamCode,
   getPaymentSettings,
   getSiteLimits,
@@ -648,7 +649,7 @@ async function handleSignUserUpload(req, res) {
 }
 
 /**
- * Shared loader for payment QR / checkout info.
+ * Shared loader for dynamic UPI payment QR / checkout info.
  * - leaderOnly = true for GET /api/v1/user/payment/qr (backend contract)
  * - leaderOnly = false for GET /api/v1/payments/checkout-info (frontend PaymentPage.jsx shows leader status to members)
  */
@@ -699,19 +700,28 @@ function createPaymentQrHandler({ leaderOnly }) {
         ? paySettings.hardwareFeePerPersonInr
         : paySettings.softwareFeePerPersonInr;
 
-    let qr = null;
+    const totalAmount = feePerPerson * memberCount;
+    const upiId = paySettings.upiId;
+    const payeeName = paySettings.payeeName;
+    let upiUri = null;
+    let qrUrl = null;
+
     if (isLeader && team.payment_status !== 'APPROVED') {
-      qr = await findActiveQrForTeam(null, team.track, memberCount);
-      if (!qr) {
+      if (!upiId) {
         throw new AppError(
           'PAYMENT_QR_UNAVAILABLE',
-          `No active payment QR code is configured for ${team.track} track (team of ${memberCount}). Please contact the organisers.`,
+          'Payment UPI ID is not configured yet. Please contact the organisers.',
           409
         );
       }
+      upiUri = buildUpiPaymentUri({
+        upiId,
+        payeeName,
+        amountInr: totalAmount,
+        teamCode: team.team_code,
+      });
+      qrUrl = generateQrDataUri(upiUri);
     }
-
-    const totalAmount = qr?.fixed_amount_inr ?? team.amount_expected_inr ?? feePerPerson * memberCount;
 
     sendOk(res, {
       isLeader,
@@ -731,11 +741,12 @@ function createPaymentQrHandler({ leaderOnly }) {
       feePerPerson,
       totalAmount,
       fixedAmountInr: totalAmount,
-      qrId: qr?.id || null,
-      qrLabel: qr?.label || null,
-      qrUrl: qr?.qr_image_url || null,
-      upiId: qr?.upi_id || null,
-      payeeName: qr?.payee_name || null,
+      qrId: null,
+      qrLabel: `${team.track} - Team of ${memberCount}`,
+      qrUrl,
+      upiUri,
+      upiId,
+      payeeName,
       paymentStatus: team.payment_status,
       rejectionReason: team.rejection_reason,
       isRosterLocked: Boolean(team.is_roster_locked),
@@ -748,7 +759,7 @@ function createPaymentQrHandler({ leaderOnly }) {
 
 /**
  * POST /api/v1/user/payment  (alias: POST /api/v1/payments/submit)
- * Leader only + Idempotency-Key support + team-size/QR re-verification + roster lock + unique active UTR.
+ * Leader only + Idempotency-Key support + dynamic amount check + roster lock + unique active UTR.
  */
 async function handleSubmitPayment(req, res) {
   if (!req.user.teamId || !req.user.isLeader) {
@@ -765,7 +776,6 @@ async function handleSubmitPayment(req, res) {
   ).trim();
   const expectedTeamSize =
     body.teamSize !== undefined && body.teamSize !== null ? Number(body.teamSize) : null;
-  const expectedQrId = body.qrId !== undefined && body.qrId !== null ? Number(body.qrId) : null;
   const extraFields =
     body.extraFields && typeof body.extraFields === 'object'
       ? body.extraFields
@@ -861,44 +871,26 @@ async function handleSubmitPayment(req, res) {
       );
     }
 
-    let qr = null;
-    if (expectedQrId) {
-      const [qrRows] = await conn.execute(
-        `SELECT id, track, team_size, fixed_amount_inr
-         FROM payment_qr_codes
-         WHERE id = ? AND is_active = 1
-         LIMIT 1`,
-        [expectedQrId]
-      );
-      if (qrRows.length > 0) {
-        if (qrRows[0].track !== team.track || Number(qrRows[0].team_size) !== memberCount) {
-          throw new AppError(
-            'TEAM_SIZE_CHANGED',
-            'Your team size or track no longer matches the QR code. Please refresh to fetch the updated QR.',
-            409,
-            { currentTeamSize: memberCount }
-          );
-        }
-        qr = qrRows[0];
-      }
-    }
-
-    if (!qr) {
-      qr = await findActiveQrForTeam(conn, team.track, memberCount);
-    }
-    if (!qr) {
+    const paySettings = await getPaymentSettings(conn);
+    if (!paySettings.upiId) {
       throw new AppError(
         'PAYMENT_QR_UNAVAILABLE',
-        `No active payment QR code is available for ${team.track} track (team of ${memberCount}).`,
+        'Payment UPI ID is not configured yet. Please contact the organisers.',
         409
       );
     }
+
+    const feePerPerson =
+      team.track === 'HARDWARE'
+        ? paySettings.hardwareFeePerPersonInr
+        : paySettings.softwareFeePerPersonInr;
+    const expectedAmountInr = feePerPerson * memberCount;
 
     try {
       await conn.execute(
         `UPDATE teams
          SET is_roster_locked = 1,
-             assigned_qr_id = ?,
+             assigned_qr_id = NULL,
              payment_status = 'PENDING_VERIFICATION',
              stage_status = 'ONBOARDING',
              idempotency_key = ?,
@@ -913,10 +905,9 @@ async function handleSubmitPayment(req, res) {
              rejection_reason = NULL
          WHERE id = ?`,
         [
-          qr.id,
           idempotencyKeyHeader,
           memberCount,
-          qr.fixed_amount_inr,
+          expectedAmountInr,
           utrNumber,
           payerAccountHolderName,
           paymentProofUrl,
@@ -946,14 +937,6 @@ async function handleSubmitPayment(req, res) {
       throw err;
     }
 
-    await conn.execute(
-      `UPDATE payment_qr_codes
-       SET usage_count = usage_count + 1,
-           last_assigned_at = UTC_TIMESTAMP()
-       WHERE id = ?`,
-      [qr.id]
-    );
-
     await markMediaAttached(conn, paymentProofAssetId, req.user.id);
 
     return {
@@ -962,7 +945,7 @@ async function handleSubmitPayment(req, res) {
       paymentStatus: 'PENDING_VERIFICATION',
       stageStatus: 'ONBOARDING',
       teamSizeSnapshot: memberCount,
-      amountExpectedInr: qr.fixed_amount_inr,
+      amountExpectedInr: expectedAmountInr,
       utrNumber,
       isRosterLocked: true,
     };
