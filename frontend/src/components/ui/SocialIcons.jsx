@@ -1,5 +1,13 @@
 import { Globe } from "lucide-react";
 
+export function FacebookIcon({ className = "size-4" }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+    </svg>
+  );
+}
+
 export function InstagramIcon({ className = "size-4" }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
@@ -49,6 +57,7 @@ export function YoutubeIcon({ className = "size-4" }) {
 
 export function SocialPlatformIcon({ platform, className = "size-4" }) {
   const key = String(platform || "").toLowerCase();
+  if (key.includes("face") || key === "fb") return <FacebookIcon className={className} />;
   if (key.includes("insta")) return <InstagramIcon className={className} />;
   if (key.includes("linked")) return <LinkedinIcon className={className} />;
   if (key.includes("git")) return <GithubIcon className={className} />;
