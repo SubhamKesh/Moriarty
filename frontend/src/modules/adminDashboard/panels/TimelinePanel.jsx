@@ -36,7 +36,7 @@ export default function TimelinePanel() {
     setEditingId(t.id);
     setForm({
       title: t.title || "",
-      date: t.date || "",
+      date: t.dateLabel || t.date || "",
       description: t.description || "",
       sortOrder: t.sortOrder ?? 1,
     });
@@ -44,9 +44,16 @@ export default function TimelinePanel() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    /* backend field names: dateLabel (not date) */
+    const body = {
+      title: form.title.trim(),
+      dateLabel: String(form.date || "").trim(),
+      description: String(form.description || "").trim(),
+      sortOrder: Number(form.sortOrder) || 1,
+    };
     try {
-      if (editingId !== null) await api.patch(`/admin/timeline/${editingId}`, form);
-      else await api.post("/admin/timeline", form);
+      if (editingId !== null) await api.put(`/admin/timeline/${editingId}`, body);
+      else await api.post("/admin/timeline", body);
       toast.success(editingId !== null ? "Milestone updated." : "Milestone added.");
       reset();
       await Promise.all([load(), refresh()]);
@@ -113,7 +120,7 @@ export default function TimelinePanel() {
           <div key={t.id} className="flex items-center justify-between rounded-sm border border-chalk/15 bg-ink p-3.5">
             <div>
               <p className="font-display text-sm text-chalk">{t.title}</p>
-              <p className="text-xs text-tape">{t.date}</p>
+              <p className="text-xs text-tape">{t.dateLabel || t.date}</p>
             </div>
             <div className="flex gap-3">
               <button type="button" aria-label={`Edit ${t.title}`} onClick={() => startEdit(t)} className="text-tape">

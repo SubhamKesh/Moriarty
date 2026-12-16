@@ -47,7 +47,7 @@ export const DEFAULT_THEMES = [
     desc: "Software that helps developers build and scale: APIs, SDKs, cloud tooling, databases, testing and low-code platforms." }
 ];
 
-const autoRef = (title) => {
+export const autoRef = (title) => {
   const letters = String(title || "")
     .split(/[^A-Za-z0-9]+/)
     .filter(Boolean)
@@ -62,20 +62,26 @@ const autoRef = (title) => {
 export function normalizeThemes(list) {
   if (!Array.isArray(list)) return [];
   return list
-    .map((t, i) => {
+    .flatMap((t, i) => {
       const track = String(t?.track ?? "").toUpperCase();
       const title = String(t?.title ?? "").trim();
-      if (!title || (track !== "HARDWARE" && track !== "SOFTWARE")) return null;
-      return {
-        key: t.id ?? `${track}-${title}-${i}`,
-        track,
-        title,
+      if (!title || (track !== "HARDWARE" && track !== "SOFTWARE" && track !== "BOTH")) return [];
+      /* Backend field names (description / refCode / sceneKey / photoUrl) are read first; the older
+         desc / ref / scene / photo names stay supported for the built-in fallback data. */
+      const base = {
         subtitle: t.subtitle ? String(t.subtitle) : "",
-        desc: t.desc ?? t.description ?? "",
-        ref: t.ref || autoRef(title),
-        scene: t.scene,
+        desc: t.description ?? t.desc ?? "",
+        ref: t.refCode || t.ref || autoRef(title),
+        scene: t.sceneKey ?? t.scene,
         photo: t.photoUrl ?? t.photo ?? t.imageUrl ?? ""
       };
-    })
-    .filter(Boolean);
+      /* track BOTH (allowed by the backend) shows the theme under both tracks */
+      const tracks = track === "BOTH" ? ["HARDWARE", "SOFTWARE"] : [track];
+      return tracks.map((tr) => ({
+        key: `${t.id ?? `${title}-${i}`}-${tr}`,
+        track: tr,
+        title,
+        ...base
+      }));
+    });
 }

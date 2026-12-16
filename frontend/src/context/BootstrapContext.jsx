@@ -92,6 +92,114 @@ const DEFAULT_BOOTSTRAP = {
   faqs: fallbackFaqs,
 };
 
+/*
+  Adapter between GET /public/bootstrap (backend field names) and what the landing sections read.
+  Backend names are mapped onto the names the sections already use; the original fields are kept too.
+*/
+const SPONSOR_TIER_ORDER = ["GOLD", "SILVER", "BRONZE", "COMMUNITY_PARTNER"];
+
+function adaptBootstrap(res) {
+  const out = { ...res };
+
+  // sections: backend returns only the VISIBLE CMS sections as [{ sectionKey, displayName, sortOrder }].
+  // The landing page also has fixed sections the backend does not manage (hero, about, registration, contact),
+  // which always stay visible. CMS-managed sections that are missing from the list are hidden, and the visible
+  // ones are ordered by the backend sortOrder inside the slots the CMS sections occupy in the default layout.
+  if (Array.isArray(res.sections)) {
+    const FIXED = new Set(["hero", "about", "registration", "contact"]);
+    const backend = res.sections
+      .map((s) => ({
+        key: s.sectionKey ?? s.key,
+        label: s.displayName ?? s.label,
+        order: s.sortOrder ?? s.order ?? 0,
+        visible: s.isVisible ?? s.visible ?? true,
+      }))
+      .filter((s) => s.visible);
+    const visibleCms = backend
+      .filter((s) => DEFAULT_SECTIONS.some((d) => d.key === s.key && !FIXED.has(d.key)))
+      .sort((x, y) => x.order - y.order);
+    let next = 0;
+    const merged = [];
+    DEFAULT_SECTIONS.forEach((d) => {
+      if (FIXED.has(d.key)) {
+        merged.push({ ...d });
+      } else if (next < visibleCms.length) {
+        const pick = visibleCms[next++];
+        const base = DEFAULT_SECTIONS.find((x) => x.key === pick.key);
+        merged.push({ ...base, label: pick.label || base.label, visible: true });
+      }
+    });
+    out.siteSections = merged.map((m, i) => ({ ...m, order: i + 1 }));
+  }
+
+  if (res.siteSettings) {
+    const ss = res.siteSettings;
+    out.siteSettings = {
+      ...ss,
+      prizeSummaryText: ss.prizeSummaryText ?? ss.prizeSummaryHeadline,
+      prizeSummarySubtitle: ss.prizeSummarySubtitle ?? ss.prizeSummarySubtext,
+    };
+  }
+
+  if (Array.isArray(res.notices)) {
+    out.notices = res.notices.map((n) => ({
+      ...n,
+      type: n.type ?? n.noticeType,
+      summary: n.summary ?? n.bodyText,
+      externalUrl: n.externalUrl ?? n.externalDocUrl,
+    }));
+  }
+
+  if (Array.isArray(res.timeline)) {
+    out.timeline = res.timeline.map((t) => ({
+      ...t,
+      date: t.date ?? t.dateLabel,
+      label: t.label ?? t.exhibitLabel,
+      image: t.image ?? t.imageUrl,
+      placeholder: t.placeholder ?? t.isPlaceholder,
+    }));
+  }
+
+  if (Array.isArray(res.prizes)) {
+    out.prizes = res.prizes.map((p) => ({ ...p, rank: p.rank ?? p.rankPosition }));
+  }
+
+  if (Array.isArray(res.organisers)) {
+    out.organisers = res.organisers.map((o) => ({
+      ...o,
+      photo: o.photo ?? o.photoUrl,
+      group: o.group ?? o.teamGroup,
+      linkedin: o.linkedin ?? o.linkedinUrl,
+      instagram: o.instagram ?? o.instagramUrl,
+    }));
+  }
+
+  // sponsors come grouped by tier: { GOLD: [], SILVER: [], ... } -> flat list with `tier`
+  if (res.sponsors && !Array.isArray(res.sponsors) && typeof res.sponsors === "object") {
+    out.sponsors = SPONSOR_TIER_ORDER.flatMap((tier) =>
+      (res.sponsors[tier] || []).map((s) => ({ ...s, tier, logo: s.logo ?? s.logoUrl, url: s.url ?? s.websiteUrl }))
+    );
+  } else if (Array.isArray(res.sponsors)) {
+    out.sponsors = res.sponsors.map((s) => ({ ...s, logo: s.logo ?? s.logoUrl, url: s.url ?? s.websiteUrl }));
+  }
+
+  if (Array.isArray(res.gallery)) {
+    out.gallery = res.gallery.map((g) => ({ ...g, image: g.image ?? g.imageUrl }));
+  }
+
+  if (res.howToReach && typeof res.howToReach === "object") {
+    const h = res.howToReach;
+    out.howToReach = {
+      ...h,
+      venueName: h.venueName ?? h.collegeName,
+      address: h.address ?? h.addressLine,
+      mapUrl: h.mapUrl ?? h.googleMapsUrl,
+    };
+  }
+
+  return out;
+}
+
 const BootstrapContext = createContext(null);
 
 export function BootstrapProvider({ children }) {
@@ -101,7 +209,8 @@ export function BootstrapProvider({ children }) {
 
   const refresh = useCallback(async () => {
     try {
-      const res = await api.get("/public/bootstrap", { skipAuthRedirect: true });
+      const raw = await api.get("/public/bootstrap", { skipAuthRedirect: true });
+      const res = raw && typeof raw === "object" ? adaptBootstrap(raw) : raw;
       if (res && typeof res === "object") {
         setData((prev) => ({
           ...prev,

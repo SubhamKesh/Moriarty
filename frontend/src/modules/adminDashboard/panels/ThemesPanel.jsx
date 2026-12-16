@@ -5,9 +5,9 @@ import { uploadImageWebP } from "@/lib/cloudinaryUpload";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
-import { TRACKS } from "@/sections/Theme/themeData";
+import { TRACKS, autoRef } from "@/sections/Theme/themeData";
 
-const EMPTY = { track: "SOFTWARE", title: "", subtitle: "", desc: "", photoUrl: "", sortOrder: 1 };
+const EMPTY = { track: "SOFTWARE", title: "", subtitle: "", desc: "", photoUrl: "", refCode: "", sortOrder: 1 };
 const FIELD = "rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk";
 
 export default function ThemesPanel() {
@@ -46,6 +46,7 @@ export default function ThemesPanel() {
       subtitle: t.subtitle || "",
       desc: t.desc ?? t.description ?? "",
       photoUrl: t.photoUrl || t.photo || t.imageUrl || "",
+      refCode: t.refCode || t.ref || "",
       sortOrder: t.sortOrder ?? 1,
     });
   };
@@ -56,7 +57,7 @@ export default function ThemesPanel() {
     if (!file) return;
     setBusy(true);
     try {
-      const up = await uploadImageWebP(file, { scope: "admin", purpose: "theme_image" });
+      const up = await uploadImageWebP(file, { scope: "admin", purpose: "theme_photo" });
       setForm((p) => ({ ...p, photoUrl: up.url }));
       toast.success("Theme image uploaded (WebP).");
     } catch (err) {
@@ -72,9 +73,18 @@ export default function ThemesPanel() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setBusy(true);
-    const body = { ...form, sortOrder: Number(form.sortOrder) || 1 };
+    /* backend field names: description / refCode / photoUrl (the form keeps `desc` internally) */
+    const body = {
+      track: form.track,
+      title: form.title.trim(),
+      subtitle: form.subtitle.trim(),
+      refCode: form.refCode || autoRef(form.title),
+      description: form.desc.trim(),
+      photoUrl: form.photoUrl || null,
+      sortOrder: Number(form.sortOrder) || 1,
+    };
     try {
-      if (editingId !== null) await api.patch(`/admin/themes/${editingId}`, body);
+      if (editingId !== null) await api.put(`/admin/themes/${editingId}`, body);
       else await api.post("/admin/themes", body);
       toast.success(editingId !== null ? "Theme updated." : "Theme added.");
       reset();
@@ -105,6 +115,7 @@ export default function ThemesPanel() {
           {TRACKS.map((t) => (
             <option key={t.key} value={t.key}>{t.label}</option>
           ))}
+          <option value="BOTH">Both tracks</option>
         </select>
         <input required placeholder="Theme Title *" value={form.title} onChange={set("title")} className={FIELD} />
         <input placeholder="Subtitle (optional)" value={form.subtitle} onChange={set("subtitle")} className={FIELD} />
