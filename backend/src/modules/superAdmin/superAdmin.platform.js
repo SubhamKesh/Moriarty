@@ -82,11 +82,13 @@ export async function handleListAuditLogs(req, res) {
   }
 
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const safeLimit = Math.max(1, Math.floor(limit));
+  const safeOffset = Math.max(0, Math.floor(offset));
   const [countRows, rows] = await Promise.all([
     query(`SELECT COUNT(*) AS total FROM audit_logs ${whereSql}`, params),
     query(
-      `SELECT * FROM audit_logs ${whereSql} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
+      `SELECT * FROM audit_logs ${whereSql} ORDER BY created_at DESC, id DESC LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+      params
     ),
   ]);
 

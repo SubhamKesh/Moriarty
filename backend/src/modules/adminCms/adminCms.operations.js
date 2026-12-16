@@ -35,6 +35,29 @@ export async function handleAdminUploadSign(req, res) {
   }
 
   const signed = signCloudinaryUpload({ purpose, mimeType, fileSizeBytes });
+
+  // Track PENDING media asset so cleanup-media.js can sweep abandoned admin uploads
+  const baseUrl = (
+    process.env.CLOUDINARY_PUBLIC_BASE_URL || `https://res.cloudinary.com/${signed.cloudName}/`
+  ).replace(/\/+$/, '');
+  const fullPublicId = `${signed.params.folder}/${signed.params.public_id}`;
+  const placeholderUrl = `${baseUrl}/${signed.resourceType}/upload/${fullPublicId}`;
+
+  await query(
+    `INSERT INTO media_assets (id, purpose, cloudinary_public_id, public_url, resource_type, mime_type, file_size_bytes, status, uploaded_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`,
+    [
+      signed.assetId,
+      purpose,
+      fullPublicId,
+      placeholderUrl,
+      signed.resourceType,
+      String(mimeType || '').trim().toLowerCase(),
+      Math.floor(Number(fileSizeBytes)),
+      req.user.id,
+    ]
+  );
+
   return sendOk(res, signed);
 }
 
@@ -55,11 +78,13 @@ export async function handleListInquiries(req, res) {
   }
 
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const safeLimit = Math.max(1, Math.floor(limit));
+  const safeOffset = Math.max(0, Math.floor(offset));
   const [countRows, rows] = await Promise.all([
     query(`SELECT COUNT(*) AS total FROM contact_inquiries ${whereSql}`, params),
     query(
-      `SELECT * FROM contact_inquiries ${whereSql} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
+      `SELECT * FROM contact_inquiries ${whereSql} ORDER BY created_at DESC, id DESC LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+      params
     ),
   ]);
 
@@ -156,6 +181,8 @@ export async function handleListRegistrations(req, res) {
   const orderBy = orderMap[sort] || orderMap.created_desc;
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
+  const safeLimit = Math.max(1, Math.floor(limit));
+  const safeOffset = Math.max(0, Math.floor(offset));
   const [countRows, rows] = await Promise.all([
     query(`SELECT COUNT(*) AS total FROM teams t ${whereSql}`, params),
     query(
@@ -169,8 +196,8 @@ export async function handleListRegistrations(req, res) {
        INNER JOIN users leader ON leader.id = t.leader_user_id
        ${whereSql}
        ORDER BY ${orderBy}
-       LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
+       LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+      params
     ),
   ]);
 
@@ -213,19 +240,39 @@ export async function handleVerifyRegistration(req, res) {
     if (!rows.length) throw new AppError('NOT_FOUND', 'Team not found.', 404);
     const team = rows[0];
 
+    if (team.payment_status === 'UNPAID') {
+      throw new AppError(
+        'PAYMENT_NOT_SUBMITTED',
+        'Cannot approve or reject a team that has not submitted payment proof.',
+        409
+      );
+    }
+
     if (decision === 'APPROVED') {
+      const nextStage = team.stage_status === 'ONBOARDING' ? 'REGISTERED' : team.stage_status;
       await conn.execute(
         `UPDATE teams
-         SET payment_status = 'APPROVED', stage_status = 'REGISTERED',
+         SET payment_status = 'APPROVED', stage_status = ?,
              reviewed_by = ?, reviewed_at = UTC_TIMESTAMP(),
              rejection_reason = NULL, admin_notes = ?
          WHERE id = ?`,
-        [req.user.id, b.adminNotes?.trim() || null, teamId]
+        [nextStage, req.user.id, b.adminNotes?.trim() || null, teamId]
       );
     } else {
+      if (
+        team.stage_status === 'FIRST_ROUND' ||
+        team.stage_status === 'SECOND_ROUND_SELECTED' ||
+        team.stage_status === 'SECOND_ROUND_NOT_SELECTED'
+      ) {
+        throw new AppError(
+          'INVALID_STATE',
+          'Cannot reject payment for a team that has already entered judging rounds.',
+          409
+        );
+      }
       await conn.execute(
         `UPDATE teams
-         SET payment_status = 'REJECTED', is_roster_locked = 0,
+         SET payment_status = 'REJECTED', stage_status = 'ONBOARDING', is_roster_locked = 0,
              reviewed_by = ?, reviewed_at = UTC_TIMESTAMP(),
              rejection_reason = ?, admin_notes = ?
          WHERE id = ?`,
@@ -243,7 +290,7 @@ export async function handleVerifyRegistration(req, res) {
 
     const [members] = await conn.execute(`SELECT email, full_name FROM users WHERE team_id = ?`, [teamId]);
     return {
-      to: members.map((m) => m.email),
+      recipients: members.map((m) => m.email),
       teamName: team.team_name,
       teamCode: team.team_code,
       status: decision,
@@ -252,7 +299,7 @@ export async function handleVerifyRegistration(req, res) {
   });
 
   // Non-blocking email dispatch AFTER DB commit
-  if (emailContext.to.length > 0) {
+  if (emailContext.recipients.length > 0) {
     dispatchPaymentEmailAsync(teamId, emailContext);
   }
 
@@ -273,7 +320,7 @@ export async function handleResendRegistrationEmail(req, res) {
   }
 
   dispatchPaymentEmailAsync(teamId, {
-    to: members.map((m) => m.email),
+    recipients: members.map((m) => m.email),
     teamName: team.team_name,
     teamCode: team.team_code,
     status: team.payment_status,

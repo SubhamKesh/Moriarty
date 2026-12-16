@@ -310,9 +310,7 @@ export async function buildUserPortalPayload(userId) {
       ? paySettings.hardwareFeePerPersonInr
       : paySettings.softwareFeePerPersonInr;
 
-  const matchedQr = await findActiveQrForTeam(null, t.track, memberCount);
-  const fixedAmountInr =
-    t.amount_expected_inr ?? matchedQr?.fixed_amount_inr ?? feePerPerson * memberCount;
+  const fixedAmountInr = t.amount_expected_inr ?? feePerPerson * memberCount;
 
   // Map DB stage_status to frontend stepper compatibility as well
   const frontendStage =

@@ -144,12 +144,16 @@ async function handleVerifyEmailOtp(req, res) {
     throw new AppError('INVALID_EMAIL', 'Please enter a valid email address.', 400);
   }
 
-  const user = await withTransaction(async (conn) => {
-    const otpRow = await verifyEmailOtpRow(conn, {
+  const outcome = await withTransaction(async (conn) => {
+    const otpResult = await verifyEmailOtpRow(conn, {
       email,
       purpose: 'EMAIL_VERIFY',
       otp,
     });
+    if (otpResult.error) {
+      return { error: otpResult.error };
+    }
+    const otpRow = otpResult.row;
 
     const [users] = await conn.execute(
       `SELECT id, email, role, full_name, team_id, is_leader, onboarding_step,
@@ -180,10 +184,14 @@ async function handleVerifyEmailOtp(req, res) {
 
     row.email_verified_at = row.email_verified_at || new Date();
     await createSessionAndSetCookies(conn, req, res, row);
-    return row;
+    return { user: row };
   });
 
-  const formattedUser = formatAuthUser(user, []);
+  if (outcome.error) {
+    throw outcome.error;
+  }
+
+  const formattedUser = formatAuthUser(outcome.user, []);
   sendOk(res, {
     user: formattedUser,
     permissions: [],
@@ -681,7 +689,7 @@ async function handleResetPassword(req, res) {
 
   const newHash = await hashPassword(newPassword);
 
-  await withTransaction(async (conn) => {
+  const outcome = await withTransaction(async (conn) => {
     const [users] = await conn.execute(
       'SELECT id, role, is_active FROM users WHERE email = ? LIMIT 1 FOR UPDATE',
       [email]
@@ -703,11 +711,14 @@ async function handleResetPassword(req, res) {
       throw new AppError('ACCOUNT_SUSPENDED', 'This account has been suspended.', 403);
     }
 
-    await verifyEmailOtpRow(conn, {
+    const otpResult = await verifyEmailOtpRow(conn, {
       email,
       purpose: 'PASSWORD_RESET',
       otp,
     });
+    if (otpResult.error) {
+      return { error: otpResult.error };
+    }
 
     await conn.execute(
       `UPDATE users
@@ -720,7 +731,12 @@ async function handleResetPassword(req, res) {
 
     // Revoke all prior sessions on password reset
     await conn.execute('DELETE FROM sessions WHERE user_id = ?', [user.id]);
+    return { reset: true };
   });
+
+  if (outcome.error) {
+    throw outcome.error;
+  }
 
   clearSessionCookies(res);
   sendOk(res, { reset: true });

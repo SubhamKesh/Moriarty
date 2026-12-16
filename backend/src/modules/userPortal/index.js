@@ -505,6 +505,13 @@ async function handleCompleteOnboarding(req, res) {
     if (!uRows.length) {
       throw new AppError('USER_NOT_FOUND', 'Account not found.', 404);
     }
+    if (uRows[0].team_id && track && uRows[0].selected_track && track !== uRows[0].selected_track) {
+      throw new AppError(
+        'TRACK_LOCKED_BY_TEAM',
+        'Cannot change track while assigned to an existing team.',
+        409
+      );
+    }
 
     const finalName = fullName || uRows[0].full_name;
     const finalCollege = collegeName || uRows[0].college_name;

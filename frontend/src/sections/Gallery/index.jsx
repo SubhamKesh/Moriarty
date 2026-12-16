@@ -17,7 +17,7 @@ export default function GallerySection() {
   const selectedYt = selected?.youtubeUrl ? parseYouTubeUrl(selected.youtubeUrl) : null;
 
   return (
-    <section id="gallery" className="overflow-x-clip bg-board py-24">
+    <section id="gallery" className="bg-board py-24">
       <Container>
         <SectionHeading
           eyebrow="Evidence Locker"
@@ -25,13 +25,7 @@ export default function GallerySection() {
           subtitle="Photos and highlight videos captured from Moriarty Hackathon."
         />
 
-        {gallery.length > 1 && (
-          <p className="mb-3 text-right font-display text-[10px] uppercase tracking-[0.2em] text-[#c8b183]/70 sm:hidden">
-            Swipe →
-          </p>
-        )}
-
-        <div className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {gallery.slice(0, 6).map((item) => {
             const isVideo =
               String(item.mediaType || "").toUpperCase() === "VIDEO" || Boolean(item.youtubeUrl);
@@ -44,7 +38,7 @@ export default function GallerySection() {
                 key={item.id}
                 type="button"
                 onClick={() => setSelected(item)}
-                className="group relative w-[80vw] max-w-[320px] shrink-0 snap-center overflow-hidden rounded-sm border border-[#c8b183]/20 bg-ink text-left focus-visible:outline-2 focus-visible:outline-tape sm:w-auto sm:max-w-none"
+                className="group relative overflow-hidden rounded-sm border border-[#c8b183]/20 bg-ink text-left focus-visible:outline-2 focus-visible:outline-tape"
               >
                 <div className="relative aspect-[16/10] w-full overflow-hidden">
                   {thumb && (

@@ -13,6 +13,8 @@
     "migrate": "node scripts/migrate.js",
     "seed:superadmin": "node scripts/seed-superadmin.js",
     "reset:superadmin-2fa": "node scripts/reset-superadmin-2fa.js",
+    "cleanup:auth": "node scripts/cleanup-auth.js",
+    "cleanup:media": "node scripts/cleanup-media.js",
     "test:phase4": "node scripts/test-phase4-edge-cases.js"
   },
   "dependencies": {

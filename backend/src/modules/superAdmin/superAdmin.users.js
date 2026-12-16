@@ -16,6 +16,8 @@ export async function handleListUsers(req, res) {
 
   const whereSql = `WHERE ${where.join(' AND ')}`;
 
+  const safeLimit = Math.max(1, Math.floor(limit));
+  const safeOffset = Math.max(0, Math.floor(offset));
   const [countRows, rows] = await Promise.all([
     query(`SELECT COUNT(*) AS total FROM users u LEFT JOIN teams t ON t.id = u.team_id ${whereSql}`, params),
     query(
@@ -27,8 +29,8 @@ export async function handleListUsers(req, res) {
        LEFT JOIN teams t ON t.id = u.team_id
        ${whereSql}
        ORDER BY u.created_at DESC, u.id DESC
-       LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
+       LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+      params
     ),
   ]);
 
