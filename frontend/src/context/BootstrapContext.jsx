@@ -28,7 +28,7 @@ const DEFAULT_BOOTSTRAP = {
     name: "Moriarty 2K27",
     tagline: fallbackSite.tagline,
     venue: fallbackSite.venue,
-    contactEmail: fallbackSite.contact?.email || "team@moriartyhackathon.in",
+    contactEmail: "",
     brochurePdfUrl: "",
     sopPdfUrl: "",
     whatsappChannelUrl: "",
@@ -36,9 +36,10 @@ const DEFAULT_BOOTSTRAP = {
     prizeSummaryText: "₹1 Lakh+",
     prizeSummarySubtitle: "Total Prize Pool across Hardware & Software Tracks",
     socials: [
-      { platform: "instagram", label: "Instagram", href: "https://instagram.com" },
-      { platform: "linkedin", label: "LinkedIn", href: "https://linkedin.com" },
-      { platform: "github", label: "GitHub", href: "https://github.com" },
+      { platform: "facebook", label: "Facebook", href: "https://www.facebook.com/share/18qwJAe6EW" },
+      { platform: "instagram", label: "Instagram", href: "https://www.instagram.com/gcett_b.centenary" },
+      { platform: "youtube", label: "YouTube", href: "https://youtube.com/@gcettbofficial" },
+      { platform: "linkedin", label: "LinkedIn", href: "https://www.linkedin.com/school/gcettberhampore" },
     ],
     developers: [
       { name: "Moriarty Web Team", role: "Frontend & Backend Engineering" },
