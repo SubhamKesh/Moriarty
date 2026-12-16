@@ -1,0 +1,22 @@
+{
+  "name": "moriarty-hackathon-backend",
+  "version": "1.0.0",
+  "description": "Vanilla Node.js + MySQL backend for the Moriarty Hackathon portal",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "migrate": "node scripts/migrate.js",
+    "seed:superadmin": "node scripts/seed-superadmin.js",
+    "reset:superadmin-2fa": "node scripts/reset-superadmin-2fa.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "mysql2": "^3.11.5",
+    "nodemailer": "^6.9.16"
+  }
+}
