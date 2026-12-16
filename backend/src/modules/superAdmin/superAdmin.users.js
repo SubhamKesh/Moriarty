@@ -21,15 +21,25 @@ function mapUserRow(u) {
     teamId: u.team_id,
     teamCode: u.team_code,
     teamName: u.team_name,
+    track: u.team_track || u.selected_track,
     paymentStatus: u.payment_status,
     stageStatus: u.stage_status,
+    amountExpectedInr: u.amount_expected_inr,
+    amount: u.amount_expected_inr,
     utr: u.utr_number,
     utrNumber: u.utr_number,
+    accountHolderName: u.payer_account_holder_name,
+    payerAccountHolderName: u.payer_account_holder_name,
+    paymentProofUrl: u.payment_proof_url,
+    paymentScreenshotUrl: u.payment_proof_url,
+    screenshotUrl: u.payment_proof_url,
+    paymentSubmittedAt: u.payment_submitted_at,
+    rejectionReason: u.rejection_reason,
   };
 }
 
 export async function handleListUsers(req, res) {
-  const { page, limit, offset } = parsePagination(req.query, 25, 100);
+  const { page, limit, offset } = parsePagination(req.query, 50, 100);
   const rawSearch = typeof req.query.q === 'string' ? req.query.q : req.query.search;
   const q = typeof rawSearch === 'string' ? rawSearch.trim() : '';
   const where = [`u.role = 'USER'`];
@@ -37,8 +47,8 @@ export async function handleListUsers(req, res) {
 
   if (q) {
     const like = `%${q}%`;
-    where.push(`(u.full_name LIKE ? OR u.email LIKE ? OR u.college_name LIKE ? OR t.team_name LIKE ? OR t.team_code LIKE ?)`);
-    params.push(like, like, like, like, like);
+    where.push(`(u.full_name LIKE ? OR u.email LIKE ? OR u.college_name LIKE ? OR t.team_name LIKE ? OR t.team_code LIKE ? OR t.utr_number LIKE ?)`);
+    params.push(like, like, like, like, like, like);
   }
 
   const whereSql = `WHERE ${where.join(' AND ')}`;
@@ -51,11 +61,14 @@ export async function handleListUsers(req, res) {
       `SELECT u.id, u.email, u.full_name, u.phone, u.college_name, u.profile_image_url,
               u.selected_track, u.is_leader, u.whatsapp_channel_joined, u.onboarding_step,
               u.email_verified_at, u.created_at,
-              t.id AS team_id, t.team_code, t.team_name, t.payment_status, t.stage_status, t.utr_number
+              t.id AS team_id, t.team_code, t.team_name, t.track AS team_track,
+              t.payment_status, t.stage_status, t.amount_expected_inr,
+              t.utr_number, t.payer_account_holder_name, t.payment_proof_url,
+              t.payment_submitted_at, t.rejection_reason
        FROM users u
        LEFT JOIN teams t ON t.id = u.team_id
        ${whereSql}
-       ORDER BY u.created_at DESC, u.id DESC
+       ORDER BY (t.id IS NULL) ASC, t.created_at DESC, u.is_leader DESC, u.created_at DESC, u.id DESC
        LIMIT ${safeLimit} OFFSET ${safeOffset}`,
       params
     ),
@@ -84,7 +97,14 @@ export async function handleGetUserDetail(req, res) {
 
   let team = null;
   if (u.team_id) {
-    const teamRows = await query(`SELECT * FROM teams WHERE id = ? LIMIT 1`, [u.team_id]);
+    const [teamRows, memberRows] = await Promise.all([
+      query(`SELECT * FROM teams WHERE id = ? LIMIT 1`, [u.team_id]),
+      query(
+        `SELECT id, full_name, email, phone, college_name, profile_image_url, is_leader
+         FROM users WHERE team_id = ? ORDER BY is_leader DESC, id ASC`,
+        [u.team_id]
+      ),
+    ]);
     const t = teamRows[0] || null;
     if (t) {
       team = {
@@ -95,12 +115,30 @@ export async function handleGetUserDetail(req, res) {
         paymentStatus: t.payment_status,
         stageStatus: t.stage_status,
         isRosterLocked: Boolean(t.is_roster_locked),
+        teamSizeSnapshot: t.team_size_snapshot,
         amountExpectedInr: t.amount_expected_inr,
+        amount: t.amount_expected_inr,
         utrNumber: t.utr_number,
+        utr: t.utr_number,
         payerAccountHolderName: t.payer_account_holder_name,
-        paymentScreenshotUrl: t.payment_screenshot_url,
+        accountHolderName: t.payer_account_holder_name,
+        paymentProofUrl: t.payment_proof_url,
+        paymentScreenshotUrl: t.payment_proof_url,
+        screenshotUrl: t.payment_proof_url,
+        extraPaymentFields: parseJsonField(t.extra_payment_fields_json, {}),
         paymentSubmittedAt: t.payment_submitted_at,
         rejectionReason: t.rejection_reason,
+        adminNotes: t.admin_notes,
+        members: memberRows.map((m) => ({
+          id: m.id,
+          fullName: m.full_name,
+          email: m.email,
+          phone: m.phone,
+          college: m.college_name,
+          profilePhotoUrl: m.profile_image_url,
+          isLeader: Boolean(m.is_leader),
+          memberRole: m.is_leader ? 'LEADER' : 'MEMBER',
+        })),
       };
     }
   }

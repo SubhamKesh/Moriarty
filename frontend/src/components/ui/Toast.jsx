@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { CircleCheck, TriangleAlert, Info, X } from "lucide-react";
 
 const ToastContext = createContext(null);
@@ -21,11 +21,14 @@ export function ToastProvider({ children }) {
     [remove]
   );
 
-  const api = {
-    success: (m) => push(m, "success"),
-    error: (m) => push(m, "error", 6000),
-    info: (m) => push(m, "info"),
-  };
+  const api = useMemo(
+    () => ({
+      success: (m) => push(m, "success"),
+      error: (m) => push(m, "error", 6000),
+      info: (m) => push(m, "info"),
+    }),
+    [push]
+  );
 
   return (
     <ToastContext.Provider value={api}>
@@ -64,10 +67,12 @@ export function ToastProvider({ children }) {
   );
 }
 
+const NOOP_TOAST = { success: () => {}, error: () => {}, info: () => {} };
+
 export function useToast() {
   const ctx = useContext(ToastContext);
   if (!ctx) {
-    return { success: () => {}, error: () => {}, info: () => {} };
+    return NOOP_TOAST;
   }
   return ctx;
 }
