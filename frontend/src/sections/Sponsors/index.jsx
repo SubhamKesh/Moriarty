@@ -234,7 +234,7 @@ export default function Sponsors() {
 
           {/* Separate Community Partners Section (Institutions & Organisations, NOT Sponsors) */}
           {communityPartners.length > 0 && (
-            <div className="mt-20 border-t border-[#c8b183]/20 pt-16">
+            <div id="community-partners" className="mt-20 scroll-mt-24 border-t border-[#c8b183]/20 pt-16">
               <div className="flex items-center gap-4">
                 <span aria-hidden className="h-px w-10 bg-[#c8b183]/60" />
                 <span className="font-display text-xs uppercase tracking-[0.28em] text-[#c8b183]">
