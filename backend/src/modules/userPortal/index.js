@@ -1,6 +1,11 @@
 import { isValidCloudinaryUrl, signCloudinaryUpload } from '../../core/cloudinarySign.js';
 import { query, withTransaction } from '../../core/db.js';
-import { sendPptReceivedEmail } from '../../core/emailService.js';
+import {
+  sendPptReceivedEmail,
+  sendTeamDisbandedEmail,
+  sendTeamMemberJoinedEmail,
+  sendTeamMemberLeftEmail,
+} from '../../core/emailService.js';
 import { AppError, readJsonBody, sendOk } from '../../core/http.js';
 import { rateLimit, requireAuth, requireCsrf, requireRole } from '../../core/middleware.js';
 import { generateQrDataUri } from '../../core/totpService.js';
@@ -247,9 +252,18 @@ async function handleUserTeamLookup(req, res) {
   });
 }
 
+function isTeamLockedForRoster(team) {
+  return (
+    Boolean(team.is_roster_locked) ||
+    team.payment_status === 'PENDING_VERIFICATION' ||
+    team.payment_status === 'APPROVED'
+  );
+}
+
 /**
  * POST /api/v1/user/team/join  (alias: POST /api/v1/teams/join)
  * Concurrency-safe join using SELECT ... FOR UPDATE on teams row.
+ * Allowed until payment is submitted. Emails existing team members on join.
  */
 async function handleJoinTeam(req, res) {
   const body = await readJsonBody(req);
@@ -260,7 +274,7 @@ async function handleJoinTeam(req, res) {
 
   const joined = await withTransaction(async (conn) => {
     const [userRows] = await conn.execute(
-      'SELECT id, team_id, selected_track FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+      'SELECT id, full_name, email, team_id, selected_track FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
       [req.user.id]
     );
     if (!userRows.length) {
@@ -268,12 +282,12 @@ async function handleJoinTeam(req, res) {
     }
     const userRow = userRows[0];
     if (userRow.team_id) {
-      throw new AppError('ALREADY_IN_TEAM', 'You are already part of a team.', 409);
+      throw new AppError('ALREADY_IN_TEAM', 'You are already part of a team. Leave your current team first.', 409);
     }
 
     // Lock the target team row to serialize concurrent joins
     const [teamRows] = await conn.execute(
-      `SELECT id, team_code, team_name, track, leader_user_id, is_roster_locked
+      `SELECT id, team_code, team_name, track, leader_user_id, is_roster_locked, payment_status
        FROM teams
        WHERE team_code = ?
        LIMIT 1
@@ -286,7 +300,7 @@ async function handleJoinTeam(req, res) {
     }
 
     const team = teamRows[0];
-    if (team.is_roster_locked) {
+    if (isTeamLockedForRoster(team)) {
       throw new AppError(
         'TEAM_ROSTER_LOCKED',
         'This team roster is locked because payment has already been submitted.',
@@ -303,11 +317,11 @@ async function handleJoinTeam(req, res) {
     }
 
     const limits = await getSiteLimits(conn);
-    const [countRows] = await conn.execute(
-      'SELECT COUNT(*) AS cnt FROM users WHERE team_id = ?',
+    const [existingMembers] = await conn.execute(
+      'SELECT id, email FROM users WHERE team_id = ?',
       [team.id]
     );
-    const currentCount = Number(countRows[0]?.cnt || 0);
+    const currentCount = existingMembers.length;
     if (currentCount >= limits.maxTeamSize) {
       throw new AppError(
         'TEAM_FULL',
@@ -334,15 +348,143 @@ async function handleJoinTeam(req, res) {
       track: team.track,
       isLeader: false,
       memberCount: currentCount + 1,
+      _notifyEmails: existingMembers.map((m) => m.email).filter(Boolean),
+      _memberName: userRow.full_name || userRow.email,
+      _memberEmail: userRow.email,
     };
   });
 
-  sendOk(res, joined);
+  // Non-blocking join email notification to existing teammates
+  const recipients = Array.from(new Set(joined._notifyEmails));
+  if (recipients.length > 0) {
+    void sendTeamMemberJoinedEmail({
+      to: recipients.join(', '),
+      teamName: joined.teamName,
+      teamCode: joined.teamCode,
+      memberName: joined._memberName,
+      memberEmail: joined._memberEmail,
+      memberCount: joined.memberCount,
+    });
+  }
+
+  const { _notifyEmails, _memberName, _memberEmail, ...responsePayload } = joined;
+  sendOk(res, responsePayload);
+}
+
+/**
+ * POST /api/v1/user/team/leave  (alias: POST /api/v1/teams/leave)
+ * Allows any member OR the team leader to leave until payment is submitted.
+ * - If a regular member leaves: they are unassigned and remaining teammates are emailed.
+ * - If the team leader leaves: all team members are stashed (team_id = NULL, is_leader = 0),
+ *   the unpaid team is disbanded (deleted), and all former teammates are emailed.
+ */
+async function handleLeaveTeam(req, res) {
+  const outcome = await withTransaction(async (conn) => {
+    const [actorRows] = await conn.execute(
+      'SELECT id, full_name, email, team_id, is_leader FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+      [req.user.id]
+    );
+    const actor = actorRows[0];
+    if (!actor?.team_id) {
+      throw new AppError('TEAM_REQUIRED', 'You are not currently in a team.', 400);
+    }
+
+    const [teamRows] = await conn.execute(
+      `SELECT id, team_code, team_name, leader_user_id, is_roster_locked, payment_status
+       FROM teams
+       WHERE id = ?
+       LIMIT 1
+       FOR UPDATE`,
+      [actor.team_id]
+    );
+    if (!teamRows.length) {
+      throw new AppError('TEAM_NOT_FOUND', 'Team not found.', 404);
+    }
+    const team = teamRows[0];
+    if (isTeamLockedForRoster(team)) {
+      throw new AppError(
+        'TEAM_ROSTER_LOCKED',
+        'You cannot leave the team after payment has been submitted.',
+        409
+      );
+    }
+
+    const [otherMembers] = await conn.execute(
+      'SELECT id, email, full_name FROM users WHERE team_id = ? AND id <> ?',
+      [team.id, actor.id]
+    );
+
+    const isLeader = Number(team.leader_user_id) === Number(actor.id);
+
+    if (isLeader) {
+      // Stash all team members (detach everyone from the team) and delete the unpaid team
+      await conn.execute(
+        'UPDATE users SET team_id = NULL, is_leader = 0 WHERE team_id = ?',
+        [team.id]
+      );
+      await conn.execute('DELETE FROM teams WHERE id = ?', [team.id]);
+
+      return {
+        left: true,
+        disbanded: true,
+        stashedMemberCount: otherMembers.length,
+        teamName: team.team_name,
+        teamCode: team.team_code,
+        _notifyEmails: otherMembers.map((m) => m.email).filter(Boolean),
+        _actorName: actor.full_name || actor.email,
+        _actorEmail: actor.email,
+      };
+    }
+
+    // Regular member leaves
+    await conn.execute(
+      'UPDATE users SET team_id = NULL, is_leader = 0 WHERE id = ? AND team_id = ?',
+      [actor.id, team.id]
+    );
+
+    return {
+      left: true,
+      disbanded: false,
+      stashedMemberCount: 0,
+      remainingCount: otherMembers.length,
+      teamName: team.team_name,
+      teamCode: team.team_code,
+      _notifyEmails: otherMembers.map((m) => m.email).filter(Boolean),
+      _actorName: actor.full_name || actor.email,
+      _actorEmail: actor.email,
+    };
+  });
+
+  // Non-blocking email notifications after commit
+  const recipients = Array.from(new Set(outcome._notifyEmails));
+  if (recipients.length > 0) {
+    if (outcome.disbanded) {
+      void sendTeamDisbandedEmail({
+        to: recipients.join(', '),
+        teamName: outcome.teamName,
+        teamCode: outcome.teamCode,
+        leaderName: outcome._actorName,
+      });
+    } else {
+      void sendTeamMemberLeftEmail({
+        to: recipients.join(', '),
+        teamName: outcome.teamName,
+        teamCode: outcome.teamCode,
+        memberName: outcome._actorName,
+        memberEmail: outcome._actorEmail,
+        removedByLeader: false,
+        remainingCount: outcome.remainingCount,
+      });
+    }
+  }
+
+  const { _notifyEmails, _actorName, _actorEmail, ...responsePayload } = outcome;
+  sendOk(res, responsePayload);
 }
 
 /**
  * POST /api/v1/teams/members/:memberId/remove
- * Allows team leader to remove a non-leader member (or a non-leader to leave) while roster is unlocked.
+ * Allows team leader to remove a member (or any user/leader to leave via self-remove) while unpaid & unlocked.
  */
 async function handleRemoveTeamMember(req, res) {
   const memberId = Number(req.params.memberId);
@@ -350,7 +492,12 @@ async function handleRemoveTeamMember(req, res) {
     throw new AppError('INVALID_MEMBER_ID', 'Invalid team member ID.', 400);
   }
 
-  await withTransaction(async (conn) => {
+  // If user is removing themselves, use the unified leave/disband flow
+  if (Number(req.user.id) === memberId) {
+    return handleLeaveTeam(req, res);
+  }
+
+  const outcome = await withTransaction(async (conn) => {
     const [actorRows] = await conn.execute(
       'SELECT id, team_id, is_leader FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
       [req.user.id]
@@ -361,14 +508,18 @@ async function handleRemoveTeamMember(req, res) {
     }
 
     const [teamRows] = await conn.execute(
-      'SELECT id, leader_user_id, is_roster_locked FROM teams WHERE id = ? LIMIT 1 FOR UPDATE',
+      `SELECT id, team_code, team_name, leader_user_id, is_roster_locked, payment_status
+       FROM teams
+       WHERE id = ?
+       LIMIT 1
+       FOR UPDATE`,
       [actor.team_id]
     );
     if (!teamRows.length) {
       throw new AppError('TEAM_NOT_FOUND', 'Team not found.', 404);
     }
     const team = teamRows[0];
-    if (team.is_roster_locked) {
+    if (isTeamLockedForRoster(team)) {
       throw new AppError(
         'TEAM_ROSTER_LOCKED',
         'Cannot modify roster after payment has been submitted.',
@@ -377,25 +528,60 @@ async function handleRemoveTeamMember(req, res) {
     }
 
     if (Number(team.leader_user_id) === memberId) {
-      throw new AppError('LEADER_CANNOT_LEAVE', 'The team leader cannot be removed.', 400);
+      throw new AppError('LEADER_CANNOT_LEAVE', 'Only the team leader can leave and disband the team.', 400);
     }
 
     const isLeader = Number(team.leader_user_id) === Number(actor.id);
-    const isSelf = Number(actor.id) === memberId;
-    if (!isLeader && !isSelf) {
+    if (!isLeader) {
       throw new AppError('FORBIDDEN', 'Only the team leader can remove other members.', 403);
     }
 
-    const [result] = await conn.execute(
+    const [targetRows] = await conn.execute(
+      'SELECT id, full_name, email FROM users WHERE id = ? AND team_id = ? LIMIT 1',
+      [memberId, team.id]
+    );
+    if (!targetRows.length) {
+      throw new AppError('MEMBER_NOT_FOUND', 'Member does not belong to your team.', 404);
+    }
+    const target = targetRows[0];
+
+    await conn.execute(
       'UPDATE users SET team_id = NULL, is_leader = 0 WHERE id = ? AND team_id = ?',
       [memberId, team.id]
     );
-    if (result.affectedRows === 0) {
-      throw new AppError('MEMBER_NOT_FOUND', 'Member does not belong to your team.', 404);
-    }
+
+    const [remainingRows] = await conn.execute(
+      'SELECT email FROM users WHERE team_id = ?',
+      [team.id]
+    );
+
+    return {
+      removed: true,
+      memberId,
+      teamName: team.team_name,
+      teamCode: team.team_code,
+      remainingCount: remainingRows.length,
+      _notifyEmails: [...remainingRows.map((m) => m.email), target.email].filter(Boolean),
+      _memberName: target.full_name || target.email,
+      _memberEmail: target.email,
+    };
   });
 
-  sendOk(res, { removed: true, memberId });
+  const recipients = Array.from(new Set(outcome._notifyEmails));
+  if (recipients.length > 0) {
+    void sendTeamMemberLeftEmail({
+      to: recipients.join(', '),
+      teamName: outcome.teamName,
+      teamCode: outcome.teamCode,
+      memberName: outcome._memberName,
+      memberEmail: outcome._memberEmail,
+      removedByLeader: true,
+      remainingCount: outcome.remainingCount,
+    });
+  }
+
+  const { _notifyEmails, _memberName, _memberEmail, ...responsePayload } = outcome;
+  sendOk(res, responsePayload);
 }
 
 /**
@@ -1194,6 +1380,8 @@ export function registerUserPortalModule(router) {
   router.get('/api/v1/teams/lookup', ...userGuards, handleUserTeamLookup);
   router.post('/api/v1/user/team/join', ...userMutateGuards, handleJoinTeam);
   router.post('/api/v1/teams/join', ...userMutateGuards, handleJoinTeam);
+  router.post('/api/v1/user/team/leave', ...userMutateGuards, handleLeaveTeam);
+  router.post('/api/v1/teams/leave', ...userMutateGuards, handleLeaveTeam);
   router.post('/api/v1/teams/members/:memberId/remove', ...userMutateGuards, handleRemoveTeamMember);
 
   // Signed Cloudinary uploads (profile_image, payment_proof, ppt_submission)

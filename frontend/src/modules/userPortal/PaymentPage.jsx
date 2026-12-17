@@ -24,6 +24,8 @@ export default function PaymentPage() {
   const [errors, setErrors] = useState({});
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmRefundModalOpen, setConfirmRefundModalOpen] = useState(false);
+  const [nonRefundableAck, setNonRefundableAck] = useState(false);
   const [pendingModalOpen, setPendingModalOpen] = useState(false);
 
   const clearError = (field) => {
@@ -67,7 +69,7 @@ export default function PaymentPage() {
     }
   };
 
-  const handleSubmitProof = async (e) => {
+  const handleRequestSubmitProof = (e) => {
     e.preventDefault();
     const nextErrors = {
       screenshotUrl: screenshotUrl ? "" : "Please upload your payment screenshot before submitting.",
@@ -79,6 +81,12 @@ export default function PaymentPage() {
       return;
     }
     setErrors({});
+    setNonRefundableAck(false);
+    setConfirmRefundModalOpen(true);
+  };
+
+  const handleConfirmSubmitProof = async () => {
+    if (!nonRefundableAck) return;
     setSubmitting(true);
     try {
       await api.post("/payments/submit", {
@@ -86,6 +94,7 @@ export default function PaymentPage() {
         utr: utr.trim(),
         accountHolderName: accountHolderName.trim(),
       });
+      setConfirmRefundModalOpen(false);
       setPendingModalOpen(true);
       loadInfo();
     } catch (err) {
@@ -102,6 +111,7 @@ export default function PaymentPage() {
   const feePerPerson = info?.feePerPerson ?? info?.fee_per_person ?? 0;
   const totalAmount = info?.totalAmount ?? info?.total_amount ?? 0;
   const members = info?.members || [];
+  const refundPolicyNote = info?.refundPolicyNote || info?.refund_policy_note || "";
 
   return (
     <>
@@ -134,6 +144,14 @@ export default function PaymentPage() {
                   <span className="rounded-sm border border-chalk/20 px-3 py-1 font-display text-xs uppercase text-chalk">
                     Status: {status}
                   </span>
+                </div>
+                <div className="mt-4 flex items-start gap-2.5 rounded-sm border border-tape/35 bg-ink/80 px-3.5 py-2.5 text-xs text-chalk/85">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-tape" />
+                  <p>
+                    <strong className="text-tape">Non-Refundable Policy:</strong>{" "}
+                    {refundPolicyNote ||
+                      "All registration fees are strictly non-refundable. Once payment is submitted, your team roster is permanently locked and members can no longer join or leave."}
+                  </p>
                 </div>
               </div>
 
@@ -193,7 +211,7 @@ export default function PaymentPage() {
 
                       <form
                         noValidate
-                        onSubmit={handleSubmitProof}
+                        onSubmit={handleRequestSubmitProof}
                         className="space-y-4 rounded-sm border border-[#c8b183]/25 bg-board p-6"
                       >
                         <h2 className="font-display text-lg text-chalk">Submit Payment Proof</h2>
@@ -262,6 +280,66 @@ export default function PaymentPage() {
           )}
         </Container>
       </main>
+
+      <Modal
+        open={confirmRefundModalOpen}
+        onClose={() => !submitting && setConfirmRefundModalOpen(false)}
+        title="Confirm Non-Refundable Payment"
+      >
+        <div className="space-y-4 text-sm text-chalk/85">
+          <div className="flex items-start gap-2.5 rounded-sm border border-evidence/50 bg-[#240b0d] p-3.5 text-xs text-chalk">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-evidence-glow" />
+            <div className="space-y-1">
+              <p className="font-semibold text-evidence-glow">Payment is strictly non-refundable.</p>
+              <p>
+                {refundPolicyNote ||
+                  "Registration fees cannot be refunded under any circumstances once submitted."}
+              </p>
+              <p>
+                Submitting payment will immediately <strong>lock your team roster</strong> — neither you nor your teammates will be able to leave, join, or switch teams afterwards.
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-sm border border-chalk/15 bg-ink p-3 text-xs text-muted space-y-1">
+            <p>Team Size: <strong className="text-chalk">{members.length || info?.teamSize || 1} member(s)</strong></p>
+            <p>Total Paid: <strong className="text-tape">₹{totalAmount}</strong></p>
+            <p>UTR / Ref: <strong className="text-chalk">{utr.trim()}</strong></p>
+            <p>Account Holder: <strong className="text-chalk">{accountHolderName.trim()}</strong></p>
+          </div>
+
+          <label className="flex cursor-pointer items-start gap-2.5 text-xs text-chalk">
+            <input
+              type="checkbox"
+              checked={nonRefundableAck}
+              onChange={(e) => setNonRefundableAck(e.target.checked)}
+              className="mt-0.5 accent-evidence"
+            />
+            <span>
+              I understand that this payment is <strong>non-refundable</strong> and that our team roster will be permanently locked upon submission.
+            </span>
+          </label>
+
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setConfirmRefundModalOpen(false)}
+              className={buttonClasses("ghost", "text-xs")}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!nonRefundableAck || submitting}
+              onClick={handleConfirmSubmitProof}
+              className={buttonClasses("primary", "text-xs disabled:opacity-50")}
+            >
+              {submitting ? "Submitting..." : "Confirm & Submit Payment"}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={pendingModalOpen} onClose={() => setPendingModalOpen(false)} title="Payment Proof Submitted">
         <div className="space-y-3 text-sm text-chalk/85">

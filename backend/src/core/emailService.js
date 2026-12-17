@@ -196,3 +196,73 @@ export async function sendRoundStageEmail({ to, teamName, teamCode, stageStatus 
 
   return sendMail({ to, subject, text, html });
 }
+
+/**
+ * Notify existing team members when a new member joins the team.
+ * @param {{ to: string, teamName: string, teamCode: string, memberName: string, memberEmail?: string, memberCount: number }} params
+ */
+export async function sendTeamMemberJoinedEmail({
+  to,
+  teamName,
+  teamCode,
+  memberName,
+  memberEmail = '',
+  memberCount,
+}) {
+  const displayMember = memberName || memberEmail || 'A participant';
+  const subject = `Moriarty Hackathon — ${displayMember} joined ${teamName}`;
+  const text = `${displayMember}${memberEmail ? ` (${memberEmail})` : ''} has joined your team "${teamName}" (${teamCode}). Your team now has ${memberCount} member(s). Remember that team changes are allowed only until payment is submitted.`;
+  const html = wrapEmailHtml(
+    'New Teammate Joined',
+    `<p><strong>${escapeHtml(displayMember)}</strong>${memberEmail ? ` (${escapeHtml(memberEmail)})` : ''} has joined your team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>).</p>
+     <p>Your team now has <strong>${escapeHtml(memberCount)}</strong> member(s).</p>
+     <p style="font-size:13px;color:#9a948a;">Team members can join or leave freely until payment is submitted.</p>`
+  );
+
+  return sendMail({ to, subject, text, html });
+}
+
+/**
+ * Notify remaining team members when a teammate leaves or is removed from the team.
+ * @param {{ to: string, teamName: string, teamCode: string, memberName: string, memberEmail?: string, removedByLeader?: boolean, remainingCount: number }} params
+ */
+export async function sendTeamMemberLeftEmail({
+  to,
+  teamName,
+  teamCode,
+  memberName,
+  memberEmail = '',
+  removedByLeader = false,
+  remainingCount,
+}) {
+  const displayMember = memberName || memberEmail || 'A teammate';
+  const verb = removedByLeader ? 'was removed from' : 'has left';
+  const subject = `Moriarty Hackathon — ${displayMember} left ${teamName}`;
+  const text = `${displayMember}${memberEmail ? ` (${memberEmail})` : ''} ${verb} your team "${teamName}" (${teamCode}). Your team now has ${remainingCount} member(s). You can invite another teammate using your join code before submitting payment.`;
+  const html = wrapEmailHtml(
+    removedByLeader ? 'Team Member Removed' : 'Teammate Left Team',
+    `<p><strong>${escapeHtml(displayMember)}</strong>${memberEmail ? ` (${escapeHtml(memberEmail)})` : ''} ${escapeHtml(verb)} team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>).</p>
+     <p>Your team now has <strong>${escapeHtml(remainingCount)}</strong> member(s).</p>
+     <p style="font-size:13px;color:#9a948a;">You can invite another member using your team join code before submitting payment.</p>`
+  );
+
+  return sendMail({ to, subject, text, html });
+}
+
+/**
+ * Notify all former team members when the team leader leaves and disbands (stashes) the team.
+ * @param {{ to: string, teamName: string, teamCode: string, leaderName: string }} params
+ */
+export async function sendTeamDisbandedEmail({ to, teamName, teamCode, leaderName }) {
+  const displayLeader = leaderName || 'The team leader';
+  const subject = `Moriarty Hackathon — Team "${teamName}" Disbanded`;
+  const text = `${displayLeader} has left team "${teamName}" (${teamCode}), so the team has been disbanded. Your account is still active — log in to your dashboard to join another team or create a new one before payment.`;
+  const html = wrapEmailHtml(
+    'Your Team Was Disbanded',
+    `<p><strong>${escapeHtml(displayLeader)}</strong> has left team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>).</p>
+     <p>Because the team leader left before payment, the team has been disbanded and all members have been unassigned.</p>
+     <p>Your profile is intact — log in to your dashboard to <strong>join another team</strong> with a join code or <strong>create a new team</strong>.</p>`
+  );
+
+  return sendMail({ to, subject, text, html });
+}
