@@ -8,12 +8,27 @@ import { api } from "@/lib/apiClient";
 import { useBootstrap } from "@/context/BootstrapContext";
 
 const PAGE_SIZE = 8;
+const ALL_CATEGORY = { id: "ALL", label: "All" };
+
+function normalizeCategory(cat) {
+  if (!cat) return null;
+  if (typeof cat === "string") {
+    const trimmed = cat.trim();
+    return trimmed ? { id: trimmed, label: trimmed } : null;
+  }
+  if (typeof cat === "object") {
+    const id = String(cat.id ?? cat.label ?? cat.title ?? "").trim();
+    const label = String(cat.label ?? cat.title ?? cat.name ?? cat.id ?? "").trim();
+    return id ? { id, label: label || id } : null;
+  }
+  return null;
+}
 
 export default function FaqPage() {
   const { faqs: fallbackFaqs } = useBootstrap();
   const [items, setItems] = useState([]);
-  const [categories, setCategories] = useState(["All"]);
-  const [category, setCategory] = useState("All");
+  const [categories, setCategories] = useState([ALL_CATEGORY]);
+  const [category, setCategory] = useState("ALL");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -28,7 +43,8 @@ export default function FaqPage() {
         entry.questions.forEach((q, qi) =>
           list.push({
             id: q.id || `${idx}-${qi}`,
-            category: entry.category || entry.title || "General",
+            categoryId: entry.id || entry.category || entry.title || "General",
+            categoryLabel: entry.label || entry.category || entry.title || "General",
             question: q.question || q.q,
             answer: q.answer || q.a,
           })
@@ -36,7 +52,8 @@ export default function FaqPage() {
       } else {
         list.push({
           id: entry.id || `faq-${idx}`,
-          category: entry.category || "General",
+          categoryId: entry.categoryId || entry.category || "General",
+          categoryLabel: entry.categoryLabel || entry.category || "General",
           question: entry.question || entry.q,
           answer: entry.answer || entry.a,
         });
@@ -53,8 +70,8 @@ export default function FaqPage() {
         query: {
           page,
           limit: PAGE_SIZE,
-          category: category === "All" ? "" : category,
-          search: search.trim(),
+          category: category === "ALL" ? "" : category,
+          q: search.trim(),
         },
         skipAuthRedirect: true,
       })
@@ -62,17 +79,23 @@ export default function FaqPage() {
         if (cancelled) return;
         const rows = res?.items || res?.faqs || (Array.isArray(res) ? res : []);
         setItems(rows);
-        setTotalPages(Math.max(1, res?.totalPages || res?.total_pages || 1));
+        setTotalPages(Math.max(1, res?.meta?.totalPages || res?.totalPages || res?.total_pages || 1));
         if (Array.isArray(res?.categories) && res.categories.length > 0) {
-          setCategories(["All", ...res.categories]);
+          const normalized = res.categories.map(normalizeCategory).filter(Boolean);
+          setCategories([ALL_CATEGORY, ...normalized]);
         }
       })
       .catch(() => {
         if (cancelled) return;
-        const cats = Array.from(new Set(flattenedFallback.map((f) => f.category)));
-        setCategories(["All", ...cats]);
+        const catMap = new Map();
+        flattenedFallback.forEach((f) => {
+          if (f.categoryId && !catMap.has(f.categoryId)) {
+            catMap.set(f.categoryId, { id: f.categoryId, label: f.categoryLabel || f.categoryId });
+          }
+        });
+        setCategories([ALL_CATEGORY, ...Array.from(catMap.values())]);
         const filtered = flattenedFallback.filter((f) => {
-          if (category !== "All" && f.category !== category) return false;
+          if (category !== "ALL" && f.categoryId !== category && f.categoryLabel !== category) return false;
           if (search.trim()) {
             const q = search.toLowerCase();
             return (
@@ -108,19 +131,19 @@ export default function FaqPage() {
             <div className="flex flex-wrap gap-2">
               {categories.map((cat) => (
                 <button
-                  key={cat}
+                  key={cat.id}
                   type="button"
                   onClick={() => {
-                    setCategory(cat);
+                    setCategory(cat.id);
                     setPage(1);
                   }}
                   className={`rounded-sm border px-3 py-1.5 font-display text-xs transition ${
-                    category === cat
+                    category === cat.id
                       ? "border-evidence bg-evidence text-chalk"
                       : "border-chalk/15 bg-board text-muted hover:text-chalk"
                   }`}
                 >
-                  {cat}
+                  {cat.label}
                 </button>
               ))}
             </div>
@@ -150,6 +173,11 @@ export default function FaqPage() {
             <div className="space-y-3">
               {items.map((item) => {
                 const isOpen = openId === item.id;
+                const categoryBadge =
+                  item.categoryLabel ||
+                  item.categoryTitle ||
+                  (typeof item.category === "string" ? item.category : item.category?.label || item.category?.title) ||
+                  item.categoryId;
                 return (
                   <div
                     key={item.id}
@@ -162,9 +190,9 @@ export default function FaqPage() {
                       className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
                     >
                       <div>
-                        {item.category && (
+                        {categoryBadge && (
                           <span className="block font-display text-[10px] uppercase tracking-widest text-tape">
-                            {item.category}
+                            {categoryBadge}
                           </span>
                         )}
                         <span className="mt-0.5 block font-display text-base text-chalk">

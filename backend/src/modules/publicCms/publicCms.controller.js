@@ -30,7 +30,8 @@ export async function handleGetFaqs(req, res) {
   const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
   const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 50) : 10;
   const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
-  const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const rawSearch = req.query.q ?? req.query.search;
+  const search = typeof rawSearch === 'string' ? rawSearch.trim() : '';
 
   const { data, meta } = await getPublicFaqs({ page, limit, category, search });
   return sendOk(res, data, meta);

@@ -7,6 +7,16 @@ import { buttonClasses } from "@/components/ui/buttonStyles";
 
 const EMPTY = { categoryId: "", question: "", answer: "" };
 
+function toCategorySlug(label) {
+  const slug = String(label || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 40);
+  return slug.length >= 2 ? slug : `cat_${Date.now().toString(36)}`;
+}
+
 export default function FaqsPanel() {
   const toast = useToast();
   const { refresh } = useBootstrap();
@@ -41,14 +51,17 @@ export default function FaqsPanel() {
 
   const handleAddCategory = async (e) => {
     e.preventDefault();
-    const name = newCategoryName.trim();
-    if (!name) return;
+    const label = newCategoryName.trim();
+    if (!label) return;
+    const id = toCategorySlug(label);
     try {
       const created = await api.post("/admin/faq-categories", {
-        name,
+        id,
+        label,
+        title: label,
         sortOrder: categories.length + 1,
       });
-      toast.success(`Category "${name}" added.`);
+      toast.success(`Category "${label}" added.`);
       setNewCategoryName("");
       if (created?.id) {
         setForm((prev) => ({ ...prev, categoryId: String(created.id) }));
@@ -61,7 +74,7 @@ export default function FaqsPanel() {
 
   const handleDeleteCategory = async (id) => {
     try {
-      await api.delete(`/admin/faq-categories/${id}`);
+      await api.delete(`/admin/faq-categories/${encodeURIComponent(id)}`);
       toast.success("Category deleted.");
       await Promise.all([load(), refresh?.()]);
     } catch (err) {
@@ -76,7 +89,7 @@ export default function FaqsPanel() {
     }
     try {
       await api.post("/admin/faqs", {
-        categoryId: Number(form.categoryId),
+        categoryId: String(form.categoryId).trim(),
         question: form.question.trim(),
         answer: form.answer.trim(),
       });
@@ -98,7 +111,9 @@ export default function FaqsPanel() {
     }
   };
 
-  const categoryNameById = Object.fromEntries(categories.map((c) => [String(c.id), c.name]));
+  const categoryNameById = Object.fromEntries(
+    categories.map((c) => [String(c.id), c.label || c.title || c.name || String(c.id)])
+  );
 
   return (
     <div className="space-y-6">
@@ -125,7 +140,7 @@ export default function FaqsPanel() {
                 key={c.id}
                 className="inline-flex items-center gap-1.5 rounded-sm border border-chalk/15 bg-board px-2.5 py-1 text-xs text-chalk"
               >
-                {c.name}
+                {c.label || c.title || c.name || c.id}
                 <button
                   type="button"
                   title="Delete category"
@@ -151,7 +166,7 @@ export default function FaqsPanel() {
             <option value="">Select Category *</option>
             {categories.map((c) => (
               <option key={c.id} value={String(c.id)}>
-                {c.name}
+                {c.label || c.title || c.name || c.id}
               </option>
             ))}
           </select>
@@ -181,7 +196,7 @@ export default function FaqsPanel() {
           <div key={f.id} className="flex items-start justify-between gap-4 rounded-sm border border-chalk/15 bg-ink p-3.5">
             <div>
               <span className="font-display text-[10px] uppercase text-tape">
-                {f.categoryName || f.category || categoryNameById[String(f.categoryId)] || "General"}
+                {f.categoryLabel || f.categoryTitle || f.categoryName || f.category || categoryNameById[String(f.categoryId)] || "General"}
               </span>
               <p className="text-sm font-medium text-chalk">{f.question}</p>
             </div>
