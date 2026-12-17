@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Trash, Upload, Pencil, Link2Off, ExternalLink } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import { uploadImageWebP } from "@/lib/cloudinaryUpload";
-import { SPONSOR_TIERS } from "@/lib/constants";
+import { useAuth } from "@/context/AuthContext";
+import SponsorTierManager from "./SponsorTierManager";
 import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { validateOptionalSocial, validateRequired } from "@/lib/validation";
 import { useBootstrap } from "@/context/BootstrapContext";
@@ -13,7 +14,8 @@ const EMPTY = { name: "", tier: "GOLD", websiteUrl: "", logoUrl: "" };
 
 export default function SponsorsPanel() {
   const toast = useToast();
-  const { refresh } = useBootstrap();
+  const { refresh, sponsorTiers: tiers = [] } = useBootstrap();
+  const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState(null);
@@ -61,7 +63,7 @@ export default function SponsorsPanel() {
     setErrors({});
     const payload = {
       name: form.name.trim(),
-      tier: form.tier,
+      tier: tiers.some((t) => t.key === form.tier) ? form.tier : tiers[0]?.key,
       websiteUrl: form.websiteUrl.trim() || null,
       logoUrl: form.logoUrl || null,
     };
@@ -127,6 +129,17 @@ export default function SponsorsPanel() {
         </p>
       </div>
 
+      {user?.role === "SUPER_ADMIN" && (
+        <SponsorTierManager
+          tiers={tiers}
+          items={items}
+          onChange={async () => {
+            await refresh();
+            await load();
+          }}
+        />
+      )}
+
       <form noValidate onSubmit={handleSubmit} className="grid gap-3 rounded-sm border border-chalk/15 bg-ink p-5 sm:grid-cols-2">
         <div>
           <input
@@ -146,7 +159,7 @@ export default function SponsorsPanel() {
           onChange={(e) => setForm({ ...form, tier: e.target.value })}
           className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
         >
-          {SPONSOR_TIERS.map((t) => (
+          {tiers.map((t) => (
             <option key={t.key} value={t.key}>
               {t.key === "COMMUNITY_PARTNER" ? "Community Partner (Institution / Org)" : t.label}
             </option>

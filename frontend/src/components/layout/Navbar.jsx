@@ -11,10 +11,12 @@ const NAV_LINKS = [
   { to: "/notices", label: "Notices" },
   { to: "/#timeline", label: "Timeline", anchor: "#timeline" },
   { to: "/#prizes", label: "Prizes", anchor: "#prizes" },
+  { to: "/#swags", label: "Swags", anchor: "#swags" },
   { to: "/#sponsors", label: "Sponsors", anchor: "#sponsors" },
-  { to: "/#community-partners", label: "Community Partners", anchor: "#community-partners" },
   { to: "/gallery", label: "Gallery" },
+  { to: "/faq", label: "FAQ" },
   { to: "/terms", label: "Terms" },
+  { to: "/#contact", label: "Contact", anchor: "#contact" },
 ];
 
 export default function Navbar() {

@@ -65,6 +65,7 @@ export const SUPER_ADMIN_SECTIONS = [
   { key: "payment_settings", label: "Payment Settings & QRs", short: "Payment Settings" },
   { key: "user_profiles", label: "User Profiles & Payments", short: "User Profiles" },
   { key: "judge_control", label: "Judge Docs, Scores & Rounds", short: "Judging & Rounds" },
+  { key: "swags", label: "Swags", short: "Swags" },
   { key: "sections_audit", label: "Landing Sections & Audit Logs", short: "Sections & Audit" },
 ];
 

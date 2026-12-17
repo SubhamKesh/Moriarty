@@ -1,0 +1,72 @@
+.swag-stage {
+  --w: min(58vw, 300px);
+  max-width: calc(var(--w) * 1.56);
+  margin-inline: auto;
+  position: relative;
+  height: calc(var(--w) * 1.35);
+  overflow: hidden;
+  padding-top: 14px;
+}
+.swag-card {
+  --x: 0;
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  margin: 0;
+  width: var(--w);
+  height: calc(var(--w) * 1.28);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--color-ink);
+  border: 2px solid var(--color-evidence);
+  transform: translateX(calc(-50% + var(--x)));
+  transition: transform 0.45s cubic-bezier(0.65, 0, 0.35, 1), width 0.45s, height 0.45s, top 0.45s, opacity 0.45s;
+  animation: swag-in 0.45s;
+}
+.swag-card img {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--w);
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  transform: translateX(-50%);
+}
+.swag-card[data-pos="-1"], .swag-card[data-pos="1"] {
+  width: calc(var(--w) * 0.2);
+  height: calc(var(--w) * 0.88);
+  top: calc(14px + var(--w) * 0.2);
+  background: var(--color-evidence);
+}
+.swag-card[data-pos="-1"] img, .swag-card[data-pos="1"] img { opacity: 0.35; }
+.swag-card[data-pos="-1"] { --x: calc(var(--w) * -0.66); }
+.swag-card[data-pos="1"] { --x: calc(var(--w) * 0.66); }
+.swag-card[data-pos="-2"], .swag-card[data-pos="2"] {
+  width: 0;
+  height: calc(var(--w) * 0.6);
+  top: calc(14px + var(--w) * 0.34);
+  opacity: 0;
+}
+.swag-card[data-pos="-2"] { --x: calc(var(--w) * -0.9); }
+.swag-card[data-pos="2"] { --x: calc(var(--w) * 0.9); }
+/* Hover or keyboard focus: the swags lift slightly (translate keeps the slide transform intact) */
+.swag-card { translate: 0 0; }
+.swag-stage:hover .swag-card, .swag-stage:focus-visible .swag-card {
+  translate: 0 -12px;
+  box-shadow: 0 18px 30px -12px rgb(193 18 31 / 0.6);
+}
+.swag-card { transition-property: transform, translate, width, height, top, opacity, box-shadow; }
+.swag-soon {
+  margin: 0 auto;
+  width: fit-content;
+  padding: 1rem 2.5rem;
+  border: 3px double var(--color-evidence);
+  color: var(--color-evidence-glow);
+  font-size: 1.75rem;
+  rotate: -4deg;
+}
+@keyframes swag-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .swag-card { transition: none; animation: none; }
+}

@@ -10,7 +10,10 @@ import UserProfilesPanel from "./panels/UserProfilesPanel";
 import JudgeControlPanel from "./panels/JudgeControlPanel";
 import SectionsAuditPanel from "./panels/SectionsAuditPanel";
 
+import SwagsPanel from "./panels/SwagsPanel";
+
 const SUPER_PANEL_MAP = {
+  swags: SwagsPanel,
   staff_management: StaffManagementPanel,
   payment_settings: PaymentSettingsPanel,
   user_profiles: UserProfilesPanel,

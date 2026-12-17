@@ -41,6 +41,15 @@ const METALLIC_TIERS = [
   },
 ];
 
+const CRIMSON_TIER = {
+  plateBg: "linear-gradient(135deg, #3d070b 0%, #8f1d22 50%, #2a0508 100%)",
+  borderColor: "#c8b183",
+  textColor: "#f4f1ea",
+  subTextColor: "#e5cb85",
+  rivetBg: "radial-gradient(circle at 35% 35%, #fff7d6, #7a5512)",
+  glow: "hover:shadow-[0_20px_45px_-12px_rgba(193,18,31,0.55)]",
+};
+
 function PlateRivets({ rivetBg }) {
   const cls = "pointer-events-none absolute size-2.5 rounded-full shadow-[inset_0_1px_1px_rgba(255,255,255,0.6),0_1px_2px_rgba(0,0,0,0.6)]";
   return (
@@ -177,13 +186,20 @@ function CommunityPartnerCard({ partner }) {
 }
 
 export default function Sponsors() {
-  const { sponsors } = useBootstrap();
+  const { sponsors, sponsorTiers = [], loading } = useBootstrap();
   const list = sponsors || [];
 
-  const sponsorGroups = METALLIC_TIERS.map((tier) => ({
-    ...tier,
-    items: list.filter((s) => String(s.tier || "").toUpperCase() === tier.key),
-  })).filter((g) => g.items.length > 0);
+  // Built-in tiers keep their metal; sections added later get a crimson plate
+  const sponsorGroups = sponsorTiers
+    .filter((t) => t.key !== "COMMUNITY_PARTNER")
+    .map((t) => {
+      const style = METALLIC_TIERS.find((m) => m.key === t.key) || {
+        ...CRIMSON_TIER,
+        badge: t.label.toUpperCase(),
+      };
+      return { ...style, key: t.key, title: t.label, items: list.filter((s) => s.tier === t.key) };
+    })
+    .filter((g) => g.items.length > 0);
 
   const communityPartners = list.filter(
     (s) => String(s.tier || "COMMUNITY_PARTNER").toUpperCase() === "COMMUNITY_PARTNER"
@@ -206,7 +222,12 @@ export default function Sponsors() {
           <h2 className="mt-5 font-serif text-[clamp(3rem,8vw,5.5rem)] leading-[0.95] tracking-tight text-[#ece3d6]">
             Sponsors
           </h2>
-          <p className="mt-5 max-w-2xl font-sans text-base leading-relaxed text-[#ece3d6]/65">
+          {!loading && list.length === 0 && (
+            <p className="mx-auto mt-14 w-fit -rotate-3 border-[3px] border-double border-[#8f1d22] px-10 py-4 font-display text-3xl text-[#e5cb85]">
+              Coming soon
+            </p>
+          )}
+          <p hidden={list.length === 0} className="mt-5 max-w-2xl font-sans text-base leading-relaxed text-[#ece3d6]/65">
             Engraved in honour of the industry leaders powering Moriarty Hackathon. Click any plaque to visit their website.
           </p>
 
@@ -234,7 +255,7 @@ export default function Sponsors() {
 
           {/* Separate Community Partners Section (Institutions & Organisations, NOT Sponsors) */}
           {communityPartners.length > 0 && (
-            <div id="community-partners" className="mt-20 scroll-mt-24 border-t border-[#c8b183]/20 pt-16">
+            <div className="mt-20 border-t border-[#c8b183]/20 pt-16">
               <div className="flex items-center gap-4">
                 <span aria-hidden className="h-px w-10 bg-[#c8b183]/60" />
                 <span className="font-display text-xs uppercase tracking-[0.28em] text-[#c8b183]">
