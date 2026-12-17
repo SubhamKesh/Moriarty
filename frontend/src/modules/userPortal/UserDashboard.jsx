@@ -1,8 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Copy, Check, CreditCard, FileUp, Users, UserMinus, ShieldCheck } from "lucide-react";
+import {
+  Copy,
+  Check,
+  CreditCard,
+  FileUp,
+  Users,
+  UserMinus,
+  ShieldCheck,
+  LogOut,
+  TriangleAlert,
+  UserPlus,
+  PlusCircle,
+} from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
+import Modal from "@/components/ui/Modal";
 import { api } from "@/lib/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/Toast";
@@ -10,17 +23,31 @@ import { TEAM_STAGES } from "@/lib/constants";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
 export default function UserDashboard() {
-  const { user } = useAuth();
+  const { user, refreshAuth } = useAuth();
   const toast = useToast();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+
+  // Leave / disband team state
+  const [leaveModalOpen, setLeaveModalOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  // Join / create team state when user is stashed or not in a team
+  const [joinCode, setJoinCode] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [newTeamName, setNewTeamName] = useState("");
+  const [newTeamTrack, setNewTeamTrack] = useState(user?.selectedTrack || "SOFTWARE");
+  const [creating, setCreating] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get("/user/dashboard");
       setData(res);
+      if (res?.user?.selectedTrack) {
+        setNewTeamTrack(res.user.selectedTrack);
+      }
     } catch (err) {
       toast.error(err.message || "Could not load dashboard.");
     } finally {
@@ -37,8 +64,12 @@ export default function UserDashboard() {
   const memberCount = members.length || 1;
   const isSolo = memberCount === 1;
   const isLeader = Boolean(team?.isLeader ?? (team?.leaderId === user?.id));
-  const isRosterLocked = Boolean(team?.isRosterLocked || team?.is_roster_locked);
   const paymentStatus = String(team?.paymentStatus || team?.payment_status || "UNPAID").toUpperCase();
+  const isPaymentSubmittedOrPaid =
+    paymentStatus === "PENDING_VERIFICATION" ||
+    paymentStatus === "APPROVED" ||
+    paymentStatus === "VERIFIED";
+  const isRosterLocked = Boolean(team?.isRosterLocked || team?.is_roster_locked || isPaymentSubmittedOrPaid);
   const isPaidVerified = paymentStatus === "APPROVED" || paymentStatus === "VERIFIED";
   const stage = String(team?.stage || team?.round_stage || "ONBOARDING").toUpperCase();
 
@@ -47,14 +78,81 @@ export default function UserDashboard() {
     TEAM_STAGES.findIndex((s) => s.key === stage)
   );
 
-  const handleKickOrLeave = async (memberId) => {
+  const handleKickMember = async (memberId, memberName) => {
     if (isRosterLocked) return;
+    if (!window.confirm(`Remove ${memberName || "this member"} from your team?`)) return;
     try {
       await api.post(`/teams/members/${memberId}/remove`, {});
-      toast.success("Roster updated.");
-      loadDashboard();
+      toast.success("Member removed and team notified by email.");
+      await Promise.all([loadDashboard(), refreshAuth?.()]);
     } catch (err) {
       toast.error(err.message || "Could not update team roster.");
+    }
+  };
+
+  const handleLeaveTeam = async () => {
+    if (isRosterLocked) return;
+    setLeaving(true);
+    try {
+      const res = await api.post("/user/team/leave", {});
+      setLeaveModalOpen(false);
+      if (res?.disbanded) {
+        toast.success(
+          res.stashedMemberCount > 0
+            ? `Team disbanded. ${res.stashedMemberCount} teammate(s) were unassigned and notified by email.`
+            : "Team disbanded. You can now join or create a new team."
+        );
+      } else {
+        toast.success("You have left the team. Your former teammates were notified by email.");
+      }
+      await Promise.all([loadDashboard(), refreshAuth?.()]);
+    } catch (err) {
+      toast.error(err.message || "Could not leave team.");
+    } finally {
+      setLeaving(false);
+    }
+  };
+
+  const handleJoinTeam = async (e) => {
+    e.preventDefault();
+    const cleaned = joinCode.trim().toUpperCase();
+    if (!/^[A-Z0-9]{8}$/.test(cleaned)) {
+      toast.error("Please enter a valid 8-character team join code.");
+      return;
+    }
+    setJoining(true);
+    try {
+      await api.post("/user/team/join", { teamCode: cleaned });
+      toast.success("Joined team! Your teammates have been notified by email.");
+      setJoinCode("");
+      await Promise.all([loadDashboard(), refreshAuth?.()]);
+    } catch (err) {
+      toast.error(err.message || "Could not join team.");
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  const handleCreateTeam = async (e) => {
+    e.preventDefault();
+    const trimmed = newTeamName.trim();
+    if (trimmed.length < 2) {
+      toast.error("Team name must be at least 2 characters.");
+      return;
+    }
+    setCreating(true);
+    try {
+      await api.post("/user/team/create", {
+        teamName: trimmed,
+        track: newTeamTrack,
+      });
+      toast.success(`Team "${trimmed}" created!`);
+      setNewTeamName("");
+      await Promise.all([loadDashboard(), refreshAuth?.()]);
+    } catch (err) {
+      toast.error(err.message || "Could not create team.");
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -66,7 +164,11 @@ export default function UserDashboard() {
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="font-display text-xs uppercase tracking-[0.25em] text-tape">
-                {isSolo ? "Solo Participant Dashboard" : "Team Dashboard"}
+                {!team
+                  ? "Unassigned Participant"
+                  : isSolo
+                    ? "Solo Participant Dashboard"
+                    : "Team Dashboard"}
               </p>
               <h1 className="mt-1 font-display text-3xl text-chalk">
                 {team?.name || user?.fullName || "Your Investigation Hub"}
@@ -81,6 +183,84 @@ export default function UserDashboard() {
 
           {loading ? (
             <p className="py-12 text-center font-display text-sm text-muted">Loading dashboard...</p>
+          ) : !team ? (
+            <div className="space-y-6">
+              <div className="rounded-sm border border-tape/40 bg-board p-6">
+                <div className="flex items-start gap-3">
+                  <TriangleAlert className="mt-0.5 size-5 shrink-0 text-tape" />
+                  <div>
+                    <h2 className="font-display text-lg text-chalk">You Are Not Currently in a Team</h2>
+                    <p className="mt-1 text-sm text-muted">
+                      You can join an existing unpaid team with an 8-character join code, or create a new team below. You can freely leave or switch teams until payment is submitted.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-6 md:grid-cols-2">
+                <form
+                  onSubmit={handleJoinTeam}
+                  className="space-y-4 rounded-sm border border-[#c8b183]/25 bg-board p-6"
+                >
+                  <h3 className="flex items-center gap-2 font-display text-lg text-chalk">
+                    <UserPlus className="size-5 text-tape" /> Join Existing Team
+                  </h3>
+                  <p className="text-xs text-muted">
+                    Enter the 8-character join code shared by a team leader (must match your track or be an unpaid team).
+                  </p>
+                  <input
+                    type="text"
+                    maxLength={8}
+                    value={joinCode}
+                    onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. X8KQ4L5W"
+                    className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 font-display text-sm uppercase tracking-widest text-chalk focus:border-tape focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={joining}
+                    className={buttonClasses("primary", "w-full text-xs disabled:opacity-60")}
+                  >
+                    {joining ? "Joining..." : "Join Team"}
+                  </button>
+                </form>
+
+                <form
+                  onSubmit={handleCreateTeam}
+                  className="space-y-4 rounded-sm border border-[#c8b183]/25 bg-board p-6"
+                >
+                  <h3 className="flex items-center gap-2 font-display text-lg text-chalk">
+                    <PlusCircle className="size-5 text-tape" /> Create New Team
+                  </h3>
+                  <p className="text-xs text-muted">
+                    Start a new team as Team Leader and share your generated join code with teammates.
+                  </p>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={newTeamName}
+                    onChange={(e) => setNewTeamName(e.target.value)}
+                    placeholder="Team Name"
+                    className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
+                  />
+                  <select
+                    value={newTeamTrack}
+                    onChange={(e) => setNewTeamTrack(e.target.value)}
+                    className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
+                  >
+                    <option value="SOFTWARE">SOFTWARE Track</option>
+                    <option value="HARDWARE">HARDWARE Track</option>
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={creating}
+                    className={buttonClasses("ghost", "w-full text-xs disabled:opacity-60")}
+                  >
+                    {creating ? "Creating..." : "Create Team"}
+                  </button>
+                </form>
+              </div>
+            </div>
           ) : (
             <div className="space-y-6">
               {/* Stage Stepper */}
@@ -90,14 +270,14 @@ export default function UserDashboard() {
                 </h2>
                 <ol className="mt-4 grid gap-3 sm:grid-cols-4">
                   {TEAM_STAGES.slice(0, 4).map((s, idx) => {
-                    const reached = idx <= currentStageIndex && stage !== "NOT_SELECTED";
-                    const label =
-                      idx === 3 && stage === "NOT_SELECTED" ? "Not Selected" : s.label;
+                    const isNotSelected = stage === "NOT_SELECTED" || stage === "SECOND_ROUND_NOT_SELECTED";
+                    const reached = idx <= currentStageIndex && !isNotSelected;
+                    const label = idx === 3 && isNotSelected ? "Not Selected" : s.label;
                     return (
                       <li
                         key={s.key}
                         className={`rounded-sm border px-3.5 py-3 text-xs ${
-                          stage === "NOT_SELECTED" && idx === 3
+                          isNotSelected && idx === 3
                             ? "border-evidence bg-evidence/20 text-evidence-glow"
                             : reached
                               ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-300"
@@ -128,7 +308,7 @@ export default function UserDashboard() {
                       {isPaidVerified
                         ? "Your payment has been verified. You are fully registered!"
                         : isLeader
-                          ? "Scan your team-size UPI QR code and submit payment proof to lock your registration."
+                          ? "Scan your team-size UPI QR code and submit payment proof to lock your registration. Payments are non-refundable."
                           : "Your team leader handles payment for the entire team. Check live payment status anytime."}
                     </p>
                   </div>
@@ -171,28 +351,40 @@ export default function UserDashboard() {
 
               {/* Team Roster */}
               <div className="rounded-sm border border-[#c8b183]/25 bg-board p-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="flex items-center gap-2 font-display text-lg text-chalk">
                     <Users className="size-5 text-tape" />
                     {isSolo ? "Participant Profile" : `Team Roster (${memberCount}/5)`}
                   </h2>
-                  {team?.code && !isRosterLocked && memberCount < 5 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(team.code);
-                        setCopied(true);
-                        window.setTimeout(() => setCopied(false), 2000);
-                      }}
-                      className="inline-flex items-center gap-2 rounded-sm border border-tape/40 bg-ink px-3 py-1.5 font-display text-xs text-tape"
-                    >
-                      Join Code: {team.code}
-                      {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                    </button>
-                  )}
-                  {isRosterLocked && (
-                    <span className="text-xs text-muted">Roster locked after payment submission</span>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {team?.code && !isRosterLocked && memberCount < 5 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(team.code);
+                          setCopied(true);
+                          window.setTimeout(() => setCopied(false), 2000);
+                        }}
+                        className="inline-flex items-center gap-2 rounded-sm border border-tape/40 bg-ink px-3 py-1.5 font-display text-xs text-tape"
+                      >
+                        Join Code: {team.code}
+                        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                      </button>
+                    )}
+                    {!isRosterLocked && (
+                      <button
+                        type="button"
+                        onClick={() => setLeaveModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 rounded-sm border border-evidence/50 bg-evidence/15 px-3 py-1.5 font-display text-xs text-evidence-glow hover:bg-evidence/25"
+                      >
+                        <LogOut className="size-3.5" />
+                        {isLeader ? "Leave & Disband Team" : "Leave Team"}
+                      </button>
+                    )}
+                    {isRosterLocked && (
+                      <span className="text-xs text-muted">Roster locked after payment submission</span>
+                    )}
+                  </div>
                 </div>
 
                 <ul className="mt-5 divide-y divide-chalk/10">
@@ -226,7 +418,7 @@ export default function UserDashboard() {
                       {!isRosterLocked && isLeader && !m.isLeader && (
                         <button
                           type="button"
-                          onClick={() => handleKickOrLeave(m.id)}
+                          onClick={() => handleKickMember(m.id, m.fullName || m.email)}
                           className="inline-flex items-center gap-1 text-xs text-evidence-glow hover:underline"
                         >
                           <UserMinus className="size-3.5" /> Remove
@@ -240,6 +432,55 @@ export default function UserDashboard() {
           )}
         </Container>
       </main>
+
+      <Modal
+        open={leaveModalOpen}
+        onClose={() => !leaving && setLeaveModalOpen(false)}
+        title={isLeader ? "Leave & Disband Team?" : "Leave Team?"}
+      >
+        <div className="space-y-4 text-sm text-chalk/85">
+          {isLeader ? (
+            <>
+              <div className="flex items-start gap-2.5 rounded-sm border border-evidence/50 bg-[#240b0d] p-3.5 text-xs text-chalk">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-evidence-glow" />
+                <p>
+                  Because you are the <strong>Team Leader</strong>, leaving will{" "}
+                  <strong>disband "{team?.name}"</strong> and unassign{" "}
+                  {memberCount > 1
+                    ? `all ${memberCount - 1} other team member(s)`
+                    : "your solo team"}
+                  .
+                </p>
+              </div>
+              <p className="text-xs text-muted">
+                All teammates will be notified by email and can immediately join another team or create a new one from their dashboard.
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-muted">
+              Are you sure you want to leave <strong className="text-chalk">{team?.name}</strong>? Your teammates will be notified by email, and you will be able to join another team or create your own before payment.
+            </p>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              disabled={leaving}
+              onClick={() => setLeaveModalOpen(false)}
+              className={buttonClasses("ghost", "text-xs")}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={leaving}
+              onClick={handleLeaveTeam}
+              className="rounded-sm border border-evidence bg-evidence px-4 py-2 font-display text-xs uppercase tracking-wider text-chalk hover:opacity-90 disabled:opacity-60"
+            >
+              {leaving ? "Leaving..." : isLeader ? "Confirm Disband & Leave" : "Confirm Leave"}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }
