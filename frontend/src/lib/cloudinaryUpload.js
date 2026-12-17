@@ -53,7 +53,12 @@ async function requestSignature({ scope = "user", purpose, fileName, contentType
     mimeType: contentType,
     fileSizeBytes: sizeBytes,
   };
-  const primary = scope === "admin" ? "/admin/uploads/sign" : "/user/uploads/sign";
+  const primary =
+    scope === "superadmin"
+      ? "/superadmin/uploads/sign"
+      : scope === "admin"
+      ? "/admin/uploads/sign"
+      : "/user/uploads/sign";
   try {
     return await api.post(primary, payload);
   } catch (err) {
@@ -71,27 +76,27 @@ function postToCloudinary(signData, file, onProgress) {
     `https://api.cloudinary.com/v1_1/${signData.cloudName || signData.cloud_name}/${signData.resourceType || signData.resource_type || "auto"}/upload`;
 
   const formData = new FormData();
-    formData.append("file", file);
+  formData.append("file", file);
 
-    const signedParams = signData.params || signData.uploadParams || {};
-    const fields = {
-      api_key: signData.apiKey || signData.api_key,
-      timestamp: signData.timestamp ?? signedParams.timestamp,
-      signature: signData.signature,
-      folder: signData.folder ?? signedParams.folder,
-      public_id: signData.publicId || signData.public_id || signedParams.public_id,
-      upload_preset: signData.uploadPreset || signData.upload_preset || signedParams.upload_preset,
-      format: signData.format ?? signedParams.format,
-      quality: signData.quality ?? signedParams.quality,
-      transformation: signData.transformation ?? signedParams.transformation,
-      ...signedParams,
-    };
+  const signedParams = signData.params || signData.uploadParams || {};
+  const fields = {
+    api_key: signData.apiKey || signData.api_key,
+    timestamp: signData.timestamp ?? signedParams.timestamp,
+    signature: signData.signature,
+    folder: signData.folder ?? signedParams.folder,
+    public_id: signData.publicId || signData.public_id || signedParams.public_id,
+    upload_preset: signData.uploadPreset || signData.upload_preset || signedParams.upload_preset,
+    format: signData.format ?? signedParams.format,
+    quality: signData.quality ?? signedParams.quality,
+    transformation: signData.transformation ?? signedParams.transformation,
+    ...signedParams,
+  };
 
-    for (const [key, value] of Object.entries(fields)) {
-      if (value !== undefined && value !== null && value !== "") {
-        formData.append(key, String(value));
-      }
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined && value !== null && value !== "") {
+      formData.append(key, String(value));
     }
+  }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", uploadUrl);
@@ -150,7 +155,7 @@ export async function uploadPaymentQrPng(file, { track, teamSize, onProgress } =
     throw new Error("Payment QR PNG must be 1 MB or smaller.");
   }
   const signData = await requestSignature({
-    scope: "admin",
+    scope: "superadmin",
     purpose: "payment_qr",
     fileName: `${track}_${teamSize}_qr.png`,
     contentType: "image/png",
@@ -183,7 +188,7 @@ export async function uploadPptFile(file, { declaredPageCount, onProgress } = {}
   return postToCloudinary(signData, file, onProgress);
 }
 
-export async function uploadPdfDocument(file, { scope = "admin", purpose = "brochure_pdf", onProgress } = {}) {
+export async function uploadPdfDocument(file, { scope = "admin", purpose = "site_document", onProgress } = {}) {
   if (!file) throw new Error("Please select a PDF file.");
   const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
   if (!isPdf) throw new Error("Only PDF (.pdf) documents are allowed.");

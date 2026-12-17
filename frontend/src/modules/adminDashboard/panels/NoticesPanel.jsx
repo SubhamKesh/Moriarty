@@ -5,11 +5,11 @@ import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
-const EMPTY = { type: "GENERAL", title: "", summary: "", themeId: "", externalUrl: "" };
+const EMPTY = { noticeType: "GENERAL", title: "", bodyText: "", themeId: "", externalDocUrl: "" };
 
 export default function NoticesPanel() {
   const toast = useToast();
-  const { themes } = useBootstrap();
+  const { themes, refresh } = useBootstrap();
   const [items, setItems] = useState([]);
   const [form, setForm] = useState(EMPTY);
 
@@ -29,10 +29,16 @@ export default function NoticesPanel() {
   const handleAdd = async (e) => {
     e.preventDefault();
     try {
-      await api.post("/admin/notices", form);
+      await api.post("/admin/notices", {
+        noticeType: form.noticeType,
+        title: form.title.trim(),
+        bodyText: form.bodyText.trim(),
+        themeId: form.themeId ? Number(form.themeId) : null,
+        externalDocUrl: form.externalDocUrl.trim() || null,
+      });
       toast.success("Notice published.");
       setForm(EMPTY);
-      load();
+      await Promise.all([load(), refresh?.()]);
     } catch (err) {
       toast.error(err.message);
     }
@@ -42,7 +48,7 @@ export default function NoticesPanel() {
     try {
       await api.delete(`/admin/notices/${id}`);
       toast.success("Notice deleted.");
-      load();
+      await Promise.all([load(), refresh?.()]);
     } catch (err) {
       toast.error(err.message);
     }
@@ -53,8 +59,8 @@ export default function NoticesPanel() {
       <h2 className="font-display text-2xl text-chalk">Notices & Problem Statements</h2>
       <form onSubmit={handleAdd} className="grid gap-3 rounded-sm border border-chalk/15 bg-ink p-5 sm:grid-cols-2">
         <select
-          value={form.type}
-          onChange={(e) => setForm({ ...form, type: e.target.value })}
+          value={form.noticeType}
+          onChange={(e) => setForm({ ...form, noticeType: e.target.value })}
           className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
         >
           <option value="GENERAL">General Notice</option>
@@ -80,15 +86,16 @@ export default function NoticesPanel() {
         />
         <input
           placeholder="External Google Doc / Sheet URL (optional)"
-          value={form.externalUrl}
-          onChange={(e) => setForm({ ...form, externalUrl: e.target.value })}
+          value={form.externalDocUrl}
+          onChange={(e) => setForm({ ...form, externalDocUrl: e.target.value })}
           className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk sm:col-span-2"
         />
         <textarea
+          required
           rows={2}
-          placeholder="Short description / summary"
-          value={form.summary}
-          onChange={(e) => setForm({ ...form, summary: e.target.value })}
+          placeholder="Short description / summary *"
+          value={form.bodyText}
+          onChange={(e) => setForm({ ...form, bodyText: e.target.value })}
           className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk sm:col-span-2"
         />
         <button type="submit" className={buttonClasses("primary", "text-xs sm:col-span-2")}>
@@ -100,7 +107,7 @@ export default function NoticesPanel() {
         {items.map((n) => (
           <div key={n.id} className="flex items-center justify-between rounded-sm border border-chalk/15 bg-ink p-4">
             <div>
-              <span className="font-display text-[10px] uppercase text-tape">{n.type}</span>
+              <span className="font-display text-[10px] uppercase text-tape">{n.noticeType || n.type}</span>
               <p className="text-sm font-medium text-chalk">{n.title}</p>
             </div>
             <button type="button" onClick={() => handleDelete(n.id)} className="text-evidence-glow">

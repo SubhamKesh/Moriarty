@@ -5,6 +5,8 @@ import NoticesPanel from "./NoticesPanel";
 import ThemesPanel from "./ThemesPanel";
 import PrizesPanel from "./PrizesPanel";
 import TimelinePanel from "./TimelinePanel";
+import GalleryPanel from "./GalleryPanel";
+import SponsorsPanel from "./SponsorsPanel";
 import FaqsPanel from "./FaqsPanel";
 import TermsPanel from "./TermsPanel";
 import HowToReachPanel from "./HowToReachPanel";
@@ -18,6 +20,8 @@ export const ADMIN_PANEL_MAP = {
   themes: ThemesPanel,
   prizes: PrizesPanel,
   timeline: TimelinePanel,
+  gallery: GalleryPanel,
+  sponsors: SponsorsPanel,
   faqs: FaqsPanel,
   terms: TermsPanel,
   how_to_reach: HowToReachPanel,

@@ -19,6 +19,7 @@ import {
 } from './superAdmin.payments.js';
 import { handleGetUserDetail, handleListUsers } from './superAdmin.users.js';
 import {
+  handleBulkAdvanceRounds,
   handleCreateJudgeReference,
   handleDeleteJudgeReference,
   handleGetPptScores,
@@ -66,6 +67,7 @@ export function registerSuperAdminModule(router) {
   router.delete('/api/v1/superadmin/judge-references/:id', requireAuth, requireCsrf, sa, handleDeleteJudgeReference);
   router.get('/api/v1/superadmin/ppt-scores', requireAuth, sa, handleGetPptScores);
   router.patch('/api/v1/superadmin/teams/:teamId/stage', requireAuth, requireCsrf, sa, handleUpdateTeamStage);
+  router.post('/api/v1/superadmin/rounds/advance', requireAuth, requireCsrf, sa, handleBulkAdvanceRounds);
 
   // 5. Platform Control & Audit Logs
   router.get('/api/v1/superadmin/sections', requireAuth, sa, handleListSections);

@@ -1,6 +1,6 @@
 import { query, withTransaction } from '../../core/db.js';
 import { AppError, readJsonBody, sendOk } from '../../core/http.js';
-import { logAdminAudit, parsePagination } from '../adminCms/adminCms.helpers.js';
+import { logAdminAudit, parseJsonField, parsePagination } from '../adminCms/adminCms.helpers.js';
 
 export async function handleListSections(req, res) {
   const rows = await query(`SELECT * FROM site_sections ORDER BY sort_order ASC, section_key ASC`);
@@ -12,7 +12,9 @@ export async function handleListSections(req, res) {
       displayName: r.display_name,
       label: r.display_name,
       isVisible: Boolean(r.is_visible),
+      visible: Boolean(r.is_visible),
       sortOrder: r.sort_order,
+      order: r.sort_order,
       updatedAt: r.updated_at,
     }))
   );
@@ -29,12 +31,15 @@ export async function handleUpdateSections(req, res) {
     for (let i = 0; i < list.length; i += 1) {
       const s = list[i];
       const key = String(s.sectionKey ?? s.section_key ?? s.key ?? '').trim();
-      const isVisible = Boolean(s.isVisible ?? s.is_visible ?? true);
+      const rawVis = s.isVisible ?? s.is_visible ?? s.visible;
+      const isVisible = rawVis === undefined ? true : Boolean(rawVis);
       const sortOrder = Number.isInteger(s.sortOrder)
         ? s.sortOrder
         : Number.isInteger(s.sort_order)
           ? s.sort_order
-          : i;
+          : Number.isInteger(s.order)
+            ? s.order
+            : i + 1;
 
       if (!key) {
         throw new AppError('VALIDATION_ERROR', 'Each section requires sectionKey.', 400);
@@ -82,14 +87,31 @@ export async function handleListAuditLogs(req, res) {
   }
 
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const safeLimit = Math.max(1, Math.floor(limit));
+  const safeOffset = Math.max(0, Math.floor(offset));
   const [countRows, rows] = await Promise.all([
     query(`SELECT COUNT(*) AS total FROM audit_logs ${whereSql}`, params),
     query(
-      `SELECT * FROM audit_logs ${whereSql} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
+      `SELECT * FROM audit_logs ${whereSql} ORDER BY created_at DESC, id DESC LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+      params
     ),
   ]);
 
+  const mapped = rows.map((r) => ({
+    id: r.id,
+    actorId: r.actor_id,
+    actorEmail: r.actor_email,
+    actorRole: r.actor_role,
+    sectionKey: r.section_key,
+    action: r.action,
+    entityId: r.entity_id,
+    target: r.entity_id ? `${r.section_key} #${r.entity_id}` : r.section_key,
+    beforeSnapshot: parseJsonField(r.before_snapshot, null),
+    afterSnapshot: parseJsonField(r.after_snapshot, null),
+    ipAddress: r.ip_address,
+    createdAt: r.created_at,
+  }));
+
   const total = Number(countRows[0]?.total || 0);
-  return sendOk(res, rows, { page, limit, total, totalPages: Math.ceil(total / limit) });
+  return sendOk(res, mapped, { page, limit, total, totalPages: Math.ceil(total / limit) });
 }

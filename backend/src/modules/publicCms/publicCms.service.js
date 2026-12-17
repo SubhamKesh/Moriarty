@@ -113,7 +113,7 @@ export async function getPublicBootstrap() {
        ORDER BY sort_order ASC, id ASC`
     ),
     query(
-      `SELECT id, title, caption, image_url, sort_order
+      `SELECT id, media_type, title, caption, image_url, youtube_url, thumbnail_url, sort_order
        FROM gallery_items
        WHERE is_visible = 1
        ORDER BY sort_order ASC, id ASC`
@@ -247,9 +247,12 @@ export async function getPublicBootstrap() {
     sponsors,
     gallery: galleryRows.map((row) => ({
       id: row.id,
+      mediaType: row.media_type || (row.youtube_url ? 'VIDEO' : 'PHOTO'),
       title: row.title,
       caption: row.caption,
       imageUrl: row.image_url,
+      youtubeUrl: row.youtube_url || null,
+      thumbnailUrl: row.thumbnail_url || row.image_url || null,
       sortOrder: row.sort_order,
     })),
     howToReach,
@@ -277,6 +280,9 @@ export async function getPublicFaqs({ page, limit, category, search }) {
 
   const whereSql = whereClauses.join(' AND ');
 
+  const safeLimit = Math.max(1, Math.floor(Number(limit) || 10));
+  const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
+
   const [countRows, itemRows, categoryRows] = await Promise.all([
     query(`SELECT COUNT(*) AS total FROM faqs f WHERE ${whereSql}`, params),
     query(
@@ -286,8 +292,8 @@ export async function getPublicFaqs({ page, limit, category, search }) {
        INNER JOIN faq_categories c ON c.id = f.category_id
        WHERE ${whereSql}
        ORDER BY c.sort_order ASC, f.sort_order ASC, f.id ASC
-       LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
+       LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+      params
     ),
     query(
       `SELECT id, label, title, sort_order
@@ -441,4 +447,25 @@ export async function lookupTeamByCode(teamCode) {
     isRosterLocked,
     isFull: memberCount >= maxSize,
   };
+}
+/**
+ * GET /api/v1/public/gallery
+ */
+export async function getPublicGallery() {
+  const rows = await query(
+    `SELECT id, media_type, title, caption, image_url, youtube_url, thumbnail_url, sort_order
+     FROM gallery_items
+     WHERE is_visible = 1
+     ORDER BY sort_order ASC, id ASC`
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    mediaType: row.media_type || (row.youtube_url ? 'VIDEO' : 'PHOTO'),
+    title: row.title,
+    caption: row.caption,
+    imageUrl: row.image_url,
+    youtubeUrl: row.youtube_url || null,
+    thumbnailUrl: row.thumbnail_url || row.image_url || null,
+    sortOrder: row.sort_order,
+  }));
 }

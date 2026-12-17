@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Upload, Download, Trash } from "lucide-react";
+import { Upload, Download, Trash, ExternalLink } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import { uploadPdfDocument } from "@/lib/cloudinaryUpload";
 import { downloadCsv } from "@/lib/textFormat";
@@ -17,17 +17,17 @@ export default function JudgeControlPanel() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [selectedIds, setSelectedIds] = useState([]);
-  const [roundModal, setRoundModal] = useState(null); // "SECOND_ROUND_SELECTED" | "NOT_SELECTED"
+  const [roundModal, setRoundModal] = useState(null); // "SECOND_ROUND_SELECTED" | "SECOND_ROUND_NOT_SELECTED"
 
   const load = useCallback(async () => {
     try {
       const [rRes, sRes] = await Promise.all([
-        api.get("/superadmin/judge-references").catch(() => []),
-        api.get("/superadmin/ppt-scores", { query: { page, limit: 25 } }).catch(() => ({})),
+        api.get("/superadmin/judge-references"),
+        api.get("/superadmin/ppt-scores", { query: { page, limit: 25 } }),
       ]);
       setRefs(rRes?.items || (Array.isArray(rRes) ? rRes : []));
       setScores(sRes?.items || (Array.isArray(sRes) ? sRes : []));
-      setTotalPages(Math.max(1, sRes?.totalPages || 1));
+      setTotalPages(Math.max(1, sRes?.totalPages || sRes?.meta?.totalPages || 1));
     } catch (err) {
       toast.error(err.message);
     }
@@ -40,7 +40,7 @@ export default function JudgeControlPanel() {
   const handleUploadRef = async (file) => {
     if (!file) return;
     try {
-      const up = await uploadPdfDocument(file, { scope: "admin", purpose: "judge_reference" });
+      const up = await uploadPdfDocument(file, { scope: "superadmin", purpose: "judge_reference" });
       setRefUrl(up.url);
       toast.success("Reference PDF uploaded.");
     } catch (err) {
@@ -52,10 +52,23 @@ export default function JudgeControlPanel() {
     e.preventDefault();
     if (!refTitle.trim() || !refUrl) return toast.error("Provide a title and upload a PDF.");
     try {
-      await api.post("/superadmin/judge-references", { title: refTitle.trim(), fileUrl: refUrl });
+      await api.post("/superadmin/judge-references", {
+        title: refTitle.trim(),
+        resourceUrl: refUrl,
+      });
       toast.success("Judge reference added.");
       setRefTitle("");
       setRefUrl("");
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const deleteReference = async (id) => {
+    try {
+      await api.delete(`/superadmin/judge-references/${id}`);
+      toast.success("Judge reference deleted.");
       load();
     } catch (err) {
       toast.error(err.message);
@@ -116,21 +129,28 @@ export default function JudgeControlPanel() {
 
       {refs.length > 0 && (
         <div className="space-y-2">
-          {refs.map((r) => (
-            <div key={r.id} className="flex items-center justify-between rounded-sm border border-chalk/15 bg-ink px-4 py-2.5 text-sm">
-              <span>{r.title}</span>
-              <button
-                type="button"
-                onClick={async () => {
-                  await api.delete(`/superadmin/judge-references/${r.id}`);
-                  load();
-                }}
-                className="text-evidence-glow"
-              >
-                <Trash className="size-4" />
-              </button>
-            </div>
-          ))}
+          {refs.map((r) => {
+            const url = r.resourceUrl || r.fileUrl;
+            return (
+              <div key={r.id} className="flex items-center justify-between rounded-sm border border-chalk/15 bg-ink px-4 py-2.5 text-sm">
+                <div className="flex items-center gap-3">
+                  <span>{r.title}</span>
+                  {url && (
+                    <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-tape hover:underline">
+                      Open PDF <ExternalLink className="size-3" />
+                    </a>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => deleteReference(r.id)}
+                  className="text-evidence-glow"
+                >
+                  <Trash className="size-4" />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -148,7 +168,7 @@ export default function JudgeControlPanel() {
             <button
               type="button"
               disabled={selectedIds.length === 0}
-              onClick={() => setRoundModal("NOT_SELECTED")}
+              onClick={() => setRoundModal("SECOND_ROUND_NOT_SELECTED")}
               className={buttonClasses("ghost", "text-xs disabled:opacity-40")}
             >
               Mark Not Selected ({selectedIds.length})
@@ -188,7 +208,17 @@ export default function JudgeControlPanel() {
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-medium text-chalk">{s.teamName}</p>
-                      <p className="text-muted">{s.teamCode} · {s.track}</p>
+                      <p className="text-muted">
+                        {s.teamCode} · {s.track}
+                        {s.pptFileUrl && (
+                          <>
+                            {" · "}
+                            <a href={s.pptFileUrl} target="_blank" rel="noreferrer" className="text-tape hover:underline">
+                              PPT
+                            </a>
+                          </>
+                        )}
+                      </p>
                     </td>
                     <td className="px-4 py-3 font-display text-sm text-tape">{s.avgScore ?? "—"}</td>
                     <td className="px-4 py-3 text-muted">{s.judgesCount ?? 0}</td>

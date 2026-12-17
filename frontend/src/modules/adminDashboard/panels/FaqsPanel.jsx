@@ -1,20 +1,35 @@
 import { useCallback, useEffect, useState } from "react";
-import { Trash } from "lucide-react";
+import { Plus, Trash } from "lucide-react";
 import { api } from "@/lib/apiClient";
+import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
-const EMPTY = { category: "General", question: "", answer: "" };
+const EMPTY = { categoryId: "", question: "", answer: "" };
 
 export default function FaqsPanel() {
   const toast = useToast();
+  const { refresh } = useBootstrap();
+  const [categories, setCategories] = useState([]);
+  const [newCategoryName, setNewCategoryName] = useState("");
   const [items, setItems] = useState([]);
   const [form, setForm] = useState(EMPTY);
 
   const load = useCallback(async () => {
     try {
-      const res = await api.get("/admin/faqs");
-      setItems(res?.items || (Array.isArray(res) ? res : []));
+      const [catRes, faqRes] = await Promise.all([
+        api.get("/admin/faq-categories"),
+        api.get("/admin/faqs"),
+      ]);
+      const catList = catRes?.items || (Array.isArray(catRes) ? catRes : []);
+      setCategories(catList);
+      setItems(faqRes?.items || (Array.isArray(faqRes) ? faqRes : []));
+      setForm((prev) => {
+        if (!prev.categoryId && catList.length > 0) {
+          return { ...prev, categoryId: String(catList[0].id) };
+        }
+        return prev;
+      });
     } catch (err) {
       toast.error(err.message);
     }
@@ -24,30 +39,122 @@ export default function FaqsPanel() {
     load();
   }, [load]);
 
-  const handleAdd = async (e) => {
+  const handleAddCategory = async (e) => {
     e.preventDefault();
+    const name = newCategoryName.trim();
+    if (!name) return;
     try {
-      await api.post("/admin/faqs", form);
-      toast.success("FAQ saved.");
-      setForm(EMPTY);
-      load();
+      const created = await api.post("/admin/faq-categories", {
+        name,
+        sortOrder: categories.length + 1,
+      });
+      toast.success(`Category "${name}" added.`);
+      setNewCategoryName("");
+      if (created?.id) {
+        setForm((prev) => ({ ...prev, categoryId: String(created.id) }));
+      }
+      await Promise.all([load(), refresh?.()]);
     } catch (err) {
       toast.error(err.message);
     }
   };
 
+  const handleDeleteCategory = async (id) => {
+    try {
+      await api.delete(`/admin/faq-categories/${id}`);
+      toast.success("Category deleted.");
+      await Promise.all([load(), refresh?.()]);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    if (!form.categoryId) {
+      return toast.error("Please create and select an FAQ category first.");
+    }
+    try {
+      await api.post("/admin/faqs", {
+        categoryId: Number(form.categoryId),
+        question: form.question.trim(),
+        answer: form.answer.trim(),
+      });
+      toast.success("FAQ saved.");
+      setForm((prev) => ({ ...EMPTY, categoryId: prev.categoryId }));
+      await Promise.all([load(), refresh?.()]);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const handleDeleteFaq = async (id) => {
+    try {
+      await api.delete(`/admin/faqs/${id}`);
+      toast.success("FAQ deleted.");
+      await Promise.all([load(), refresh?.()]);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const categoryNameById = Object.fromEntries(categories.map((c) => [String(c.id), c.name]));
+
   return (
     <div className="space-y-6">
       <h2 className="font-display text-2xl text-chalk">FAQs & Categories (/faq)</h2>
-      <form onSubmit={handleAdd} className="space-y-3 rounded-sm border border-chalk/15 bg-ink p-5">
-        <div className="grid gap-3 sm:grid-cols-2">
+
+      <div className="space-y-3 rounded-sm border border-chalk/15 bg-ink p-5">
+        <p className="font-display text-xs uppercase text-tape">FAQ Categories</p>
+        <form onSubmit={handleAddCategory} className="flex flex-wrap gap-2">
           <input
             required
-            placeholder="Category (e.g. Registration, Payments)"
-            value={form.category}
-            onChange={(e) => setForm({ ...form, category: e.target.value })}
-            className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+            placeholder="New Category Name (e.g. Registration, Payments)"
+            value={newCategoryName}
+            onChange={(e) => setNewCategoryName(e.target.value)}
+            className="flex-1 min-w-[200px] rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
           />
+          <button type="submit" className={buttonClasses("ghost", "gap-1 text-xs")}>
+            <Plus className="size-3.5" /> Add Category
+          </button>
+        </form>
+        {categories.length > 0 && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {categories.map((c) => (
+              <span
+                key={c.id}
+                className="inline-flex items-center gap-1.5 rounded-sm border border-chalk/15 bg-board px-2.5 py-1 text-xs text-chalk"
+              >
+                {c.name}
+                <button
+                  type="button"
+                  title="Delete category"
+                  onClick={() => handleDeleteCategory(c.id)}
+                  className="text-evidence-glow hover:opacity-80"
+                >
+                  <Trash className="size-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <form onSubmit={handleAdd} className="space-y-3 rounded-sm border border-chalk/15 bg-ink p-5">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <select
+            required
+            value={form.categoryId}
+            onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+            className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+          >
+            <option value="">Select Category *</option>
+            {categories.map((c) => (
+              <option key={c.id} value={String(c.id)}>
+                {c.name}
+              </option>
+            ))}
+          </select>
           <input
             required
             placeholder="Question *"
@@ -73,15 +180,14 @@ export default function FaqsPanel() {
         {items.map((f) => (
           <div key={f.id} className="flex items-start justify-between gap-4 rounded-sm border border-chalk/15 bg-ink p-3.5">
             <div>
-              <span className="font-display text-[10px] uppercase text-tape">{f.category}</span>
+              <span className="font-display text-[10px] uppercase text-tape">
+                {f.categoryName || f.category || categoryNameById[String(f.categoryId)] || "General"}
+              </span>
               <p className="text-sm font-medium text-chalk">{f.question}</p>
             </div>
             <button
               type="button"
-              onClick={async () => {
-                await api.delete(`/admin/faqs/${f.id}`);
-                load();
-              }}
+              onClick={() => handleDeleteFaq(f.id)}
               className="text-evidence-glow"
             >
               <Trash className="size-4" />

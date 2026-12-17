@@ -34,7 +34,7 @@ export const TEAM_STAGES = [
   { key: "REGISTERED", label: "Fully Registered" },
   { key: "FIRST_ROUND", label: "First Round (PPT Judging)" },
   { key: "SECOND_ROUND_SELECTED", label: "Second Round Selected" },
-  { key: "NOT_SELECTED", label: "Not Selected" },
+  { key: "SECOND_ROUND_NOT_SELECTED", label: "Not Selected" },
 ];
 
 export const NOTICE_TYPES = [
@@ -52,6 +52,8 @@ export const MODULAR_ADMIN_SECTIONS = [
   { key: "themes", label: "Hackathon Themes", short: "Themes" },
   { key: "prizes", label: "Prize Pool", short: "Prizes" },
   { key: "timeline", label: "Event Timeline", short: "Timeline" },
+  { key: "gallery", label: "Event Photo & Video Gallery", short: "Gallery" },
+  { key: "sponsors", label: "Sponsors & Community Partners", short: "Sponsors" },
   { key: "faqs", label: "FAQs & Categories", short: "FAQs" },
   { key: "terms", label: "Terms & Conditions", short: "Terms" },
   { key: "how_to_reach", label: "How to Reach College", short: "How to Reach" },
@@ -63,8 +65,6 @@ export const SUPER_ADMIN_SECTIONS = [
   { key: "payment_settings", label: "Payment Settings & QRs", short: "Payment Settings" },
   { key: "user_profiles", label: "User Profiles & Payments", short: "User Profiles" },
   { key: "judge_control", label: "Judge Docs, Scores & Rounds", short: "Judging & Rounds" },
-  { key: "gallery", label: "Event Photo & Video Gallery", short: "Gallery" },
-  { key: "sponsors", label: "Sponsors & Community Partners", short: "Sponsors & Partners" },
   { key: "sections_audit", label: "Landing Sections & Audit Logs", short: "Sections & Audit" },
 ];
 

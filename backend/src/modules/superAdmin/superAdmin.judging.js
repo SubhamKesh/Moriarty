@@ -11,14 +11,75 @@ import {
 
 const ROUND_STAGE_TARGETS = new Set(['SECOND_ROUND_SELECTED', 'SECOND_ROUND_NOT_SELECTED']);
 
+function normalizeStageStatus(raw) {
+  const value = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  if (value === 'NOT_SELECTED') return 'SECOND_ROUND_NOT_SELECTED';
+  return value;
+}
+
+function mapJudgeRef(r) {
+  return {
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    resourceUrl: r.resource_url,
+    fileUrl: r.resource_url,
+    resourceAssetId: r.resource_asset_id,
+    sortOrder: r.sort_order,
+    isVisible: Boolean(r.is_visible),
+    createdAt: r.created_at,
+  };
+}
+
+function mapPptScore(r) {
+  return {
+    id: r.submission_id,
+    submissionId: r.submission_id,
+    teamId: r.team_id,
+    fileUrl: r.file_url,
+    originalFilename: r.original_filename,
+    declaredPageCount: r.declared_page_count,
+    submittedAt: r.submitted_at,
+    teamCode: r.team_code,
+    teamName: r.team_name,
+    track: r.track,
+    stageStatus: r.stage_status,
+    roundStage: r.stage_status,
+    judgesCount: Number(r.judge_count || 0),
+    judgeCount: Number(r.judge_count || 0),
+    avgScore: r.avg_score !== null && r.avg_score !== undefined ? Number(r.avg_score) : null,
+    totalScore: r.total_score !== null && r.total_score !== undefined ? Number(r.total_score) : null,
+  };
+}
+
+function dispatchStageEmailAsync(teamId, { recipients, teamName, teamCode, stageStatus }) {
+  if (!recipients.length) return;
+  Promise.resolve()
+    .then(() =>
+      sendRoundStageEmail({
+        to: recipients.join(', '),
+        teamName,
+        teamCode,
+        stageStatus,
+      })
+    )
+    .then((result) =>
+      query(
+        `UPDATE teams SET last_status_email_status = ?, last_status_email_sent_at = IF(? = 'SENT', UTC_TIMESTAMP(), last_status_email_sent_at) WHERE id = ?`,
+        [result.sent ? 'SENT' : 'FAILED', result.sent ? 'SENT' : 'FAILED', teamId]
+      )
+    )
+    .catch(() => query(`UPDATE teams SET last_status_email_status = 'FAILED' WHERE id = ?`, [teamId]));
+}
+
 export async function handleListJudgeReferences(req, res) {
   const rows = await query(`SELECT * FROM judge_references ORDER BY sort_order ASC, id ASC`);
-  return sendOk(res, rows);
+  return sendOk(res, rows.map(mapJudgeRef));
 }
 
 export async function handleCreateJudgeReference(req, res) {
   const b = await readJsonBody(req);
-  const resourceUrl = assertOptionalHttpUrl(b.resourceUrl, 'resourceUrl');
+  const resourceUrl = assertOptionalHttpUrl(b.resourceUrl ?? b.fileUrl, 'resourceUrl');
   if (!b.title?.trim() || !resourceUrl) {
     throw new AppError('VALIDATION_ERROR', 'title and resourceUrl are required.', 400);
   }
@@ -46,6 +107,8 @@ export async function handleUpdateJudgeReference(req, res) {
   if (!existing.length) throw new AppError('NOT_FOUND', 'Judge reference not found.', 404);
   const prev = existing[0];
 
+  const rawUrl = b.resourceUrl !== undefined ? b.resourceUrl : b.fileUrl;
+
   await withTransaction(async (conn) => {
     await conn.execute(
       `UPDATE judge_references
@@ -54,7 +117,7 @@ export async function handleUpdateJudgeReference(req, res) {
       [
         b.title?.trim() || prev.title,
         b.description !== undefined ? b.description : prev.description,
-        b.resourceUrl !== undefined ? assertOptionalHttpUrl(b.resourceUrl, 'resourceUrl') : prev.resource_url,
+        rawUrl !== undefined ? assertOptionalHttpUrl(rawUrl, 'resourceUrl') : prev.resource_url,
         b.resourceAssetId !== undefined ? b.resourceAssetId : prev.resource_asset_id,
         Number.isInteger(b.sortOrder) ? b.sortOrder : prev.sort_order,
         b.isVisible !== undefined ? (b.isVisible ? 1 : 0) : prev.is_visible,
@@ -91,7 +154,7 @@ export async function handleGetPptScores(req, res) {
     FROM ppt_submissions p
     INNER JOIN teams t ON t.id = p.team_id
     LEFT JOIN judge_scores js ON js.submission_id = p.id
-    GROUP BY p.id
+    GROUP BY p.id, t.id
     ORDER BY avg_score DESC, p.submitted_at ASC
   `;
 
@@ -115,19 +178,21 @@ export async function handleGetPptScores(req, res) {
   }
 
   const { page, limit, offset } = parsePagination(req.query, 25, 100);
+  const safeLimit = Math.max(1, Math.floor(limit));
+  const safeOffset = Math.max(0, Math.floor(offset));
   const [countRows, rows] = await Promise.all([
     query(`SELECT COUNT(*) AS total FROM ppt_submissions`),
-    query(`${baseSql} LIMIT ? OFFSET ?`, [limit, offset]),
+    query(`${baseSql} LIMIT ${safeLimit} OFFSET ${safeOffset}`),
   ]);
 
   const total = Number(countRows[0]?.total || 0);
-  return sendOk(res, rows, { page, limit, total, totalPages: Math.ceil(total / limit) });
+  return sendOk(res, rows.map(mapPptScore), { page, limit, total, totalPages: Math.ceil(total / limit) });
 }
 
 export async function handleUpdateTeamStage(req, res) {
   const teamId = parsePositiveInt(req.params.teamId, 'teamId');
   const b = await readJsonBody(req);
-  const stageStatus = typeof b.stageStatus === 'string' ? b.stageStatus.trim().toUpperCase() : '';
+  const stageStatus = normalizeStageStatus(b.stageStatus ?? b.roundStage);
 
   if (!ROUND_STAGE_TARGETS.has(stageStatus)) {
     throw new AppError('VALIDATION_ERROR', 'stageStatus must be SECOND_ROUND_SELECTED or SECOND_ROUND_NOT_SELECTED.', 400);
@@ -156,24 +221,65 @@ export async function handleUpdateTeamStage(req, res) {
     };
   });
 
-  if (emailContext.recipients.length > 0) {
-    Promise.resolve()
-      .then(() =>
-        sendRoundStageEmail({
-          to: emailContext.recipients.join(', '),
-          teamName: emailContext.teamName,
-          teamCode: emailContext.teamCode,
-          stageStatus: emailContext.stageStatus,
-        })
-      )
-      .then((result) =>
-        query(
-          `UPDATE teams SET last_status_email_status = ?, last_status_email_sent_at = IF(? = 'SENT', UTC_TIMESTAMP(), last_status_email_sent_at) WHERE id = ?`,
-          [result.sent ? 'SENT' : 'FAILED', result.sent ? 'SENT' : 'FAILED', teamId]
-        )
-      )
-      .catch(() => query(`UPDATE teams SET last_status_email_status = 'FAILED' WHERE id = ?`, [teamId]));
+  if (b.notifyByEmail !== false) {
+    dispatchStageEmailAsync(teamId, emailContext);
   }
 
   return sendOk(res, { teamId, stageStatus });
+}
+
+export async function handleBulkAdvanceRounds(req, res) {
+  const b = await readJsonBody(req);
+  const stageStatus = normalizeStageStatus(b.stageStatus ?? b.roundStage);
+  if (!ROUND_STAGE_TARGETS.has(stageStatus)) {
+    throw new AppError('VALIDATION_ERROR', 'stageStatus must be SECOND_ROUND_SELECTED or SECOND_ROUND_NOT_SELECTED.', 400);
+  }
+  if (!Array.isArray(b.teamIds) || b.teamIds.length === 0) {
+    throw new AppError('VALIDATION_ERROR', 'teamIds must be a non-empty array of team IDs.', 400);
+  }
+
+  const uniqueTeamIds = [...new Set(b.teamIds.map((id) => parsePositiveInt(id, 'teamIds[]')))];
+  const notifyByEmail = b.notifyByEmail !== false;
+
+  const emailBatch = await withTransaction(async (conn) => {
+    const contexts = [];
+    for (const teamId of uniqueTeamIds) {
+      const [rows] = await conn.execute(`SELECT * FROM teams WHERE id = ? FOR UPDATE`, [teamId]);
+      if (!rows.length) {
+        throw new AppError('NOT_FOUND', `Team #${teamId} not found.`, 404);
+      }
+      const team = rows[0];
+      await conn.execute(`UPDATE teams SET stage_status = ? WHERE id = ?`, [stageStatus, teamId]);
+      await logAdminAudit(conn, req, {
+        sectionKey: 'registrations',
+        action: 'UPDATE_TEAM_STAGE',
+        entityId: teamId,
+        beforeSnapshot: { stageStatus: team.stage_status },
+        afterSnapshot: { stageStatus },
+      });
+
+      const [members] = await conn.execute(`SELECT email FROM users WHERE team_id = ?`, [teamId]);
+      contexts.push({
+        teamId,
+        recipients: members.map((m) => m.email),
+        teamName: team.team_name,
+        teamCode: team.team_code,
+        stageStatus,
+      });
+    }
+    return contexts;
+  });
+
+  if (notifyByEmail) {
+    for (const ctx of emailBatch) {
+      dispatchStageEmailAsync(ctx.teamId, ctx);
+    }
+  }
+
+  return sendOk(res, {
+    updatedCount: uniqueTeamIds.length,
+    teamIds: uniqueTeamIds,
+    stageStatus,
+    emailsQueued: notifyByEmail ? emailBatch.filter((c) => c.recipients.length > 0).length : 0,
+  });
 }
