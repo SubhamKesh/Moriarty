@@ -4,7 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { AuthProvider } from "@/context/AuthContext";
 import { BootstrapProvider } from "@/context/BootstrapContext";
 import { ToastProvider } from "@/components/ui/Toast";
-import { RequireRole, RedirectIfAuthenticated } from "@/components/RouteGuards";
+import { RequireAuth, RequireRole, RedirectIfAuthenticated } from "@/components/RouteGuards";
 import { ROLES } from "@/lib/constants";
 
 import Landing from "@/pages/Landing";
@@ -19,6 +19,7 @@ const ChapterOrganisersPage = lazy(() => import("@/modules/public/ChapterOrganis
 const LoginPage = lazy(() => import("@/modules/auth/LoginPage"));
 const RegisterPage = lazy(() => import("@/modules/auth/RegisterPage"));
 const ForgotPasswordPage = lazy(() => import("@/modules/auth/ForgotPasswordPage"));
+const ChangePasswordPage = lazy(() => import("@/modules/auth/ChangePasswordPage"));
 
 const OnboardingWizard = lazy(() => import("@/modules/userPortal/OnboardingWizard"));
 const UserDashboard = lazy(() => import("@/modules/userPortal/UserDashboard"));
@@ -224,6 +225,15 @@ export default function App() {
                       <RequireRole allowedRoles={[ROLES.USER]}>
                         <SubmitPptPage />
                       </RequireRole>
+                    }
+                  />
+
+                  <Route
+                    path="/change-password"
+                    element={
+                      <RequireAuth>
+                        <ChangePasswordPage />
+                      </RequireAuth>
                     }
                   />
 
