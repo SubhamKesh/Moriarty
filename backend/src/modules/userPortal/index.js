@@ -696,11 +696,16 @@ async function handleCompleteOnboarding(req, res) {
     const finalCollege = collegeName || uRows[0].college_name;
     const finalTrack = track || uRows[0].selected_track;
 
+    // Empty strings are converted to NULL in JS (not via NULLIF(?, '') in SQL) so the
+    // statement never compares a bound parameter with a string literal; that comparison
+    // raised "Illegal mix of collations" when connection and literal collations differed.
+    const orNull = (v) => (typeof v === 'string' && v.trim() !== '' ? v : null);
+
     await conn.execute(
       `UPDATE users
-       SET full_name = COALESCE(NULLIF(?, ''), full_name),
-           college_name = COALESCE(NULLIF(?, ''), college_name),
-           phone = COALESCE(NULLIF(?, ''), phone),
+       SET full_name = COALESCE(?, full_name),
+           college_name = COALESCE(?, college_name),
+           phone = COALESCE(?, phone),
            selected_track = COALESCE(?, selected_track),
            profile_image_url = COALESCE(?, profile_image_url),
            socials_json = COALESCE(?, socials_json),
@@ -710,10 +715,10 @@ async function handleCompleteOnboarding(req, res) {
            onboarding_step = 'DASHBOARD'
        WHERE id = ?`,
       [
-        finalName || '',
-        finalCollege || '',
-        phone || '',
-        finalTrack,
+        orNull(finalName),
+        orNull(finalCollege),
+        orNull(phone),
+        finalTrack || null,
         profileImageUrl || null,
         socialsJson,
         whatsappJoined ? 1 : 0,

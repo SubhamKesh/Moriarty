@@ -8,3 +8,6 @@ The token is stored in `sessions.csrf_token`. Requests must send it in `X-CSRF-T
 - COOKIE_SECURE=true (default is false), COOKIE_SAME_SITE=Lax.
 - CORS_ALLOWED_ORIGINS=https://moriarty.gcettb.in (no trailing slash).
 - Frontend VITE_API_BASE_URL must point to the deployed API's /api/v1.
+
+## DB connection collation (2026-12-18)
+mysql2 pool uses `charset: 'UTF8MB4_UNICODE_CI'` to match the schema (all migrations use utf8mb4_unicode_ci). Avoid `NULLIF(?, '')`-style param-vs-literal string comparisons in SQL; normalise in JS instead.

@@ -12,7 +12,10 @@ const dbConfig = {
   queueLimit: Number(process.env.DB_QUEUE_LIMIT) || 0,
   connectTimeout: Number(process.env.DB_CONNECT_TIMEOUT_MS) || 10_000,
   timezone: 'Z',
-  charset: 'utf8mb4',
+  // Collation name (not just 'utf8mb4') so the connection collation matches the schema
+  // (utf8mb4_unicode_ci). Plain 'utf8mb4' makes mysql2 use utf8mb4_general_ci, which
+  // clashes with the server/schema default and causes "Illegal mix of collations".
+  charset: 'UTF8MB4_UNICODE_CI',
   decimalNumbers: true,
   allowPublicKeyRetrieval: process.env.NODE_ENV !== 'production',
 };
