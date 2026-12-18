@@ -114,6 +114,7 @@ function build(root, layout, lite) {
     trigger: stage,
     start: "top 75%",
     onEnter: () => void intro.play(),
+    onEnterBack: () => void intro.play(),
     onLeaveBack: () => void intro.reverse()
   });
 
@@ -122,7 +123,7 @@ function build(root, layout, lite) {
   const arrivals = all.map((i) => plan.arrive(i));
 
   const tl = gsap.timeline({
-    defaults: { ease: "none" },
+    defaults: { ease: "none", immediateRender: false },
     scrollTrigger: {
       trigger: stage,
       start: "top top",
@@ -130,7 +131,12 @@ function build(root, layout, lite) {
       pin: true,
       anticipatePin: 1,
       scrub: lite ? 0.65 : 1.15,
-      invalidateOnRefresh: true
+      invalidateOnRefresh: true,
+      onUpdate: (self) => {
+        if (self.progress > 0 && intro.progress() < 1) {
+          intro.progress(1);
+        }
+      }
     },
     onUpdate: () => {
       apply();
@@ -269,13 +275,23 @@ function build(root, layout, lite) {
   tl.set({}, {}, plan.total);
 
   const onRefreshInit = () => measure();
-  const onRefresh = () => apply();
+  const onRefresh = () => {
+    if (tl.progress() === 0) {
+      cam.cx = focusX(0);
+      cam.cy = focusY(0);
+      cam.z = closeZ(0);
+    }
+    apply();
+  };
+  const onWindowLoad = () => ScrollTrigger.refresh();
   ScrollTrigger.addEventListener("refreshInit", onRefreshInit);
   ScrollTrigger.addEventListener("refresh", onRefresh);
+  window.addEventListener("load", onWindowLoad, { once: true });
 
   return () => {
     ScrollTrigger.removeEventListener("refreshInit", onRefreshInit);
     ScrollTrigger.removeEventListener("refresh", onRefresh);
+    window.removeEventListener("load", onWindowLoad);
     board.style.transform = "";
     board.style.willChange = "";
     board.style.backfaceVisibility = "";
