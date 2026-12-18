@@ -88,21 +88,27 @@ export async function requireCsrf(req) {
   const cookieToken = cookies[CSRF_COOKIE_NAME] || cookies[CSRF_COMPAT_COOKIE_NAME];
   const headerToken = req.headers['x-csrf-token'];
 
-  if (
-    typeof cookieToken !== 'string' ||
-    !cookieToken ||
-    typeof headerToken !== 'string' ||
-    !headerToken
-  ) {
+  if (typeof headerToken !== 'string' || !headerToken) {
     throw new AppError('CSRF_INVALID', 'Missing CSRF token.', 403);
   }
 
-  if (!timingSafeStringEqual(cookieToken, headerToken)) {
-    throw new AppError('CSRF_INVALID', 'Invalid CSRF token.', 403);
+  // Authoritative check: the token bound to the server-side session. The frontend
+  // obtains it from the cookie or from the authenticated /auth/me response, so this
+  // keeps working even when the JS-readable CSRF cookie is not visible
+  // (shared-hosting proxies, cookie-domain mismatches, stale duplicate cookies).
+  if (req.session?.csrfToken) {
+    if (!timingSafeStringEqual(req.session.csrfToken, headerToken)) {
+      throw new AppError('CSRF_INVALID', 'CSRF token does not match active session.', 403);
+    }
+    return;
   }
 
-  if (req.session?.csrfToken && !timingSafeStringEqual(req.session.csrfToken, headerToken)) {
-    throw new AppError('CSRF_INVALID', 'CSRF token does not match active session.', 403);
+  // No session attached: fall back to classic double-submit cookie check.
+  if (typeof cookieToken !== 'string' || !cookieToken) {
+    throw new AppError('CSRF_INVALID', 'Missing CSRF token.', 403);
+  }
+  if (!timingSafeStringEqual(cookieToken, headerToken)) {
+    throw new AppError('CSRF_INVALID', 'Invalid CSRF token.', 403);
   }
 }
 

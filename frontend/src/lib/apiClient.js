@@ -27,6 +27,41 @@ function getCsrfToken() {
   );
 }
 
+let memoryCsrfToken = "";
+let csrfFetchPromise = null;
+
+// Fallback when the CSRF cookie is not readable from JS (shared-hosting proxies,
+// cookie-domain mismatches): fetch the session-bound token from /auth/me once.
+async function ensureCsrfToken() {
+  // Prefer the session-bound token from /auth/me (authoritative); a stale or
+  // duplicate cookie must never win over it.
+  if (memoryCsrfToken) return memoryCsrfToken;
+  const fromCookie = getCsrfToken();
+  if (fromCookie) return fromCookie;
+  if (!csrfFetchPromise) {
+    csrfFetchPromise = fetch(buildUrl("/auth/me"), {
+      method: "GET",
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const t = j?.data?.csrfToken;
+        if (typeof t === "string" && t) memoryCsrfToken = t;
+        return memoryCsrfToken;
+      })
+      .catch(() => "")
+      .finally(() => {
+        csrfFetchPromise = null;
+      });
+  }
+  return csrfFetchPromise;
+}
+
+export function clearCsrfMemory() {
+  memoryCsrfToken = "";
+}
+
 let onUnauthorizedHandler = null;
 export function setUnauthorizedHandler(fn) {
   onUnauthorizedHandler = fn;
@@ -65,7 +100,7 @@ export async function apiRequest(path, options = {}) {
 
   const upperMethod = method.toUpperCase();
   if (!["GET", "HEAD", "OPTIONS"].includes(upperMethod)) {
-    const csrf = getCsrfToken();
+    const csrf = await ensureCsrfToken();
     if (csrf && !finalHeaders["X-CSRF-Token"]) {
       finalHeaders["X-CSRF-Token"] = csrf;
     }
@@ -109,6 +144,8 @@ export async function apiRequest(path, options = {}) {
       `Request failed (${response.status})`;
     const details = payload?.error?.details || payload?.details || null;
 
+    if (response.status === 401) memoryCsrfToken = "";
+    if (response.status === 403 && code === "CSRF_INVALID") memoryCsrfToken = "";
     if (response.status === 401 && !skipAuthRedirect && typeof onUnauthorizedHandler === "function") {
       onUnauthorizedHandler();
     }
@@ -121,8 +158,13 @@ export async function apiRequest(path, options = {}) {
     });
   }
 
+  if (upperMethod !== "GET" && String(path).includes("/auth/")) memoryCsrfToken = "";
+
   if (payload && typeof payload === "object" && "data" in payload) {
     const data = payload.data;
+    if (data && typeof data === "object" && typeof data.csrfToken === "string" && data.csrfToken) {
+      memoryCsrfToken = data.csrfToken;
+    }
     if (payload.meta && data && typeof data === "object") {
       const meta = payload.meta;
       const attach = (key, value) => {

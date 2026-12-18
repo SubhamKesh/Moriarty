@@ -736,6 +736,7 @@ async function handleMe(req, res) {
   sendOk(res, {
     user: formattedUser,
     permissions,
+    csrfToken: req.session?.csrfToken || null,
     mustChangePassword: formattedUser.mustChangePassword,
     dashboardRoute: formattedUser.dashboardRoute,
   });
