@@ -26,6 +26,19 @@ function getTransporter() {
   return cachedTransporter;
 }
 
+/**
+ * Verify SMTP server connectivity and credentials.
+ * Throws if SMTP_HOST is missing or verification fails.
+ */
+export async function verifySmtp() {
+  const transporter = getTransporter();
+  if (!transporter) {
+    throw new Error('SMTP_HOST is not configured.');
+  }
+  await transporter.verify();
+  return true;
+}
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -94,10 +107,6 @@ export async function sendMail({ to, subject, text, html }) {
   }
 }
 
-/**
- * Send a 6-digit OTP email for EMAIL_VERIFY or PASSWORD_RESET.
- * @param {{ to: string, otp: string, purpose: 'EMAIL_VERIFY' | 'PASSWORD_RESET', expiresMinutes?: number }} params
- */
 export async function sendOtpEmail({ to, otp, purpose, expiresMinutes = 10 }) {
   const isReset = purpose === 'PASSWORD_RESET';
   const subject = isReset
@@ -122,10 +131,6 @@ export async function sendOtpEmail({ to, otp, purpose, expiresMinutes = 10 }) {
   return sendMail({ to, subject, text, html });
 }
 
-/**
- * Notify a team when their payment is APPROVED or REJECTED.
- * @param {{ to: string, teamName: string, teamCode: string, status: 'APPROVED' | 'REJECTED', rejectionReason?: string | null }} params
- */
 export async function sendPaymentStatusEmail({
   to,
   teamName,
@@ -155,10 +160,6 @@ export async function sendPaymentStatusEmail({
   return sendMail({ to, subject, text, html });
 }
 
-/**
- * Confirm receipt of a team's PPT submission (stage -> FIRST_ROUND).
- * @param {{ to: string, teamName: string, teamCode: string, originalFilename: string }} params
- */
 export async function sendPptReceivedEmail({ to, teamName, teamCode, originalFilename }) {
   const subject = `Moriarty Hackathon — PPT Submission Received (${teamName})`;
   const text = `We received the presentation "${originalFilename}" for team "${teamName}" (${teamCode}). Your team is now in FIRST_ROUND evaluation.`;
@@ -171,10 +172,6 @@ export async function sendPptReceivedEmail({ to, teamName, teamCode, originalFil
   return sendMail({ to, subject, text, html });
 }
 
-/**
- * Notify a team when their round stage is updated (SECOND_ROUND_SELECTED / SECOND_ROUND_NOT_SELECTED).
- * @param {{ to: string, teamName: string, teamCode: string, stageStatus: string }} params
- */
 export async function sendRoundStageEmail({ to, teamName, teamCode, stageStatus }) {
   const selected = stageStatus === 'SECOND_ROUND_SELECTED';
   const subject = selected
@@ -197,10 +194,6 @@ export async function sendRoundStageEmail({ to, teamName, teamCode, stageStatus 
   return sendMail({ to, subject, text, html });
 }
 
-/**
- * Notify existing team members when a new member joins the team.
- * @param {{ to: string, teamName: string, teamCode: string, memberName: string, memberEmail?: string, memberCount: number }} params
- */
 export async function sendTeamMemberJoinedEmail({
   to,
   teamName,
@@ -222,10 +215,6 @@ export async function sendTeamMemberJoinedEmail({
   return sendMail({ to, subject, text, html });
 }
 
-/**
- * Notify remaining team members when a teammate leaves or is removed from the team.
- * @param {{ to: string, teamName: string, teamCode: string, memberName: string, memberEmail?: string, removedByLeader?: boolean, remainingCount: number }} params
- */
 export async function sendTeamMemberLeftEmail({
   to,
   teamName,
@@ -249,10 +238,6 @@ export async function sendTeamMemberLeftEmail({
   return sendMail({ to, subject, text, html });
 }
 
-/**
- * Notify all former team members when the team leader leaves and disbands (stashes) the team.
- * @param {{ to: string, teamName: string, teamCode: string, leaderName: string }} params
- */
 export async function sendTeamDisbandedEmail({ to, teamName, teamCode, leaderName }) {
   const displayLeader = leaderName || 'The team leader';
   const subject = `Moriarty Hackathon — Team "${teamName}" Disbanded`;

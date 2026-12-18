@@ -9,7 +9,8 @@ const dbConfig = {
   database: process.env.DB_NAME || 'moriarty_hackathon',
   waitForConnections: true,
   connectionLimit: Number(process.env.DB_POOL_LIMIT) || 10,
-  queueLimit: 0,
+  queueLimit: Number(process.env.DB_QUEUE_LIMIT) || 0,
+  connectTimeout: Number(process.env.DB_CONNECT_TIMEOUT_MS) || 10_000,
   timezone: 'Z',
   charset: 'utf8mb4',
   decimalNumbers: true,
@@ -20,8 +21,6 @@ export const pool = mysql.createPool(dbConfig);
 
 /**
  * Execute a parameterized SQL query using the shared connection pool.
- * @param {string} sql
- * @param {Array<unknown>} [params]
  */
 export async function query(sql, params = []) {
   const [rows] = await pool.execute(sql, params);
@@ -31,9 +30,6 @@ export async function query(sql, params = []) {
 /**
  * Run a callback inside a MySQL transaction.
  * Automatically commits on resolve and rolls back on throw.
- * @template T
- * @param {(conn: import('mysql2/promise').PoolConnection) => Promise<T>} callback
- * @returns {Promise<T>}
  */
 export async function withTransaction(callback) {
   const conn = await pool.getConnection();
@@ -56,7 +52,6 @@ export async function withTransaction(callback) {
 
 /**
  * Verify database connectivity.
- * @returns {Promise<boolean>}
  */
 export async function pingDb() {
   const [rows] = await pool.query('SELECT 1 AS ok');
