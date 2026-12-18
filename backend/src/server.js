@@ -62,12 +62,8 @@ export function buildServer() {
   return server;
 }
 
-// Start server only when executed directly (allows importing buildServer in tests)
-const isEntryPoint =
-  process.argv[1] &&
-  import.meta.url === new URL(`file://${process.argv[1]}`).href;
-
-if (isEntryPoint) {
+// Start server unless running in test mode
+if (process.env.NODE_ENV !== 'test') {
   const server = buildServer();
 
   server.listen(PORT, HOST, () => {
