@@ -1,4 +1,5 @@
 import { AppError, parseCookies, sendError } from './core/http.js';
+import { enforceMaintenanceMode } from './core/maintenanceMiddleware.js';
 
 /**
  * Normalize a route or request pathname (strip trailing slash except root "/").
@@ -130,6 +131,7 @@ export function createRouter() {
     req.params = matchedParams || {};
 
     try {
+      await enforceMaintenanceMode(req, res);
       for (const handler of matchedRoute.handlers) {
         if (res.writableEnded) break;
         await handler(req, res);

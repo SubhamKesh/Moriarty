@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { api } from "@/lib/apiClient";
+import { api, setMaintenanceHandler } from "@/lib/apiClient";
 import { site as fallbackSite } from "@/data/site";
 import { DEFAULT_THEMES } from "@/sections/Theme/themeData";
 import { prizes as fallbackPrizes } from "@/data/prizes";
@@ -46,6 +46,17 @@ const DEFAULT_BOOTSTRAP = {
     ],
     hardwareFee: 100,
     softwareFee: 49,
+  },
+  maintenance: {
+    isEnabled: false,
+    title: "Scheduled Maintenance",
+    messageMd:
+      "The **Moriarty Portal** is currently undergoing scheduled maintenance.\n\nPlease check back shortly.",
+    expectedEndAt: null,
+    showLandingBanner: true,
+    allowPublicSubpages: true,
+    contactNote: null,
+    updatedAt: null,
   },
   siteSections: DEFAULT_SECTIONS,
     themes: DEFAULT_THEMES,
@@ -231,13 +242,16 @@ export function BootstrapProvider({ children }) {
           ...prev,
           ...res,
           siteSettings: { ...prev.siteSettings, ...(res.siteSettings || res.site_settings || {}) },
+          maintenance: res.maintenance
+            ? { ...prev.maintenance, ...res.maintenance }
+            : prev.maintenance,
           siteSections:
             Array.isArray(res.siteSections || res.site_sections) && (res.siteSections || res.site_sections).length > 0
               ? res.siteSections || res.site_sections
               : prev.siteSections,
-          themes: Array.isArray(res.themes) ? res.themes : prev.themes,
+          themes: Array.isArray(res.themes) && res.themes.length > 0 ? res.themes : prev.themes,
           notices: Array.isArray(res.notices) ? res.notices : prev.notices,
-         timeline: Array.isArray(res.timeline) ? res.timeline : prev.timeline,
+          timeline: Array.isArray(res.timeline) && res.timeline.length > 0 ? res.timeline : prev.timeline,
           prizes: Array.isArray(res.prizes) && res.prizes.length > 0 ? res.prizes : prev.prizes,
           sponsors: Array.isArray(res.sponsors) ? res.sponsors : prev.sponsors,
           gallery: Array.isArray(res.gallery) ? res.gallery : prev.gallery,
@@ -255,6 +269,21 @@ export function BootstrapProvider({ children }) {
 
   useEffect(() => {
     refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    setMaintenanceHandler((details) => {
+      setData((prev) => ({
+        ...prev,
+        maintenance: {
+          ...prev.maintenance,
+          ...(details && typeof details === "object" ? details : {}),
+          isEnabled: true,
+        },
+      }));
+      refresh();
+    });
+    return () => setMaintenanceHandler(null);
   }, [refresh]);
 
   const value = useMemo(

@@ -32,6 +32,10 @@ import {
   handleListSections,
   handleUpdateSections,
 } from './superAdmin.platform.js';
+import {
+  handleGetMaintenance,
+  handleUpdateMaintenance,
+} from './superAdmin.maintenance.js';
 
 const sa = requireRole('SUPER_ADMIN');
 
@@ -73,4 +77,6 @@ export function registerSuperAdminModule(router) {
   router.get('/api/v1/superadmin/sections', requireAuth, sa, handleListSections);
   router.put('/api/v1/superadmin/sections', requireAuth, requireCsrf, sa, handleUpdateSections);
   router.get('/api/v1/superadmin/audit-logs', requireAuth, sa, handleListAuditLogs);
+  router.get('/api/v1/superadmin/maintenance', requireAuth, sa, handleGetMaintenance);
+  router.put('/api/v1/superadmin/maintenance', requireAuth, requireCsrf, sa, handleUpdateMaintenance);
 }

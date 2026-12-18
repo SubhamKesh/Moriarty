@@ -4,6 +4,8 @@ import { Menu, X, LogOut, LayoutDashboard } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { buttonClasses } from "@/components/ui/buttonStyles";
+import MaintenanceBanner from "@/components/MaintenanceBanner";
+import { getHeaderOffset } from "@/lib/headerOffset";
 
 const NAV_LINKS = [
   { to: "/#about", label: "About", anchor: "#about" },
@@ -32,13 +34,32 @@ export default function Navbar() {
     navigate("/");
   };
 
+  const scrollToAnchor = (e, item) => {
+    e.preventDefault();
+    setOpen(false);
+    const el = document.querySelector(item.anchor);
+    if (!el) return;
+    const targetTop = Math.max(0, el.getBoundingClientRect().top + window.scrollY - getHeaderOffset());
+    window.history.replaceState(null, "", item.to);
+    window.scrollTo({ top: targetTop, behavior: "smooth" });
+  };
+
+  const handleBrandClick = (e) => {
+    setOpen(false);
+    if (isHome) {
+      e.preventDefault();
+      window.history.replaceState(null, "", "/");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
   const renderLink = (item, mobile = false) => {
     const cls = mobile
       ? "block py-2 text-muted transition hover:text-chalk"
       : "transition hover:text-chalk";
     if (item.anchor && isHome) {
       return (
-        <a href={item.anchor} className={cls} onClick={() => setOpen(false)}>
+        <a href={item.anchor} className={cls} onClick={(e) => scrollToAnchor(e, item)}>
           {item.label}
         </a>
       );
@@ -52,8 +73,9 @@ export default function Navbar() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-chalk/10 bg-ink/90 backdrop-blur">
+      <MaintenanceBanner />
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 md:px-8">
-        <Link to="/" className="font-display text-lg text-chalk">
+        <Link to="/" onClick={handleBrandClick} className="font-display text-lg text-chalk">
           {siteSettings?.name || "Moriarty 2K27"}
         </Link>
 

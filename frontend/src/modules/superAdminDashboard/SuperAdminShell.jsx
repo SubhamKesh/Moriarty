@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Crown, LogOut } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useBootstrap } from "@/context/BootstrapContext";
 import { MODULAR_ADMIN_SECTIONS, SUPER_ADMIN_SECTIONS } from "@/lib/constants";
 import { ADMIN_PANEL_MAP } from "@/modules/adminDashboard/panels/panelMap";
 import StaffManagementPanel from "./panels/StaffManagementPanel";
@@ -9,6 +10,7 @@ import PaymentSettingsPanel from "./panels/PaymentSettingsPanel";
 import UserProfilesPanel from "./panels/UserProfilesPanel";
 import JudgeControlPanel from "./panels/JudgeControlPanel";
 import SectionsAuditPanel from "./panels/SectionsAuditPanel";
+import MaintenancePanel from "./panels/MaintenancePanel";
 
 const SUPER_PANEL_MAP = {
   staff_management: StaffManagementPanel,
@@ -16,10 +18,12 @@ const SUPER_PANEL_MAP = {
   user_profiles: UserProfilesPanel,
   judge_control: JudgeControlPanel,
   sections_audit: SectionsAuditPanel,
+  maintenance_mode: MaintenancePanel,
 };
 
 export default function SuperAdminShell() {
   const { user, logout } = useAuth();
+  const { maintenance } = useBootstrap();
   const navigate = useNavigate();
   const [activeKey, setActiveKey] = useState("staff_management");
 
@@ -50,6 +54,19 @@ export default function SuperAdminShell() {
         </div>
 
         <div className="mt-6">
+          {maintenance?.isEnabled && (
+            <button
+              type="button"
+              onClick={() => setActiveKey("maintenance_mode")}
+              className="mb-3 flex w-full items-center justify-between rounded-sm border border-evidence/60 bg-evidence/20 px-3 py-2 text-left text-[11px] font-display uppercase tracking-wider text-chalk"
+            >
+              <span className="flex items-center gap-2">
+                <span className="size-2 rounded-full bg-evidence animate-pulse" />
+                Maintenance ON
+              </span>
+              <span className="text-tape">Manage</span>
+            </button>
+          )}
           <p className="mb-2 font-display text-[10px] uppercase tracking-widest text-tape">
             Super Admin Exclusive
           </p>

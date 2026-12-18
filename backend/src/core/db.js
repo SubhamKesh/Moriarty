@@ -17,17 +17,53 @@ const dbConfig = {
   // clashes with the server/schema default and causes "Illegal mix of collations".
   charset: 'UTF8MB4_UNICODE_CI',
   decimalNumbers: true,
+  // Remote/shared MySQL hosts silently close idle sockets. Keep sockets alive and recycle idle
+  // connections before the server drops them, otherwise the next query fails with ECONNRESET.
+  enableKeepAlive: true,
+  keepAliveInitialDelay: 10_000,
+  maxIdle: Number(process.env.DB_MAX_IDLE) || 2,
+  idleTimeout: Number(process.env.DB_IDLE_TIMEOUT_MS) || 30_000,
   allowPublicKeyRetrieval: process.env.NODE_ENV !== 'production',
 };
 
 export const pool = mysql.createPool(dbConfig);
 
+const TRANSIENT_CODES = new Set([
+  'ECONNRESET',
+  'EPIPE',
+  'ETIMEDOUT',
+  'PROTOCOL_CONNECTION_LOST',
+  'ER_CONNECTION_KILLED',
+]);
+
+// Each failed attempt discards one dead pooled socket, so allow enough attempts to flush
+// several stale idle connections (bounded so a real outage still fails fast).
+const MAX_TRANSIENT_RETRIES = 5;
+
+function isTransientConnError(err) {
+  return Boolean(err) && (TRANSIENT_CODES.has(err.code) || err.fatal === true);
+}
+
+function isReadOnlySql(sql) {
+  return /^\s*(SELECT|SHOW)\b/i.test(String(sql));
+}
+
 /**
  * Execute a parameterized SQL query using the shared connection pool.
+ * A read-only query is retried if it hit a dead pooled socket (the pool discards each broken
+ * connection, so a retry eventually gets a live or fresh one). Writes are never retried.
  */
 export async function query(sql, params = []) {
-  const [rows] = await pool.execute(sql, params);
-  return rows;
+  const readOnly = isReadOnlySql(sql);
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const [rows] = await pool.execute(sql, params);
+      return rows;
+    } catch (err) {
+      if (!readOnly || !isTransientConnError(err) || attempt >= MAX_TRANSIENT_RETRIES) throw err;
+      console.warn(`[db] Transient ${err.code || 'connection error'} on read query; retry ${attempt + 1}/${MAX_TRANSIENT_RETRIES}.`);
+    }
+  }
 }
 
 /**
@@ -35,9 +71,20 @@ export async function query(sql, params = []) {
  * Automatically commits on resolve and rolls back on throw.
  */
 export async function withTransaction(callback) {
-  const conn = await pool.getConnection();
+  // Stale pooled socket: retry acquiring a connection and starting the transaction.
+  // Nothing has run yet at this point, so this is safe.
+  let conn;
+  for (let attempt = 0; ; attempt += 1) {
+    conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      break;
+    } catch (err) {
+      conn.destroy();
+      if (attempt >= MAX_TRANSIENT_RETRIES || !isTransientConnError(err)) throw err;
+    }
+  }
   try {
-    await conn.beginTransaction();
     const result = await callback(conn);
     await conn.commit();
     return result;

@@ -1,4 +1,5 @@
 import { AppError, getClientIp, readJsonBody, sendOk } from '../../core/http.js';
+import { formatMaintenancePublic, getMaintenanceState } from '../../core/maintenanceService.js';
 import {
   createContactInquiry,
   getPublicBootstrap,
@@ -14,8 +15,17 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TEAM_CODE_REGEX = /^[A-Z0-9]{8}$/;
 
 export async function handleBootstrap(req, res) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('X-LiteSpeed-Cache-Control', 'no-cache');
   const data = await getPublicBootstrap();
   return sendOk(res, data);
+}
+
+export async function handleGetMaintenance(req, res) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('X-LiteSpeed-Cache-Control', 'no-cache');
+  const state = await getMaintenanceState();
+  return sendOk(res, formatMaintenancePublic(state));
 }
 
 export async function handleGetGallery(req, res) {

@@ -1,5 +1,6 @@
 import { query } from '../../core/db.js';
 import { AppError } from '../../core/http.js';
+import { formatMaintenancePublic, getMaintenanceState } from '../../core/maintenanceService.js';
 
 const SPONSOR_TIERS = ['GOLD', 'SILVER', 'BRONZE', 'COMMUNITY_PARTNER'];
 
@@ -53,6 +54,7 @@ export async function getPublicBootstrap() {
     sponsorRows,
     galleryRows,
     howToReachRows,
+    maintenanceState,
   ] = await Promise.all([
     query(
       `SELECT section_key, display_name, sort_order
@@ -126,6 +128,7 @@ export async function getPublicBootstrap() {
        WHERE id = 1
        LIMIT 1`
     ),
+    getMaintenanceState(),
   ]);
 
   const rawSettings = settingsRows[0] || null;
@@ -201,6 +204,7 @@ export async function getPublicBootstrap() {
       sortOrder: row.sort_order,
     })),
     siteSettings,
+    maintenance: formatMaintenancePublic(maintenanceState),
     notices: noticeRows.map(mapNotice),
     themes: themeRows.map((row) => ({
       id: row.id,

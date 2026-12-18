@@ -4,8 +4,9 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { AuthProvider } from "@/context/AuthContext";
 import { BootstrapProvider } from "@/context/BootstrapContext";
 import { ToastProvider } from "@/components/ui/Toast";
-import { RequireAuth, RequireRole, RedirectIfAuthenticated } from "@/components/RouteGuards";
+import { RequireAuth, RequireRole, RedirectIfAuthenticated, MaintenanceGate } from "@/components/RouteGuards";
 import { ROLES } from "@/lib/constants";
+import { getHeaderOffset } from "@/lib/headerOffset";
 
 import Landing from "@/pages/Landing";
 
@@ -88,19 +89,45 @@ function ScrollManager() {
     if (hash) {
       let attempts = 0;
       let rafId = 0;
-      const scrollToHash = () => {
+      let settleTimer = 0;
+      let userInteracted = false;
+
+      const onInteract = () => {
+        userInteracted = true;
+      };
+      window.addEventListener("wheel", onInteract, { passive: true, once: true });
+      window.addEventListener("touchstart", onInteract, { passive: true, once: true });
+
+      const scrollToTarget = (behavior) => {
+        if (userInteracted) return false;
         const el = document.querySelector(hash);
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth" });
+        if (!el) return false;
+        const targetTop = Math.max(0, el.getBoundingClientRect().top + window.scrollY - getHeaderOffset());
+        window.scrollTo({ top: targetTop, behavior });
+        return true;
+      };
+
+      const scrollToHash = () => {
+        if (scrollToTarget("smooth")) {
+          // Re-align once after GSAP ScrollTrigger finishes calculating pin spacers
+          settleTimer = window.setTimeout(() => {
+            scrollToTarget("auto");
+          }, 220);
           return;
         }
-        if (attempts < 10) {
+        if (attempts < 15) {
           attempts += 1;
           rafId = window.requestAnimationFrame(scrollToHash);
         }
       };
+
       rafId = window.requestAnimationFrame(scrollToHash);
-      return () => window.cancelAnimationFrame(rafId);
+      return () => {
+        window.cancelAnimationFrame(rafId);
+        window.clearTimeout(settleTimer);
+        window.removeEventListener("wheel", onInteract);
+        window.removeEventListener("touchstart", onInteract);
+      };
     }
 
     const savedY = readSavedHomeScroll();
@@ -162,15 +189,67 @@ export default function App() {
               <Suspense fallback={<div className="min-h-screen bg-[#0c0c0e]" />}>
                 <Routes>
                   <Route path="/" element={<Landing />} />
-                  <Route path="/organisers/:chapter" element={<ChapterOrganisersPage />} />
-                  <Route path="/faq" element={<FaqPage />} />
-                  <Route path="/notices" element={<NoticesPage />} />
-                  <Route path="/terms" element={<TermsPage />} />
-                  <Route path="/how-to-reach" element={<HowToReachPage />} />
-                  <Route path="/gallery" element={<GalleryPage />} />
+                  <Route
+                    path="/organisers/:chapter"
+                    element={
+                      <MaintenanceGate allowIfPublicSubpages>
+                        <ChapterOrganisersPage />
+                      </MaintenanceGate>
+                    }
+                  />
+                  <Route
+                    path="/faq"
+                    element={
+                      <MaintenanceGate allowIfPublicSubpages>
+                        <FaqPage />
+                      </MaintenanceGate>
+                    }
+                  />
+                  <Route
+                    path="/notices"
+                    element={
+                      <MaintenanceGate allowIfPublicSubpages>
+                        <NoticesPage />
+                      </MaintenanceGate>
+                    }
+                  />
+                  <Route
+                    path="/terms"
+                    element={
+                      <MaintenanceGate allowIfPublicSubpages>
+                        <TermsPage />
+                      </MaintenanceGate>
+                    }
+                  />
+                  <Route
+                    path="/how-to-reach"
+                    element={
+                      <MaintenanceGate allowIfPublicSubpages>
+                        <HowToReachPage />
+                      </MaintenanceGate>
+                    }
+                  />
+                  <Route
+                    path="/gallery"
+                    element={
+                      <MaintenanceGate allowIfPublicSubpages>
+                        <GalleryPage />
+                      </MaintenanceGate>
+                    }
+                  />
 
                   <Route
                     path="/login"
+                    element={
+                      <MaintenanceGate>
+                        <RedirectIfAuthenticated>
+                          <LoginPage />
+                        </RedirectIfAuthenticated>
+                      </MaintenanceGate>
+                    }
+                  />
+                  <Route
+                    path="/superadmin/login"
                     element={
                       <RedirectIfAuthenticated>
                         <LoginPage />
@@ -180,94 +259,123 @@ export default function App() {
                   <Route
                     path="/register"
                     element={
-                      <RedirectIfAuthenticated>
-                        <RegisterPage />
-                      </RedirectIfAuthenticated>
+                      <MaintenanceGate>
+                        <RedirectIfAuthenticated>
+                          <RegisterPage />
+                        </RedirectIfAuthenticated>
+                      </MaintenanceGate>
                     }
                   />
-                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                  <Route
+                    path="/forgot-password"
+                    element={
+                      <MaintenanceGate>
+                        <ForgotPasswordPage />
+                      </MaintenanceGate>
+                    }
+                  />
 
                   <Route
                     path="/register/onboarding"
                     element={
-                      <RequireRole allowedRoles={[ROLES.USER]}>
-                        <OnboardingWizard />
-                      </RequireRole>
+                      <MaintenanceGate>
+                        <RequireRole allowedRoles={[ROLES.USER]}>
+                          <OnboardingWizard />
+                        </RequireRole>
+                      </MaintenanceGate>
                     }
                   />
                   <Route
                     path="/onboarding"
                     element={
-                      <RequireRole allowedRoles={[ROLES.USER]}>
-                        <OnboardingWizard />
-                      </RequireRole>
+                      <MaintenanceGate>
+                        <RequireRole allowedRoles={[ROLES.USER]}>
+                          <OnboardingWizard />
+                        </RequireRole>
+                      </MaintenanceGate>
                     }
                   />
                   <Route
                     path="/dashboard"
                     element={
-                      <RequireRole allowedRoles={[ROLES.USER]}>
-                        <UserDashboard />
-                      </RequireRole>
+                      <MaintenanceGate>
+                        <RequireRole allowedRoles={[ROLES.USER]}>
+                          <UserDashboard />
+                        </RequireRole>
+                      </MaintenanceGate>
                     }
                   />
                   <Route
                     path="/payment"
                     element={
-                      <RequireRole allowedRoles={[ROLES.USER]}>
-                        <PaymentPage />
-                      </RequireRole>
+                      <MaintenanceGate>
+                        <RequireRole allowedRoles={[ROLES.USER]}>
+                          <PaymentPage />
+                        </RequireRole>
+                      </MaintenanceGate>
                     }
                   />
                   <Route
                     path="/submit-ppt"
                     element={
-                      <RequireRole allowedRoles={[ROLES.USER]}>
-                        <SubmitPptPage />
-                      </RequireRole>
+                      <MaintenanceGate>
+                        <RequireRole allowedRoles={[ROLES.USER]}>
+                          <SubmitPptPage />
+                        </RequireRole>
+                      </MaintenanceGate>
                     }
                   />
 
                   <Route
                     path="/change-password"
                     element={
-                      <RequireAuth>
-                        <ChangePasswordPage />
-                      </RequireAuth>
+                      <MaintenanceGate>
+                        <RequireAuth>
+                          <ChangePasswordPage />
+                        </RequireAuth>
+                      </MaintenanceGate>
                     }
                   />
 
                   <Route
                     path="/judge/dashboard"
                     element={
-                      <RequireRole allowedRoles={[ROLES.JUDGE]}>
-                        <JudgeDashboard />
-                      </RequireRole>
+                      <MaintenanceGate>
+                        <RequireRole allowedRoles={[ROLES.JUDGE]}>
+                          <JudgeDashboard />
+                        </RequireRole>
+                      </MaintenanceGate>
                     }
                   />
                   <Route
                     path="/judge"
                     element={
-                      <RequireRole allowedRoles={[ROLES.JUDGE]}>
-                        <JudgeDashboard />
-                      </RequireRole>
+                      <MaintenanceGate>
+                        <RequireRole allowedRoles={[ROLES.JUDGE]}>
+                          <JudgeDashboard />
+                        </RequireRole>
+                      </MaintenanceGate>
                     }
                   />
 
                   <Route
                     path="/admin/dashboard"
                     element={
-                      <RequireRole allowedRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}>
-                        <AdminShell />
-                      </RequireRole>
+                      <MaintenanceGate>
+                        <RequireRole allowedRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}>
+                          <AdminShell />
+                        </RequireRole>
+                      </MaintenanceGate>
                     }
                   />
                   <Route
                     path="/admin"
                     element={
-                      <RequireRole allowedRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}>
-                        <AdminShell />
-                      </RequireRole>
+                      <MaintenanceGate>
+                        <RequireRole allowedRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}>
+                          <AdminShell />
+                        </RequireRole>
+                      </MaintenanceGate>
                     }
                   />
 

@@ -42,8 +42,8 @@ export default function Landing() {
         {ordered.map((sec) => {
           const Component = SECTION_MAP[sec.key];
           if (!Component) return null;
-const props = sec.key === "themes" ? { themes } : {};
-return <Component key={sec.key} {...props} />;
+          const props = sec.key === "themes" ? { themes } : {};
+          return <Component key={sec.key} {...props} />;
         })}
       </main>
       <Footer />

@@ -67,6 +67,11 @@ export function setUnauthorizedHandler(fn) {
   onUnauthorizedHandler = fn;
 }
 
+let onMaintenanceHandler = null;
+export function setMaintenanceHandler(fn) {
+  onMaintenanceHandler = fn;
+}
+
 export function buildUrl(path, query) {
   const normalized = path.startsWith("http")
     ? path
@@ -148,6 +153,13 @@ export async function apiRequest(path, options = {}) {
     if (response.status === 403 && code === "CSRF_INVALID") memoryCsrfToken = "";
     if (response.status === 401 && !skipAuthRedirect && typeof onUnauthorizedHandler === "function") {
       onUnauthorizedHandler();
+    }
+    if (
+      response.status === 503 &&
+      code === "MAINTENANCE_MODE" &&
+      typeof onMaintenanceHandler === "function"
+    ) {
+      onMaintenanceHandler(details || payload?.data || null);
     }
 
     throw new ApiError(message, {

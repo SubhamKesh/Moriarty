@@ -66,6 +66,7 @@ export const SUPER_ADMIN_SECTIONS = [
   { key: "user_profiles", label: "User Profiles & Payments", short: "User Profiles" },
   { key: "judge_control", label: "Judge Docs, Scores & Rounds", short: "Judging & Rounds" },
   { key: "sections_audit", label: "Landing Sections & Audit Logs", short: "Sections & Audit" },
+  { key: "maintenance_mode", label: "Maintenance Mode", short: "Maintenance" },
 ];
 
 export const UPLOAD_LIMITS = {
