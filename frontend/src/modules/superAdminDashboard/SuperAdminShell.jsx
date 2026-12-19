@@ -22,6 +22,10 @@ import {
   FileText,
   MapPin,
   Settings,
+  Gift,
+  Share2,
+  Code2,
+  ArrowUpDown,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useBootstrap } from "@/context/BootstrapContext";
@@ -36,13 +40,17 @@ import MaintenancePanel from "./panels/MaintenancePanel";
 import RoundResultsControlPanel from "./panels/RoundResultsControlPanel";
 
 import SwagsPanel from "./panels/SwagsPanel";
+import CollaboratorsPanel from "./panels/CollaboratorsPanel";
+import LandingSectionOrderPanel from "./panels/LandingSectionOrderPanel";
 
 const SUPER_PANEL_MAP = {
   swags: SwagsPanel,
+  collaborators: CollaboratorsPanel,
   staff_management: StaffManagementPanel,
   payment_settings: PaymentSettingsPanel,
   user_profiles: UserProfilesPanel,
   judge_control: JudgeControlPanel,
+  landing_order: LandingSectionOrderPanel,
   sections_audit: SectionsAuditPanel,
   maintenance_mode: MaintenancePanel,
   round_results_control: RoundResultsControlPanel,
@@ -53,7 +61,10 @@ const SECTION_ICONS = {
   payment_settings: CreditCard,
   user_profiles: UserCheck,
   judge_control: Gavel,
+  swags: Gift,
+  collaborators: Share2,
   round_results_control: Trophy,
+  landing_order: ArrowUpDown,
   sections_audit: LayoutList,
   maintenance_mode: Wrench,
   registrations: ClipboardCheck,
@@ -68,6 +79,7 @@ const SECTION_ICONS = {
   faqs: HelpCircle,
   terms: FileText,
   how_to_reach: MapPin,
+  developers: Code2,
   site_settings: Settings,
 };
 
@@ -154,7 +166,7 @@ export default function SuperAdminShell() {
 
         <div className="mt-6 border-t border-chalk/10 pt-4">
           <p className="mb-2 font-display text-[10px] uppercase tracking-widest text-muted">
-            13 Modular Admin Panels
+            14 Modular Admin Panels
           </p>
           <nav className="flex flex-wrap gap-1 lg:flex-col">
             {MODULAR_ADMIN_SECTIONS.map((sec) => {

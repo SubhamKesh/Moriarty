@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Search, Eye } from "lucide-react";
+import { Search, Eye, Trash2 } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { MODULAR_ADMIN_SECTIONS } from "@/lib/constants";
@@ -27,6 +27,8 @@ export default function SectionsAuditPanel() {
   const [actionFilter, setActionFilter] = useState("");
   const [sectionFilter, setSectionFilter] = useState("");
   const [inspectLog, setInspectLog] = useState(null);
+  const [deleteLogTarget, setDeleteLogTarget] = useState(null); // null | { mode: "single", log } | { mode: "all" }
+  const [deletingLog, setDeletingLog] = useState(false);
 
   const loadSections = useCallback(async () => {
     try {
@@ -76,6 +78,29 @@ export default function SectionsAuditPanel() {
   useEffect(() => {
     loadLogs();
   }, [loadLogs]);
+
+  const confirmDeleteLog = async () => {
+    if (!deleteLogTarget || deletingLog) return;
+    setDeletingLog(true);
+    try {
+      if (deleteLogTarget.mode === "all") {
+        await api.delete("/superadmin/audit-logs");
+        toast.success("All audit logs cleared from database.");
+        setInspectLog(null);
+        setAuditPage(1);
+      } else {
+        await api.delete(`/superadmin/audit-logs/${deleteLogTarget.log.id}`);
+        toast.success("Audit log entry deleted.");
+        if (inspectLog?.id === deleteLogTarget.log.id) setInspectLog(null);
+      }
+      setDeleteLogTarget(null);
+      await loadLogs();
+    } catch (err) {
+      toast.error(err.message || "Could not delete audit log.");
+    } finally {
+      setDeletingLog(false);
+    }
+  };
 
   const toggleVisible = (key) => {
     setSections((prev) =>
@@ -159,7 +184,18 @@ export default function SectionsAuditPanel() {
       </div>
 
       <div className="space-y-3">
-        <h3 className="font-display text-xl text-chalk">Audit Logs</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-xl text-chalk">Audit Logs</h3>
+          {logs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setDeleteLogTarget({ mode: "all" })}
+              className="inline-flex items-center gap-1.5 rounded-sm border border-evidence/50 bg-evidence/10 px-3 py-1.5 font-display text-xs text-evidence-glow transition hover:border-evidence hover:bg-evidence/20"
+            >
+              <Trash2 className="size-3.5" /> Clear All Logs
+            </button>
+          )}
+        </div>
 
         <div className="grid gap-2.5 sm:grid-cols-3">
           <div className="relative">
@@ -210,7 +246,7 @@ export default function SectionsAuditPanel() {
                 <th className="px-4 py-3">Actor</th>
                 <th className="px-4 py-3">Action</th>
                 <th className="px-4 py-3">Target</th>
-                <th className="px-4 py-3 text-right">Details</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-chalk/10 bg-board">
@@ -232,17 +268,25 @@ export default function SectionsAuditPanel() {
                       <td className="px-4 py-2.5 font-mono text-tape">{l.action}</td>
                       <td className="px-4 py-2.5 text-muted">{l.target || "—"}</td>
                       <td className="px-4 py-2.5 text-right">
-                        {hasDetails ? (
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {hasDetails && (
+                            <button
+                              type="button"
+                              onClick={() => setInspectLog(l)}
+                              className="inline-flex items-center gap-1 rounded-sm border border-chalk/20 px-2 py-1 text-[11px] text-chalk hover:border-tape"
+                            >
+                              <Eye className="size-3" /> View
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => setInspectLog(l)}
-                            className="inline-flex items-center gap-1 rounded-sm border border-chalk/20 px-2 py-1 text-[11px] text-chalk hover:border-tape"
+                            title="Delete audit log entry"
+                            onClick={() => setDeleteLogTarget({ mode: "single", log: l })}
+                            className="inline-flex items-center gap-1 rounded-sm border border-evidence/40 bg-evidence/10 px-2 py-1 text-[11px] text-evidence-glow transition hover:border-evidence hover:bg-evidence/20"
                           >
-                            <Eye className="size-3" /> View
+                            <Trash2 className="size-3" />
                           </button>
-                        ) : (
-                          <span className="text-muted">—</span>
-                        )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -289,6 +333,44 @@ export default function SectionsAuditPanel() {
                 </pre>
               </div>
             )}
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteLogTarget)}
+        onClose={() => !deletingLog && setDeleteLogTarget(null)}
+        title={deleteLogTarget?.mode === "all" ? "Clear All Audit Logs" : "Delete Audit Log Entry"}
+      >
+        {deleteLogTarget && (
+          <div className="space-y-4 text-sm">
+            {deleteLogTarget.mode === "all" ? (
+              <p className="text-chalk/90">
+                Permanently delete <strong className="text-chalk">all audit log records</strong> from the database? This cannot be undone.
+              </p>
+            ) : (
+              <p className="text-chalk/90">
+                Permanently delete audit log <strong className="font-mono text-tape">#{deleteLogTarget.log.id}</strong> ({deleteLogTarget.log.action})?
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingLog}
+                onClick={() => setDeleteLogTarget(null)}
+                className={buttonClasses("ghost", "text-xs disabled:opacity-50")}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingLog}
+                onClick={confirmDeleteLog}
+                className={buttonClasses("primary", "gap-1.5 text-xs disabled:opacity-50")}
+              >
+                <Trash2 className="size-3.5" /> {deletingLog ? "Deleting..." : "Delete Permanently"}
+              </button>
+            </div>
           </div>
         )}
       </Modal>

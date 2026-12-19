@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, X, Download, Eye, Search, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { Check, X, Download, Eye, Search, ChevronLeft, ChevronRight, ExternalLink, Trash2 } from "lucide-react";
 import { api } from "@/lib/apiClient";
+import { useAuth } from "@/context/AuthContext";
 import { downloadCsv } from "@/lib/textFormat";
 import Modal from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
@@ -8,6 +9,8 @@ import { buttonClasses } from "@/components/ui/buttonStyles";
 
 export default function RegistrationsPanel() {
   const toast = useToast();
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "SUPER_ADMIN";
   const [rows, setRows] = useState([]);
   const [search, setSearch] = useState("");
   const [paymentStatus, setPaymentStatus] = useState("");
@@ -21,6 +24,8 @@ export default function RegistrationsPanel() {
   const [verifyingId, setVerifyingId] = useState(null);
   const [resendingId, setResendingId] = useState(null);
   const [submittingReject, setSubmittingReject] = useState(false);
+  const [deleteRow, setDeleteRow] = useState(null);
+  const [deletingTeam, setDeletingTeam] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -107,6 +112,22 @@ export default function RegistrationsPanel() {
       toast.error(err.message || "Rejection failed.");
     } finally {
       setSubmittingReject(false);
+    }
+  };
+
+  const handleDeleteTeam = async () => {
+    if (!deleteRow || deletingTeam) return;
+    setDeletingTeam(true);
+    try {
+      await api.delete(`/superadmin/registrations/${deleteRow.id}`);
+      toast.success(`Team "${deleteRow.teamName || deleteRow.name}" deleted from the database.`);
+      if (inspectRow?.id === deleteRow.id) setInspectRow(null);
+      setDeleteRow(null);
+      await load();
+    } catch (err) {
+      toast.error(err.message || "Could not delete team registration.");
+    } finally {
+      setDeletingTeam(false);
     }
   };
 
@@ -273,6 +294,16 @@ export default function RegistrationsPanel() {
                       >
                         {resendingId === r.id ? "Sending..." : "Resend Confirmation Mail"}
                       </button>
+                      {isSuperAdmin && (
+                        <button
+                          type="button"
+                          title="Delete team registration from database"
+                          onClick={() => setDeleteRow(r)}
+                          className="rounded-sm border border-evidence/50 bg-evidence/10 p-1.5 text-evidence-glow transition hover:border-evidence hover:bg-evidence/25"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -373,6 +404,18 @@ export default function RegistrationsPanel() {
                 </button>
               </div>
             )}
+
+            {isSuperAdmin && (
+              <div className="flex justify-end border-t border-chalk/10 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setDeleteRow(inspectRow)}
+                  className="inline-flex items-center gap-1.5 rounded-sm border border-evidence/50 bg-evidence/15 px-3 py-1.5 font-display text-xs text-evidence-glow transition hover:bg-evidence/25"
+                >
+                  <Trash2 className="size-3.5" /> Delete Team from Database
+                </button>
+              </div>
+            )}
           </div>
         )}
       </Modal>
@@ -394,6 +437,42 @@ export default function RegistrationsPanel() {
             {submittingReject ? "Rejecting..." : "Confirm Rejection"}
           </button>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteRow)}
+        onClose={() => !deletingTeam && setDeleteRow(null)}
+        title="Delete Team Registration"
+      >
+        {deleteRow && (
+          <div className="space-y-4 text-sm">
+            <p className="text-chalk/90">
+              Permanently delete team <strong className="text-chalk">{deleteRow.teamName || deleteRow.name}</strong>{" "}
+              {deleteRow.teamCode ? <span className="font-mono text-xs text-tape">({deleteRow.teamCode})</span> : null} from the database?
+            </p>
+            <p className="rounded-sm border border-evidence/40 bg-evidence/10 p-3 text-xs text-muted">
+              This permanently removes the team registration, payment record, PPT submission, judge scores, and leaderboard entry. Member accounts remain intact and are unlinked so they can create or join another team.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingTeam}
+                onClick={() => setDeleteRow(null)}
+                className={buttonClasses("ghost", "text-xs disabled:opacity-50")}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingTeam}
+                onClick={handleDeleteTeam}
+                className={buttonClasses("primary", "gap-1.5 text-xs disabled:opacity-50")}
+              >
+                <Trash2 className="size-3.5" /> {deletingTeam ? "Deleting..." : "Delete Permanently"}
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

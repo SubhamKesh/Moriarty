@@ -1,6 +1,6 @@
 import { query, withTransaction } from '../../core/db.js';
 import { AppError, readJsonBody, sendOk } from '../../core/http.js';
-import { logAdminAudit, parseJsonField, parsePagination } from '../adminCms/adminCms.helpers.js';
+import { logAdminAudit, parseJsonField, parsePagination, parsePositiveInt } from '../adminCms/adminCms.helpers.js';
 
 export async function handleListSections(req, res) {
   const rows = await query(`SELECT * FROM site_sections ORDER BY sort_order ASC, section_key ASC`);
@@ -41,12 +41,18 @@ export async function handleUpdateSections(req, res) {
             ? s.order
             : i + 1;
 
-      if (!key) {
-        throw new AppError('VALIDATION_ERROR', 'Each section requires sectionKey.', 400);
+      if (!key || !/^[a-z0-9_]{1,40}$/.test(key)) {
+        throw new AppError('VALIDATION_ERROR', 'Each section requires a valid sectionKey.', 400);
       }
+      const displayName = String(s.displayName ?? s.display_name ?? s.label ?? key).trim().slice(0, 80) || key;
       await conn.execute(
-        `UPDATE site_sections SET is_visible = ?, sort_order = ?, updated_by = ? WHERE section_key = ?`,
-        [isVisible ? 1 : 0, sortOrder, req.user.id, key]
+        `INSERT INTO site_sections (section_key, display_name, is_visible, sort_order, updated_by)
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           is_visible = VALUES(is_visible),
+           sort_order = VALUES(sort_order),
+           updated_by = VALUES(updated_by)`,
+        [key, displayName, isVisible ? 1 : 0, sortOrder, req.user.id]
       );
     }
 
@@ -114,4 +120,21 @@ export async function handleListAuditLogs(req, res) {
 
   const total = Number(countRows[0]?.total || 0);
   return sendOk(res, mapped, { page, limit, total, totalPages: Math.ceil(total / limit) });
+}
+
+export async function handleDeleteAuditLog(req, res) {
+  const id = parsePositiveInt(req.params.id, 'id');
+  const existing = await query(`SELECT id FROM audit_logs WHERE id = ? LIMIT 1`, [id]);
+  if (!existing.length) {
+    throw new AppError('NOT_FOUND', 'Audit log entry not found.', 404);
+  }
+  await query(`DELETE FROM audit_logs WHERE id = ?`, [id]);
+  return sendOk(res, { deletedId: id });
+}
+
+export async function handleClearAuditLogs(_req, res) {
+  const countRows = await query(`SELECT COUNT(*) AS total FROM audit_logs`);
+  const total = Number(countRows[0]?.total || 0);
+  await query(`DELETE FROM audit_logs`);
+  return sendOk(res, { deletedCount: total });
 }

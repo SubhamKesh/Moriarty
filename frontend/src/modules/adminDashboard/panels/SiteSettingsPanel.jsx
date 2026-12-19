@@ -234,7 +234,6 @@ export default function SiteSettingsPanel() {
           : null,
         minTeamSize: Math.max(1, Number(form.minTeamSize) || 1),
         maxTeamSize: Math.max(1, Number(form.maxTeamSize) || 4),
-        developers: cleanedDevs,
         version: form.version,
       });
       if (Number.isInteger(res?.version)) {
@@ -259,14 +258,14 @@ export default function SiteSettingsPanel() {
         <div>
           <div className="flex items-center gap-2.5">
             <h2 className="font-display text-2xl text-chalk">
-              Site Settings, PDFs &amp; Developer Credits
+              Site Settings &amp; Official PDFs
             </h2>
             <span className="rounded-sm border border-chalk/15 bg-board px-2 py-0.5 font-mono text-[11px] text-muted">
               v{form.version}
             </span>
           </div>
           <p className="mt-1 text-xs text-muted">
-            Configure core hackathon details, community invite links, portal submission gates, official PDFs, and developer credits.
+            Configure core hackathon details, community invite links, portal submission gates, and official PDFs.
           </p>
         </div>
 

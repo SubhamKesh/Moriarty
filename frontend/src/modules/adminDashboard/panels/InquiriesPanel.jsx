@@ -14,10 +14,13 @@ import {
   Save,
   Search,
   StickyNote,
+  Trash2,
   X,
 } from "lucide-react";
 import { api } from "@/lib/apiClient";
+import Modal from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
+import { buttonClasses } from "@/components/ui/buttonStyles";
 
 const STATUS_META = {
   NEW: {
@@ -70,6 +73,8 @@ export default function InquiriesPanel() {
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Inline note editor state
   const [editingNoteId, setEditingNoteId] = useState(null);
@@ -138,6 +143,21 @@ export default function InquiriesPanel() {
       toast.error(err.message || "Could not update inquiry.");
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const confirmDeleteInquiry = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/admin/inquiries/${deleteTarget.id}`);
+      toast.success("Inquiry deleted from database.");
+      setDeleteTarget(null);
+      await load();
+    } catch (err) {
+      toast.error(err.message || "Could not delete inquiry.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -426,6 +446,16 @@ export default function InquiriesPanel() {
                       <StickyNote className="size-3" />
                       {item.internalNote ? "Edit Note" : "Add Note"}
                     </button>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      title="Delete inquiry from database"
+                      onClick={() => setDeleteTarget(item)}
+                      className="inline-flex items-center gap-1 rounded-sm border border-evidence/40 bg-evidence/10 px-2 py-1 text-[11px] text-evidence-glow transition hover:border-evidence hover:bg-evidence/20 disabled:opacity-50"
+                    >
+                      <Trash2 className="size-3" /> Delete
+                    </button>
                   </div>
                 </div>
 
@@ -520,6 +550,39 @@ export default function InquiriesPanel() {
           </button>
         </div>
       )}
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title="Delete Inquiry"
+      >
+        {deleteTarget && (
+          <div className="space-y-4 text-sm">
+            <p className="text-chalk/90">
+              Permanently delete inquiry <strong className="text-chalk">#{deleteTarget.id}</strong> from{" "}
+              <strong className="text-tape">{deleteTarget.name || deleteTarget.senderName || "Visitor"}</strong>?
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className={buttonClasses("ghost", "text-xs disabled:opacity-50")}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={confirmDeleteInquiry}
+                className={buttonClasses("primary", "gap-1.5 text-xs disabled:opacity-50")}
+              >
+                <Trash2 className="size-3.5" /> {deleting ? "Deleting..." : "Delete Permanently"}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -1,6 +1,11 @@
 import { query } from '../../core/db.js';
 import { AppError } from '../../core/http.js';
 import { formatMaintenancePublic, getMaintenanceState } from '../../core/maintenanceService.js';
+import { getOrSetCache } from '../../core/cache.js';
+import { getSiteLimits } from '../userPortal/userPortalService.js';
+
+const PUBLIC_CMS_TTL_MS = 60_000;
+const PUBLIC_TERMS_TTL_MS = 120_000;
 
 const SPONSOR_TIERS = ['GOLD', 'SILVER', 'BRONZE', 'COMMUNITY_PARTNER'];
 
@@ -43,6 +48,10 @@ function mapNotice(row) {
  * Fetches all visible CMS data in parallel. Zero phone numbers are selected or returned.
  */
 export async function getPublicBootstrap() {
+  return getOrSetCache('public:bootstrap', PUBLIC_CMS_TTL_MS, loadPublicBootstrap);
+}
+
+async function loadPublicBootstrap() {
   const [
     sectionRows,
     settingsRows,
@@ -50,16 +59,10 @@ export async function getPublicBootstrap() {
     themeRows,
     timelineRows,
     prizeRows,
-    organiserRows,
-    sponsorRows,
-    galleryRows,
-    howToReachRows,
-    maintenanceState,
   ] = await Promise.all([
     query(
-      `SELECT section_key, display_name, sort_order
+      `SELECT section_key, display_name, is_visible, sort_order
        FROM site_sections
-       WHERE is_visible = 1
        ORDER BY sort_order ASC, section_key ASC`
     ),
     query(
@@ -101,6 +104,17 @@ export async function getPublicBootstrap() {
        WHERE is_visible = 1
        ORDER BY rank_position ASC`
     ),
+  ]);
+
+  const [
+    organiserRows,
+    sponsorRows,
+    galleryRows,
+    howToReachRows,
+    maintenanceState,
+    swagRows,
+    collaboratorRows,
+  ] = await Promise.all([
     query(
       `SELECT id, name, role, team_group, photo_url, bio,
               linkedin_url, instagram_url, email, sort_order
@@ -129,6 +143,18 @@ export async function getPublicBootstrap() {
        LIMIT 1`
     ),
     getMaintenanceState(),
+    query(
+      `SELECT id, name, category, description, image_url, sort_order
+       FROM swags
+       WHERE is_visible = 1
+       ORDER BY sort_order ASC, id DESC`
+    ).catch(() => []),
+    query(
+      `SELECT id, name, role_label, logo_url, website_url, description, sort_order
+       FROM collaborators
+       WHERE is_visible = 1
+       ORDER BY sort_order ASC, id DESC`
+    ).catch(() => []),
   ]);
 
   const rawSettings = settingsRows[0] || null;
@@ -206,6 +232,7 @@ export async function getPublicBootstrap() {
     sections: sectionRows.map((row) => ({
       sectionKey: row.section_key,
       displayName: row.display_name,
+      isVisible: Boolean(row.is_visible),
       sortOrder: row.sort_order,
     })),
     siteSettings,
@@ -231,6 +258,23 @@ export async function getPublicBootstrap() {
       exhibitLabel: row.exhibit_label,
       imageUrl: row.image_url,
       isPlaceholder: Boolean(row.is_placeholder),
+      sortOrder: row.sort_order,
+    })),
+    swags: swagRows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      category: row.category || '',
+      description: row.description || '',
+      imageUrl: row.image_url,
+      sortOrder: row.sort_order,
+    })),
+    collaborators: collaboratorRows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      roleLabel: row.role_label || 'Collaborator',
+      logoUrl: row.logo_url || null,
+      websiteUrl: row.website_url || null,
+      description: row.description || '',
       sortOrder: row.sort_order,
     })),
     prizes: prizeRows.map((row) => ({
@@ -272,6 +316,14 @@ export async function getPublicBootstrap() {
  * GET /api/v1/public/faqs?page=1&limit=10&category=&q=
  */
 export async function getPublicFaqs({ page, limit, category, search }) {
+  const normSearch = String(search || '').trim().toLowerCase();
+  const canCache = normSearch.length <= 64;
+  if (!canCache) return loadPublicFaqs({ page, limit, category, search });
+  const cacheKey = `public:faqs:${page}:${limit}:${category || 'ALL'}:${normSearch}`;
+  return getOrSetCache(cacheKey, PUBLIC_CMS_TTL_MS, () => loadPublicFaqs({ page, limit, category, search }));
+}
+
+async function loadPublicFaqs({ page, limit, category, search }) {
   const offset = (page - 1) * limit;
   const whereClauses = ['f.is_visible = 1'];
   const params = [];
@@ -345,6 +397,10 @@ export async function getPublicFaqs({ page, limit, category, search }) {
  * GET /api/v1/public/terms
  */
 export async function getPublicTerms() {
+  return getOrSetCache('public:terms', PUBLIC_TERMS_TTL_MS, loadPublicTerms);
+}
+
+async function loadPublicTerms() {
   const rows = await query(
     `SELECT title, doc_version, effective_date, body_text,
             require_acceptance_on_register, version, updated_at
@@ -373,6 +429,11 @@ export async function getPublicTerms() {
  * GET /api/v1/public/notices?type=&themeId=
  */
 export async function getPublicNotices({ type, themeId }) {
+  const cacheKey = `public:notices:${type || 'ALL'}:${themeId ?? 'ALL'}`;
+  return getOrSetCache(cacheKey, PUBLIC_CMS_TTL_MS, () => loadPublicNotices({ type, themeId }));
+}
+
+async function loadPublicNotices({ type, themeId }) {
   const whereClauses = [
     'is_published = 1',
     '(expires_at IS NULL OR expires_at > UTC_TIMESTAMP())',
@@ -423,7 +484,7 @@ export async function createContactInquiry({ senderName, senderEmail, subject, m
  * GET /api/v1/public/teams/lookup?code=XXXXXXXX
  */
 export async function lookupTeamByCode(teamCode) {
-  const [teamRows, settingsRows] = await Promise.all([
+  const [teamRows, siteLimits] = await Promise.all([
     query(
       `SELECT t.team_code, t.team_name, t.track, t.is_roster_locked,
               leader.full_name AS leader_name,
@@ -434,7 +495,7 @@ export async function lookupTeamByCode(teamCode) {
        LIMIT 1`,
       [teamCode]
     ),
-    query(`SELECT max_team_size FROM site_settings WHERE id = 1 LIMIT 1`),
+    getSiteLimits(),
   ]);
 
   if (!teamRows.length) {
@@ -443,7 +504,7 @@ export async function lookupTeamByCode(teamCode) {
 
   const team = teamRows[0];
   const memberCount = Number(team.member_count || 0);
-  const maxSize = Number(settingsRows[0]?.max_team_size || 5);
+  const maxSize = Number(siteLimits?.maxTeamSize || 5);
   const isRosterLocked = Boolean(team.is_roster_locked);
 
   return {
@@ -461,6 +522,10 @@ export async function lookupTeamByCode(teamCode) {
  * GET /api/v1/public/gallery
  */
 export async function getPublicGallery() {
+  return getOrSetCache('public:gallery', PUBLIC_CMS_TTL_MS, loadPublicGallery);
+}
+
+async function loadPublicGallery() {
   const rows = await query(
     `SELECT id, media_type, title, caption, image_url, youtube_url, thumbnail_url, sort_order
      FROM gallery_items

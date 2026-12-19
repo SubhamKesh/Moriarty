@@ -58,6 +58,7 @@ export const MODULAR_ADMIN_SECTIONS = [
   { key: "faqs", label: "FAQs & Categories", short: "FAQs" },
   { key: "terms", label: "Terms & Conditions", short: "Terms" },
   { key: "how_to_reach", label: "How to Reach College", short: "How to Reach" },
+  { key: "developers", label: "Meet the Developers", short: "Developers" },
   { key: "site_settings", label: "Site Settings & PDFs", short: "Site Settings" },
 ];
 
@@ -67,7 +68,9 @@ export const SUPER_ADMIN_SECTIONS = [
   { key: "user_profiles", label: "User Details & Payment Status", short: "User Details" },
   { key: "judge_control", label: "Judge Docs, Scores & Rounds", short: "Judging & Rounds" },
   { key: "swags", label: "Swags", short: "Swags" },
+  { key: "collaborators", label: "Collaborators", short: "Collaborators" },
   { key: "round_results_control", label: "Rounds & Final Results", short: "Rounds & Results" },
+  { key: "landing_order", label: "Landing Page Order", short: "Page Order" },
   { key: "sections_audit", label: "Landing Sections & Audit Logs", short: "Sections & Audit" },
   { key: "maintenance_mode", label: "Maintenance Mode", short: "Maintenance" },
 ];

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Upload, Download, Trash, ExternalLink, Search } from "lucide-react";
+import { Upload, Download, Trash, Trash2, ExternalLink, Search } from "lucide-react";
 import { api, buildUrl } from "@/lib/apiClient";
 import { uploadPdfDocument } from "@/lib/cloudinaryUpload";
 import Modal from "@/components/ui/Modal";
@@ -25,6 +25,8 @@ export default function JudgeControlPanel() {
   const [roundModal, setRoundModal] = useState(null); // "SECOND_ROUND_SELECTED" | "SECOND_ROUND_NOT_SELECTED"
   const [applyingRound, setApplyingRound] = useState(false);
   const [exportingCsv, setExportingCsv] = useState(false);
+  const [deletePptTarget, setDeletePptTarget] = useState(null);
+  const [deletingPpt, setDeletingPpt] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -118,6 +120,23 @@ export default function JudgeControlPanel() {
       toast.error(err.message);
     } finally {
       setDeletingRefId(null);
+    }
+  };
+
+  const confirmDeletePpt = async () => {
+    if (!deletePptTarget || deletingPpt) return;
+    setDeletingPpt(true);
+    try {
+      const teamId = deletePptTarget.teamId || deletePptTarget.id;
+      await api.delete(`/superadmin/ppt-submissions/${teamId}`);
+      toast.success(`Deleted PPT submission & scores for ${deletePptTarget.teamName || deletePptTarget.teamCode}.`);
+      setSelectedIds((prev) => prev.filter((x) => x !== teamId));
+      setDeletePptTarget(null);
+      await load();
+    } catch (err) {
+      toast.error(err.message || "Could not delete PPT submission.");
+    } finally {
+      setDeletingPpt(false);
     }
   };
 
@@ -319,12 +338,13 @@ export default function JudgeControlPanel() {
                 <th className="px-4 py-3">Avg Score</th>
                 <th className="px-4 py-3">Judges</th>
                 <th className="px-4 py-3">Round Stage</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-chalk/10 bg-board">
               {filteredScores.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-muted">No matching scored PPTs found.</td>
+                  <td colSpan={6} className="px-4 py-8 text-center text-muted">No matching scored PPTs found.</td>
                 </tr>
               ) : (
                 filteredScores.map((s) => {
@@ -356,6 +376,16 @@ export default function JudgeControlPanel() {
                       <td className="px-4 py-3 font-display text-sm text-tape">{s.avgScore ?? "—"}</td>
                       <td className="px-4 py-3 text-muted">{s.judgesCount ?? 0}</td>
                       <td className="px-4 py-3 text-chalk">{s.roundStage || "FIRST_ROUND"}</td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          title="Delete PPT submission & judge scores from database"
+                          onClick={() => setDeletePptTarget(s)}
+                          className="inline-flex items-center gap-1 rounded-sm border border-evidence/40 bg-evidence/10 px-2 py-1 text-[11px] text-evidence-glow transition hover:border-evidence hover:bg-evidence/20"
+                        >
+                          <Trash2 className="size-3.5" /> Delete
+                        </button>
+                      </td>
                     </tr>
                   );
                 })
@@ -386,6 +416,43 @@ export default function JudgeControlPanel() {
             </button>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(deletePptTarget)}
+        onClose={() => !deletingPpt && setDeletePptTarget(null)}
+        title="Delete PPT Submission & Scores"
+      >
+        {deletePptTarget && (
+          <div className="space-y-4 text-sm">
+            <p className="text-chalk/90">
+              Permanently delete the PPT submission and all judge scores for{" "}
+              <strong className="text-chalk">{deletePptTarget.teamName}</strong>{" "}
+              (<span className="font-mono text-xs text-tape">{deletePptTarget.teamCode}</span>)?
+            </p>
+            <p className="rounded-sm border border-evidence/40 bg-evidence/10 p-3 text-xs text-muted">
+              The team&apos;s stage will reset to <strong className="text-chalk">REGISTERED</strong> so they can re-upload a fresh PPT if needed.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingPpt}
+                onClick={() => setDeletePptTarget(null)}
+                className={buttonClasses("ghost", "text-xs disabled:opacity-50")}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingPpt}
+                onClick={confirmDeletePpt}
+                className={buttonClasses("primary", "gap-1.5 text-xs disabled:opacity-50")}
+              >
+                <Trash2 className="size-3.5" /> {deletingPpt ? "Deleting..." : "Delete Permanently"}
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

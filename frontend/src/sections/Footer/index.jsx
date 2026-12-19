@@ -108,12 +108,12 @@ export default function Footer() {
           {/* Right: Quick Links, PDFs & Meet the Developer */}
           <div className="flex flex-col items-start gap-6 md:items-end">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs text-muted md:justify-end">
-              <Link to="/faq" className="transition hover:text-chalk">FAQ</Link>
-              <Link to="/#contact" className="transition hover:text-chalk">Contact</Link>
-              <Link to="/notices" className="transition hover:text-chalk">Notices</Link>
-              <Link to="/terms" className="transition hover:text-chalk">Terms &amp; Conditions</Link>
-              <Link to="/how-to-reach" className="transition hover:text-chalk">How to Reach</Link>
               <Link to="/gallery" className="transition hover:text-chalk">Gallery</Link>
+              <Link to="/faq" className="transition hover:text-chalk">FAQ</Link>
+              <Link to="/terms" className="transition hover:text-chalk">Terms &amp; Conditions</Link>
+              <Link to="/notices" className="transition hover:text-chalk">Notices</Link>
+              <Link to="/how-to-reach" className="transition hover:text-chalk">How to Reach</Link>
+              <Link to="/#contact" className="transition hover:text-chalk">Contact</Link>
               {brochureUrl && (
                 <a
                   href={brochureUrl}

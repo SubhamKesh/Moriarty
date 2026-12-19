@@ -1,7 +1,9 @@
 import { query } from './db.js';
 import { AppError } from './http.js';
+import { getOrSetCache, invalidateCache } from './cache.js';
 
-const CACHE_TTL_MS = 5_000;
+const MAINTENANCE_CACHE_KEY = 'system:maintenance';
+const CACHE_TTL_MS = 30_000;
 
 export const DEFAULT_MAINTENANCE_STATE = Object.freeze({
   isEnabled: false,
@@ -16,8 +18,6 @@ export const DEFAULT_MAINTENANCE_STATE = Object.freeze({
   updatedAt: null,
 });
 
-let cachedState = null;
-let cacheExpiresAt = 0;
 
 function mapRow(row) {
   if (!row) return { ...DEFAULT_MAINTENANCE_STATE };
@@ -55,40 +55,38 @@ export function formatMaintenancePublic(state) {
  * Clear in-memory maintenance cache immediately (called after Super Admin updates).
  */
 export function invalidateMaintenanceCache() {
-  cachedState = null;
-  cacheExpiresAt = 0;
+  invalidateCache(MAINTENANCE_CACHE_KEY);
 }
 
 /**
- * Fetch maintenance settings from MySQL with a short in-memory TTL cache.
+ * Fetch maintenance settings from MySQL with a stampede-protected in-memory TTL cache.
  * Falls back gracefully to disabled if migration 009 has not been applied yet.
  */
 export async function getMaintenanceState({ bypassCache = false } = {}) {
-  const now = Date.now();
-  if (!bypassCache && cachedState && now < cacheExpiresAt) {
-    return cachedState;
-  }
-
-  try {
-    const rows = await query(
-      `SELECT is_enabled, title, message_md, expected_end_at,
-              show_landing_banner, allow_public_subpages, contact_note,
-              updated_by, updated_at
-       FROM maintenance_settings
-       WHERE id = 1
-       LIMIT 1`
-    );
-    const state = mapRow(rows[0] || null);
-    cachedState = state;
-    cacheExpiresAt = now + CACHE_TTL_MS;
-    return state;
-  } catch (err) {
-    // ER_NO_SUCH_TABLE (1146): allow server to boot cleanly before migration 009 runs
-    if (err?.code === 'ER_NO_SUCH_TABLE' || err?.errno === 1146) {
-      return { ...DEFAULT_MAINTENANCE_STATE };
-    }
-    throw err;
-  }
+  return getOrSetCache(
+    MAINTENANCE_CACHE_KEY,
+    CACHE_TTL_MS,
+    async () => {
+      try {
+        const rows = await query(
+          `SELECT is_enabled, title, message_md, expected_end_at,
+                  show_landing_banner, allow_public_subpages, contact_note,
+                  updated_by, updated_at
+           FROM maintenance_settings
+           WHERE id = 1
+           LIMIT 1`
+        );
+        return mapRow(rows[0] || null);
+      } catch (err) {
+        // ER_NO_SUCH_TABLE (1146): allow server to boot cleanly before migration 009 runs
+        if (err?.code === 'ER_NO_SUCH_TABLE' || err?.errno === 1146) {
+          return { ...DEFAULT_MAINTENANCE_STATE };
+        }
+        throw err;
+      }
+    },
+    { bypassCache }
+  );
 }
 
 /**

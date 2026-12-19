@@ -495,3 +495,66 @@ export async function handleImportLeaderboardCsv(req, res) {
 
   return sendOk(res, summary);
 }
+
+
+/**
+ * DELETE /api/v1/superadmin/leaderboard/:teamId
+ */
+export async function handleDeleteLeaderboardEntry(req, res) {
+  const teamId = parsePositiveInt(req.params.teamId, 'teamId');
+
+  const deleted = await withTransaction(async (conn) => {
+    const [rows] = await conn.execute(
+      `SELECT fl.id, fl.team_id, fl.track, fl.final_rank, fl.final_score, t.team_code, t.team_name
+       FROM final_leaderboard fl
+       INNER JOIN teams t ON t.id = fl.team_id
+       WHERE fl.team_id = ?
+       LIMIT 1 FOR UPDATE`,
+      [teamId]
+    );
+    if (!rows.length) {
+      throw new AppError('NOT_FOUND', 'Leaderboard entry not found.', 404);
+    }
+    const entry = rows[0];
+    await conn.execute(`DELETE FROM final_leaderboard WHERE team_id = ?`, [teamId]);
+
+    await logAdminAudit(conn, req, {
+      sectionKey: 'site_settings',
+      action: 'DELETE_LEADERBOARD_ENTRY',
+      entityId: entry.id,
+      beforeSnapshot: {
+        teamId: entry.team_id,
+        teamCode: entry.team_code,
+        teamName: entry.team_name,
+        track: entry.track,
+        finalRank: entry.final_rank,
+        finalScore: entry.final_score,
+      },
+    });
+
+    return { deletedTeamId: teamId, teamCode: entry.team_code };
+  });
+
+  return sendOk(res, deleted);
+}
+
+/**
+ * DELETE /api/v1/superadmin/leaderboard
+ */
+export async function handleClearLeaderboard(req, res) {
+  const result = await withTransaction(async (conn) => {
+    const [countRows] = await conn.execute(`SELECT COUNT(*) AS total FROM final_leaderboard`);
+    const total = Number(countRows[0]?.total || 0);
+    await conn.execute(`DELETE FROM final_leaderboard`);
+
+    await logAdminAudit(conn, req, {
+      sectionKey: 'site_settings',
+      action: 'CLEAR_FINAL_LEADERBOARD',
+      beforeSnapshot: { deletedCount: total },
+    });
+
+    return { deletedCount: total };
+  });
+
+  return sendOk(res, result);
+}

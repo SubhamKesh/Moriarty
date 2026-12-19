@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, Upload, Save, Trophy, Video, MapPin, CheckCircle2, Mail } from "lucide-react";
+import { Download, Upload, Save, Trophy, Video, MapPin, CheckCircle2, Mail, Trash2 } from "lucide-react";
 import { api, buildUrl } from "@/lib/apiClient";
+import Modal from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import RichContentEditor from "@/components/ui/RichContentEditor";
@@ -39,6 +40,8 @@ export default function RoundResultsControlPanel() {
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [advancing, setAdvancing] = useState(false);
+  const [deleteLbTarget, setDeleteLbTarget] = useState(null); // null | { mode: "single", entry } | { mode: "all" }
+  const [deletingLb, setDeletingLb] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -137,6 +140,27 @@ export default function RoundResultsControlPanel() {
     } finally {
       setImporting(false);
       e.target.value = "";
+    }
+  };
+
+  const confirmDeleteLeaderboard = async () => {
+    if (!deleteLbTarget || deletingLb) return;
+    setDeletingLb(true);
+    try {
+      if (deleteLbTarget.mode === "all") {
+        await api.delete("/superadmin/leaderboard");
+        toast.success("Final leaderboard cleared from database.");
+      } else {
+        const entry = deleteLbTarget.entry;
+        await api.delete(`/superadmin/leaderboard/${entry.teamId}`);
+        toast.success(`Removed ${entry.teamName} from final leaderboard.`);
+      }
+      setDeleteLbTarget(null);
+      await load();
+    } catch (err) {
+      toast.error(err.message || "Could not delete leaderboard entry.");
+    } finally {
+      setDeletingLb(false);
     }
   };
 
@@ -569,6 +593,15 @@ export default function RoundResultsControlPanel() {
                     className="hidden"
                   />
                 </label>
+                {leaderboard.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteLbTarget({ mode: "all" })}
+                    className="inline-flex items-center gap-1.5 rounded-sm border border-evidence/50 bg-evidence/10 px-3 py-2 font-display text-xs text-evidence-glow transition hover:border-evidence hover:bg-evidence/20"
+                  >
+                    <Trash2 className="size-3.5" /> Clear Leaderboard
+                  </button>
+                )}
               </div>
             </div>
 
@@ -599,7 +632,8 @@ export default function RoundResultsControlPanel() {
                         <th className="py-2 pr-3">Team Code</th>
                         <th className="py-2 pr-3">Team Name</th>
                         <th className="py-2 pr-3 text-right">Final Score</th>
-                        <th className="py-2">Remarks</th>
+                        <th className="py-2 pr-3">Remarks</th>
+                        <th className="py-2 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-chalk/10">
@@ -614,7 +648,17 @@ export default function RoundResultsControlPanel() {
                           <td className="py-2 pr-3 font-display text-muted">{r.teamCode}</td>
                           <td className="py-2 pr-3 font-medium text-chalk">{r.teamName}</td>
                           <td className="py-2 pr-3 text-right font-display text-chalk">{r.finalScore}</td>
-                          <td className="py-2 text-muted">{r.remarks || "—"}</td>
+                          <td className="py-2 pr-3 text-muted">{r.remarks || "—"}</td>
+                          <td className="py-2 text-right">
+                            <button
+                              type="button"
+                              title="Delete entry from final leaderboard"
+                              onClick={() => setDeleteLbTarget({ mode: "single", entry: r })}
+                              className="inline-flex items-center gap-1 rounded-sm border border-evidence/40 bg-evidence/10 px-2 py-1 text-[11px] text-evidence-glow transition hover:border-evidence hover:bg-evidence/20"
+                            >
+                              <Trash2 className="size-3" />
+                            </button>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -625,6 +669,45 @@ export default function RoundResultsControlPanel() {
           </div>
         </div>
       )}
+
+      <Modal
+        open={Boolean(deleteLbTarget)}
+        onClose={() => !deletingLb && setDeleteLbTarget(null)}
+        title={deleteLbTarget?.mode === "all" ? "Clear Final Leaderboard" : "Delete Leaderboard Entry"}
+      >
+        {deleteLbTarget && (
+          <div className="space-y-4 text-sm">
+            {deleteLbTarget.mode === "all" ? (
+              <p className="text-chalk/90">
+                Permanently delete all <strong className="text-chalk">{leaderboard.length}</strong> ranked team entries from the final leaderboard table?
+              </p>
+            ) : (
+              <p className="text-chalk/90">
+                Permanently remove <strong className="text-chalk">{deleteLbTarget.entry.teamName}</strong>{" "}
+                (<span className="font-mono text-xs text-tape">{deleteLbTarget.entry.teamCode}</span>) from the final leaderboard?
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingLb}
+                onClick={() => setDeleteLbTarget(null)}
+                className={buttonClasses("ghost", "text-xs disabled:opacity-50")}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingLb}
+                onClick={confirmDeleteLeaderboard}
+                className={buttonClasses("primary", "gap-1.5 text-xs disabled:opacity-50")}
+              >
+                <Trash2 className="size-3.5" /> {deletingLb ? "Deleting..." : "Delete Permanently"}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

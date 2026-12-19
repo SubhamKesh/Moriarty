@@ -331,3 +331,146 @@ export async function handleUpdateTerms(req, res) {
 
   return sendOk(res, updated);
 }
+
+// --- 4. MEET THE DEVELOPERS (Modular Admin Section) ---
+
+const DEV_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const DEV_GITHUB_HANDLE_RE = /^@?[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/;
+const DEV_GITHUB_URL_RE = /^https?:\/\/(?:www\.)?github\.com\/[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?\/?$/i;
+const DEV_LINKEDIN_URL_RE = /^https?:\/\/(?:[a-z]{2,3}\.)?(?:www\.)?linkedin\.com\/(?:in|pub)\/[a-zA-Z0-9._%-]{2,100}\/?$/i;
+const DEV_INSTAGRAM_HANDLE_RE = /^@?[a-zA-Z0-9._]{1,30}$/;
+const DEV_INSTAGRAM_URL_RE = /^https?:\/\/(?:www\.)?instagram\.com\/[a-zA-Z0-9._]{1,30}\/?$/i;
+const DEV_TWITTER_HANDLE_RE = /^@?[a-zA-Z0-9_]{1,15}$/;
+const DEV_TWITTER_URL_RE = /^https?:\/\/(?:www\.)?(?:twitter\.com|x\.com)\/[a-zA-Z0-9_]{1,15}\/?$/i;
+
+function validateAndNormalizeDeveloper(raw, index) {
+  const label = `Developer #${index + 1}`;
+  const name = String(raw?.name || '').trim();
+  if (!name || name.length > 100) {
+    throw new AppError('VALIDATION_ERROR', `${label}: Name is required (max 100 chars).`, 400);
+  }
+
+  const team = String(raw?.team || raw?.role || 'Frontend').trim().slice(0, 60) || 'Frontend';
+  const post = String(raw?.post || '').trim().slice(0, 100);
+  const bio = String(raw?.bio || '').trim().slice(0, 400);
+  const image = String(raw?.image || raw?.photoUrl || '').trim();
+  if (image && !/^(https?:\/\/|\/assets\/)/i.test(image)) {
+    throw new AppError('VALIDATION_ERROR', `${label}: Profile photo must be a valid HTTP(S) URL or uploaded image.`, 400);
+  }
+
+  const email = String(raw?.email || '').trim();
+  if (email && !DEV_EMAIL_RE.test(email)) {
+    throw new AppError('VALIDATION_ERROR', `${label}: Invalid email address format.`, 400);
+  }
+
+  let github = String(raw?.github || '').trim();
+  if (github) {
+    if (DEV_GITHUB_HANDLE_RE.test(github)) {
+      github = `https://github.com/${github.replace(/^@/, '')}`;
+    } else {
+      const withProto = /^https?:\/\//i.test(github) ? github : `https://${github}`;
+      if (!DEV_GITHUB_URL_RE.test(withProto)) {
+        throw new AppError('VALIDATION_ERROR', `${label}: GitHub must be a valid username or https://github.com/<username> URL.`, 400);
+      }
+      github = withProto;
+    }
+  }
+
+  let linkedin = String(raw?.linkedin || '').trim();
+  if (linkedin) {
+    const withProto = /^https?:\/\//i.test(linkedin) ? linkedin : `https://${linkedin}`;
+    if (!DEV_LINKEDIN_URL_RE.test(withProto)) {
+      throw new AppError('VALIDATION_ERROR', `${label}: LinkedIn must be a valid https://linkedin.com/in/<handle> URL.`, 400);
+    }
+    linkedin = withProto;
+  }
+
+  let instagram = String(raw?.instagram || '').trim();
+  if (instagram) {
+    if (DEV_INSTAGRAM_HANDLE_RE.test(instagram)) {
+      instagram = `https://instagram.com/${instagram.replace(/^@/, '')}`;
+    } else {
+      const withProto = /^https?:\/\//i.test(instagram) ? instagram : `https://${instagram}`;
+      if (!DEV_INSTAGRAM_URL_RE.test(withProto)) {
+        throw new AppError('VALIDATION_ERROR', `${label}: Instagram must be a valid @handle or https://instagram.com/<handle> URL.`, 400);
+      }
+      instagram = withProto;
+    }
+  }
+
+  let twitter = String(raw?.twitter || '').trim();
+  if (twitter) {
+    if (DEV_TWITTER_HANDLE_RE.test(twitter)) {
+      twitter = `https://x.com/${twitter.replace(/^@/, '')}`;
+    } else {
+      const withProto = /^https?:\/\//i.test(twitter) ? twitter : `https://${twitter}`;
+      if (!DEV_TWITTER_URL_RE.test(withProto)) {
+        throw new AppError('VALIDATION_ERROR', `${label}: X / Twitter must be a valid @handle or https://x.com/<handle> URL.`, 400);
+      }
+      twitter = withProto;
+    }
+  }
+
+  let portfolio = String(raw?.portfolio || raw?.website || raw?.link || '').trim();
+  if (portfolio) {
+    const withProto = /^https?:\/\//i.test(portfolio) ? portfolio : `https://${portfolio}`;
+    try {
+      const u = new URL(withProto);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('bad');
+      portfolio = u.toString();
+    } catch {
+      throw new AppError('VALIDATION_ERROR', `${label}: Portfolio must be a valid https:// URL.`, 400);
+    }
+  }
+
+  const entry = { name, team };
+  if (post) entry.post = post;
+  if (bio) entry.bio = bio;
+  if (image) entry.image = image;
+  if (email) entry.email = email;
+  if (github) entry.github = github;
+  if (linkedin) entry.linkedin = linkedin;
+  if (instagram) entry.instagram = instagram;
+  if (twitter) entry.twitter = twitter;
+  if (portfolio) entry.link = portfolio;
+  return entry;
+}
+
+export async function handleGetDevelopers(_req, res) {
+  const rows = await query(`SELECT developers_json FROM site_settings WHERE id = 1 LIMIT 1`);
+  const developers = rows.length ? parseJsonField(rows[0].developers_json, []) : [];
+  return sendOk(res, { developers: Array.isArray(developers) ? developers : [] });
+}
+
+export async function handleUpdateDevelopers(req, res) {
+  const body = await readJsonBody(req);
+  if (!Array.isArray(body.developers)) {
+    throw new AppError('VALIDATION_ERROR', 'developers must be an array.', 400);
+  }
+  if (body.developers.length > 50) {
+    throw new AppError('VALIDATION_ERROR', 'Maximum 50 developers allowed.', 400);
+  }
+
+  const normalized = body.developers.map((dev, idx) => validateAndNormalizeDeveloper(dev, idx));
+
+  await withTransaction(async (conn) => {
+    const [rows] = await conn.execute(`SELECT developers_json FROM site_settings WHERE id = 1 FOR UPDATE`);
+    if (!rows.length) {
+      throw new AppError('NOT_FOUND', 'Site settings record missing.', 404);
+    }
+    const before = parseJsonField(rows[0].developers_json, []);
+    await conn.execute(
+      `UPDATE site_settings SET developers_json = ?, updated_by = ? WHERE id = 1`,
+      [JSON.stringify(normalized), req.user.id]
+    );
+    await logAdminAudit(conn, req, {
+      sectionKey: 'developers',
+      action: 'UPDATE_DEVELOPERS',
+      entityId: 1,
+      beforeSnapshot: { count: Array.isArray(before) ? before.length : 0 },
+      afterSnapshot: { count: normalized.length },
+    });
+  });
+
+  return sendOk(res, { developers: normalized });
+}

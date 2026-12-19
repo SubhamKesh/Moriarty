@@ -4,6 +4,7 @@ import { writeAuditLog } from '../../core/auditService.js';
 
 export const ADMIN_UPLOAD_PURPOSE_TO_SECTION = {
   organiser_photo: 'organisers',
+  developer_photo: 'developers',
   gallery_photo: 'gallery',
   theme_photo: 'themes',
   timeline_image: 'timeline',

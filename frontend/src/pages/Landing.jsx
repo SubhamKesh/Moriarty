@@ -8,6 +8,7 @@ import Prizes from "@/sections/Prizes";
 import Swags from "@/sections/Swags";
 import Registration from "@/sections/Registration";
 import Sponsors from "@/sections/Sponsors";
+import Collaborators from "@/sections/Collaborators";
 import GallerySection from "@/sections/Gallery";
 import Organisers from "@/sections/Organisers";
 import HowToReachSection from "@/sections/HowToReach";
@@ -25,6 +26,7 @@ const SECTION_MAP = {
   swags: Swags,
   registration: Registration,
   sponsors: Sponsors,
+  collaborators: Collaborators,
   gallery: GallerySection,
   organisers: Organisers,
   how_to_reach: HowToReachSection,

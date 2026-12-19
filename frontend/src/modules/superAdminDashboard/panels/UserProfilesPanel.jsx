@@ -11,10 +11,12 @@ import {
   ShieldCheck,
   Clock,
   Lock,
+  Trash2,
 } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import Modal from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
+import { buttonClasses } from "@/components/ui/buttonStyles";
 
 function statusBadgeClass(status) {
   if (status === "APPROVED") return "border-emerald-500/50 bg-emerald-950/50 text-emerald-300";
@@ -61,6 +63,8 @@ export default function UserProfilesPanel() {
   const [totalPages, setTotalPages] = useState(1);
   const [detail, setDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -77,6 +81,22 @@ export default function UserProfilesPanel() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const confirmDeleteUser = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/superadmin/users/${deleteTarget.id}`);
+      toast.success(`Deleted ${deleteTarget.fullName || deleteTarget.email} from the database.`);
+      if (detail?.user?.id === deleteTarget.id) setDetail(null);
+      setDeleteTarget(null);
+      await load();
+    } catch (err) {
+      toast.error(err.message || "Could not delete user.");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const inspectUser = async (userId) => {
     setLoadingDetail(true);
@@ -207,7 +227,7 @@ export default function UserProfilesPanel() {
                       <th className="px-4 py-2.5">Discord</th>
                       {groupBy !== "TEAM" && <th className="px-4 py-2.5">Team</th>}
                       <th className="px-4 py-2.5">Payment Status</th>
-                      <th className="px-4 py-2.5 text-right">Profile</th>
+                      <th className="px-4 py-2.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-chalk/10">
@@ -263,14 +283,24 @@ export default function UserProfilesPanel() {
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
-                            <button
-                              type="button"
-                              disabled={loadingDetail}
-                              onClick={() => inspectUser(u.id)}
-                              className="inline-flex items-center gap-1 rounded-sm border border-chalk/20 px-2.5 py-1 text-chalk hover:border-tape"
-                            >
-                              <Eye className="size-3.5" /> View
-                            </button>
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                disabled={loadingDetail}
+                                onClick={() => inspectUser(u.id)}
+                                className="inline-flex items-center gap-1 rounded-sm border border-chalk/20 px-2.5 py-1 text-chalk hover:border-tape"
+                              >
+                                <Eye className="size-3.5" /> View
+                              </button>
+                              <button
+                                type="button"
+                                title="Delete user from database"
+                                onClick={() => setDeleteTarget(u)}
+                                className="inline-flex items-center gap-1 rounded-sm border border-evidence/40 bg-evidence/10 px-2 py-1 text-evidence-glow transition hover:border-evidence hover:bg-evidence/20"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -473,6 +503,54 @@ export default function UserProfilesPanel() {
                 Not currently registered in any team.
               </p>
             )}
+
+            {activeUser && (
+              <div className="flex justify-end border-t border-chalk/10 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(activeUser)}
+                  className="inline-flex items-center gap-1.5 rounded-sm border border-evidence/50 bg-evidence/15 px-3 py-1.5 font-display text-xs text-evidence-glow transition hover:bg-evidence/25"
+                >
+                  <Trash2 className="size-3.5" /> Delete User Permanently
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title="Delete User from Database"
+      >
+        {deleteTarget && (
+          <div className="space-y-4 text-sm">
+            <p className="text-chalk/90">
+              Permanently delete <strong className="text-chalk">{deleteTarget.fullName || deleteTarget.email}</strong>{" "}
+              (<span className="font-mono text-xs text-tape">{deleteTarget.email}</span>) from the database?
+            </p>
+            <p className="rounded-sm border border-evidence/40 bg-evidence/10 p-3 text-xs text-muted">
+              This removes the user account and all active sessions. If they lead a team with other members, leadership automatically transfers to the next member; if they are the sole member, their team record is also deleted.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className={buttonClasses("ghost", "text-xs disabled:opacity-50")}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={confirmDeleteUser}
+                className={buttonClasses("primary", "gap-1.5 text-xs disabled:opacity-50")}
+              >
+                <Trash2 className="size-3.5" /> {deleting ? "Deleting..." : "Delete Permanently"}
+              </button>
+            </div>
           </div>
         )}
       </Modal>
