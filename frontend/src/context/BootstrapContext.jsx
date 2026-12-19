@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { api } from "@/lib/apiClient";
+import { api, setMaintenanceHandler } from "@/lib/apiClient";
 import { site as fallbackSite } from "@/data/site";
 import { DEFAULT_THEMES } from "@/sections/Theme/themeData";
 import { prizes as fallbackPrizes } from "@/data/prizes";
@@ -33,6 +33,7 @@ const DEFAULT_BOOTSTRAP = {
     brochurePdfUrl: "",
     sopPdfUrl: "",
     whatsappChannelUrl: "",
+    discordServerUrl: "https://discord.gg/xpfjXZRpn",
     prizeDisplayMode: "SINGLE_SUMMARY",
     prizeSummaryText: "₹1 Lakh+",
     prizeSummarySubtitle: "Total Prize Pool across Hardware & Software Tracks",
@@ -45,8 +46,19 @@ const DEFAULT_BOOTSTRAP = {
     developers: [
       { name: "Moriarty Web Team", role: "Frontend & Backend Engineering" },
     ],
-    hardwareFee: 100,
+    hardwareFee: 99,
     softwareFee: 49,
+  },
+  maintenance: {
+    isEnabled: false,
+    title: "Scheduled Maintenance",
+    messageMd:
+      "The **Moriarty Portal** is currently undergoing scheduled maintenance.\n\nPlease check back shortly.",
+    expectedEndAt: null,
+    showLandingBanner: true,
+    allowPublicSubpages: true,
+    contactNote: null,
+    updatedAt: null,
   },
   siteSections: DEFAULT_SECTIONS,
     themes: DEFAULT_THEMES,
@@ -190,8 +202,15 @@ function adaptBootstrap(res) {
 
   // sponsors come grouped by tier: { GOLD: [], SILVER: [], ... } -> flat list with `tier`
   if (res.sponsors && !Array.isArray(res.sponsors) && typeof res.sponsors === "object") {
-    out.sponsors = SPONSOR_TIER_ORDER.flatMap((tier) =>
-      (res.sponsors[tier] || []).map((s) => ({ ...s, tier, logo: s.logo ?? s.logoUrl, url: s.url ?? s.websiteUrl }))
+    const extraTiers = Object.keys(res.sponsors).filter((k) => !SPONSOR_TIER_ORDER.includes(k));
+    const orderedTiers = [...SPONSOR_TIER_ORDER, ...extraTiers];
+    out.sponsors = orderedTiers.flatMap((tier) =>
+      (Array.isArray(res.sponsors[tier]) ? res.sponsors[tier] : []).map((s) => ({
+        ...s,
+        tier,
+        logo: s.logo ?? s.logoUrl,
+        url: s.url ?? s.websiteUrl,
+      }))
     );
   } else if (Array.isArray(res.sponsors)) {
     out.sponsors = res.sponsors.map((s) => ({ ...s, logo: s.logo ?? s.logoUrl, url: s.url ?? s.websiteUrl }));
@@ -230,13 +249,16 @@ export function BootstrapProvider({ children }) {
           ...prev,
           ...res,
           siteSettings: { ...prev.siteSettings, ...(res.siteSettings || res.site_settings || {}) },
+          maintenance: res.maintenance
+            ? { ...prev.maintenance, ...res.maintenance }
+            : prev.maintenance,
           siteSections:
             Array.isArray(res.siteSections || res.site_sections) && (res.siteSections || res.site_sections).length > 0
               ? res.siteSections || res.site_sections
               : prev.siteSections,
-          themes: Array.isArray(res.themes) ? res.themes : prev.themes,
+          themes: Array.isArray(res.themes) && res.themes.length > 0 ? res.themes : prev.themes,
           notices: Array.isArray(res.notices) ? res.notices : prev.notices,
-         timeline: Array.isArray(res.timeline) ? res.timeline : prev.timeline,
+          timeline: Array.isArray(res.timeline) && res.timeline.length > 0 ? res.timeline : prev.timeline,
           prizes: Array.isArray(res.prizes) && res.prizes.length > 0 ? res.prizes : prev.prizes,
           sponsors: Array.isArray(res.sponsors) ? res.sponsors : prev.sponsors,
           sponsorTiers: Array.isArray(res.sponsorTiers) ? res.sponsorTiers : prev.sponsorTiers,
@@ -256,6 +278,21 @@ export function BootstrapProvider({ children }) {
 
   useEffect(() => {
     refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    setMaintenanceHandler((details) => {
+      setData((prev) => ({
+        ...prev,
+        maintenance: {
+          ...prev.maintenance,
+          ...(details && typeof details === "object" ? details : {}),
+          isEnabled: true,
+        },
+      }));
+      refresh();
+    });
+    return () => setMaintenanceHandler(null);
   }, [refresh]);
 
   const value = useMemo(

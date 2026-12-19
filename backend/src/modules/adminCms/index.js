@@ -5,6 +5,8 @@ import {
   handleGetTerms,
   handleUpdateHowToReach,
   handleUpdateSiteSettings,
+  handleGetChapterLogos,
+  handleUpdateChapterLogos,
   handleUpdateTerms,
 } from './adminCms.singletons.js';
 import {
@@ -56,6 +58,8 @@ export function registerAdminCmsModule(router) {
   router.put('/api/v1/admin/terms', requireAuth, requireCsrf, requireSection('terms'), handleUpdateTerms);
 
   // Collections
+  router.get('/api/v1/admin/organisers/chapter-logos', requireAuth, requireSection('organisers'), handleGetChapterLogos);
+  router.put('/api/v1/admin/organisers/chapter-logos', requireAuth, requireCsrf, requireSection('organisers'), handleUpdateChapterLogos);
   registerCrud(router, '/api/v1/admin/organisers', 'organisers', organisersHandlers);
   registerCrud(router, '/api/v1/admin/notices', 'notices', noticesHandlers);
   registerCrud(router, '/api/v1/admin/themes', 'themes', themesHandlers);

@@ -3,6 +3,7 @@ import { motion, useReducedMotion, useScroll, useTransform } from "motion/react"
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SCENES } from "./ThemeScenes";
+import { RichContent } from "@/lib/textFormat";
 import { DEFAULT_THEMES, TRACKS, normalizeThemes } from "./themeData";
 import "./theme-stack.css";
 
@@ -68,7 +69,7 @@ function Body({ t, i, total, open }) {
         </button>
         <div className="ts-reveal" id={copyId}>
           <div>
-            <p className="ts-copy">{t.desc}</p>
+            <RichContent text={t.desc} className="ts-copy" />
           </div>
         </div>
         <div className="ts-foot">

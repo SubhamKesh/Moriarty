@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Upload, TriangleAlert, CircleCheck, ArrowLeft } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
@@ -13,6 +13,7 @@ import { ParagraphText } from "@/lib/textFormat";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
 export default function PaymentPage() {
+  const navigate = useNavigate();
   const toast = useToast();
   const [info, setInfo] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -37,6 +38,12 @@ export default function PaymentPage() {
     setQrUnavailable(false);
     try {
       const res = await api.get("/payments/checkout-info");
+      const currentStatus = String(res?.paymentStatus || res?.payment_status || "UNPAID").toUpperCase();
+      if (currentStatus === "PENDING_VERIFICATION") {
+        toast.error("Payment is already pending verification. Redirected to prevent double payment.");
+        navigate("/dashboard", { replace: true, state: { paymentNotice: "ALREADY_PENDING" } });
+        return;
+      }
       setInfo(res);
     } catch (err) {
       if (err.code === "PAYMENT_QR_UNAVAILABLE") {
@@ -47,7 +54,7 @@ export default function PaymentPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, navigate]);
 
   useEffect(() => {
     loadInfo();
@@ -61,7 +68,7 @@ export default function PaymentPage() {
       const uploaded = await uploadImageWebP(file, { scope: "user", purpose: "payment_proof" });
       setScreenshotUrl(uploaded.url);
       clearError("screenshotUrl");
-      toast.success("Payment screenshot compressed (WebP) and uploaded.");
+      toast.success("Screenshot uploaded.");
     } catch (err) {
       setErrors((prev) => ({ ...prev, screenshotUrl: err.message || "Screenshot upload failed." }));
     } finally {
@@ -95,8 +102,8 @@ export default function PaymentPage() {
         accountHolderName: accountHolderName.trim(),
       });
       setConfirmRefundModalOpen(false);
-      setPendingModalOpen(true);
-      loadInfo();
+      toast.success("Payment proof submitted! Status is now Pending Verification.");
+      navigate("/dashboard", { replace: true, state: { paymentNotice: "JUST_SUBMITTED" } });
     } catch (err) {
       toast.error(err.message || "Could not submit payment proof.");
     } finally {
@@ -217,7 +224,7 @@ export default function PaymentPage() {
                         <h2 className="font-display text-lg text-chalk">Submit Payment Proof</h2>
                         <div>
                           <label className="mb-1 block text-xs uppercase text-muted">
-                            Payment Screenshot * (Auto WebP)
+                            Payment Screenshot *
                           </label>
                           <label className={`flex cursor-pointer items-center justify-center gap-2 rounded-sm border border-dashed ${inputBorderClass(Boolean(errors.screenshotUrl))} bg-ink px-4 py-4 text-xs text-chalk`}>
                             <Upload className="size-4" />

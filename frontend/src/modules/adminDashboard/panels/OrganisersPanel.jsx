@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Lock, Pencil, Plus, Trash, Upload, X } from "lucide-react";
+import { Eye, EyeOff, Image as ImageIcon, Lock, Pencil, Plus, RotateCcw, Save, Trash, Upload, X } from "lucide-react";
 import { Navigate } from "react-router-dom";
 import { api } from "@/lib/apiClient";
 import { uploadImageWebP } from "@/lib/cloudinaryUpload";
@@ -8,6 +8,8 @@ import { useBootstrap } from "@/context/BootstrapContext";
 import { ROLES } from "@/lib/constants";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
+import OrganiserCard from "@/sections/Organisers/OrganiserCard";
+import { GdgLogo, IeeeLogo } from "@/sections/Organisers/ChapterLogos";
 import {
   CHAPTERS,
   cleanOrganiserRole,
@@ -28,7 +30,7 @@ const EMPTY = {
 
 export default function OrganisersPanel() {
   const { user, permissions } = useAuth();
-  const { refresh } = useBootstrap();
+  const { siteSettings, refresh } = useBootstrap();
   const toast = useToast();
   const [items, setItems] = useState([]);
   const [activeTab, setActiveTab] = useState("ieee");
@@ -36,6 +38,13 @@ export default function OrganisersPanel() {
   const [form, setForm] = useState(EMPTY);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showCardPreview, setShowCardPreview] = useState(true);
+  const [chapterLogos, setChapterLogos] = useState({
+    ieeeLogoUrl: siteSettings?.ieeeLogoUrl || "",
+    gdgLogoUrl: siteSettings?.gdgLogoUrl || "",
+  });
+  const [uploadingLogo, setUploadingLogo] = useState(null);
+  const [savingLogos, setSavingLogos] = useState(false);
 
   const isSuperAdmin = user?.role === ROLES.SUPER_ADMIN;
   const isPermittedAdmin =
@@ -45,8 +54,17 @@ export default function OrganisersPanel() {
   const load = useCallback(async () => {
     if (!canEdit) return;
     try {
-      const res = await api.get("/admin/organisers");
+      const [res, logoRes] = await Promise.all([
+        api.get("/admin/organisers"),
+        api.get("/admin/organisers/chapter-logos").catch(() => null),
+      ]);
       setItems(res?.items || (Array.isArray(res) ? res : []));
+      if (logoRes) {
+        setChapterLogos({
+          ieeeLogoUrl: logoRes.ieeeLogoUrl || "",
+          gdgLogoUrl: logoRes.gdgLogoUrl || "",
+        });
+      }
     } catch (err) {
       toast.error(err.message || "Could not load organisers.");
     }
@@ -147,6 +165,50 @@ export default function OrganisersPanel() {
     }
   };
 
+  const handleChapterLogoUpload = async (chapterKey, e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingLogo(chapterKey);
+    try {
+      const up = await uploadImageWebP(file, { scope: "admin", purpose: "organiser_photo" });
+      const field = chapterKey === "ieee" ? "ieeeLogoUrl" : "gdgLogoUrl";
+      setChapterLogos((prev) => ({ ...prev, [field]: up.url }));
+      toast.success(`${chapterKey.toUpperCase()} logo uploaded. Click Save Logos to publish.`);
+    } catch (err) {
+      toast.error(err.message || "Logo upload failed.");
+    } finally {
+      setUploadingLogo(null);
+      e.target.value = "";
+    }
+  };
+
+  const handleSaveChapterLogos = async () => {
+    setSavingLogos(true);
+    try {
+      const res = await api.put("/admin/organisers/chapter-logos", {
+        ieeeLogoUrl: chapterLogos.ieeeLogoUrl.trim() || null,
+        gdgLogoUrl: chapterLogos.gdgLogoUrl.trim() || null,
+      });
+      setChapterLogos({
+        ieeeLogoUrl: res?.ieeeLogoUrl || "",
+        gdgLogoUrl: res?.gdgLogoUrl || "",
+      });
+      toast.success("IEEE & GDG chapter logos updated.");
+      await refresh?.();
+    } catch (err) {
+      toast.error(err.message || "Could not save chapter logos.");
+    } finally {
+      setSavingLogos(false);
+    }
+  };
+
+  const previewOrganiser = {
+    name: form.name.trim() || "Organiser Name",
+    role: form.role.trim() || "Lead Organiser",
+    photoUrl: form.photoUrl,
+    bio: form.bio.trim(),
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -157,127 +219,260 @@ export default function OrganisersPanel() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-sm border border-chalk/15 bg-ink p-1">
-          {CHAPTERS.map((ch) => {
-            const count = items.filter((o) => resolveOrganiserChapter(o) === ch.key).length;
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-sm border border-chalk/15 bg-ink p-1">
+            {CHAPTERS.map((ch) => {
+              const count = items.filter((o) => resolveOrganiserChapter(o) === ch.key).length;
+              return (
+                <button
+                  key={ch.key}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(ch.key);
+                    if (!editingId) setForm((prev) => ({ ...prev, chapter: ch.key }));
+                  }}
+                  className={`rounded-sm px-3 py-1.5 font-display text-xs transition ${
+                    activeTab === ch.key
+                      ? "bg-evidence text-chalk"
+                      : "text-muted hover:text-chalk"
+                  }`}
+                >
+                  {ch.name} ({count})
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowCardPreview((p) => !p)}
+            className={`inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 font-display text-xs transition ${
+              showCardPreview
+                ? "border-tape/50 bg-tape/15 text-tape"
+                : "border-chalk/20 bg-ink text-muted hover:text-chalk"
+            }`}
+          >
+            {showCardPreview ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+            {showCardPreview ? "Live Card View On" : "Show Live Card View"}
+          </button>
+        </div>
+      </div>
+
+      {/* Modular Chapter Logos (IEEE & GDG) */}
+      <div className="rounded-sm border border-chalk/15 bg-ink p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="flex items-center gap-2 font-display text-xs uppercase tracking-widest text-tape">
+              <ImageIcon className="size-3.5" /> Chapter Logos (IEEE &amp; GDG)
+            </p>
+            <p className="mt-0.5 text-xs text-muted">
+              Upload custom PNG/WebP/SVG logos or paste a URL. Leave blank to use the built-in vector emblem on the landing &amp; chapter pages.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={savingLogos || Boolean(uploadingLogo)}
+            onClick={handleSaveChapterLogos}
+            className="inline-flex items-center gap-1.5 rounded-sm bg-evidence px-3.5 py-1.5 font-display text-xs text-chalk transition hover:bg-evidence-glow disabled:opacity-50"
+          >
+            <Save className="size-3.5" />
+            {savingLogos ? "Saving..." : "Save Chapter Logos"}
+          </button>
+        </div>
+
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          {[
+            { key: "ieee", field: "ieeeLogoUrl", title: "IEEE GCETTB Logo", FallbackSvg: IeeeLogo },
+            { key: "gdg", field: "gdgLogoUrl", title: "GDG GCETTB Logo", FallbackSvg: GdgLogo },
+          ].map(({ key, field, title, FallbackSvg }) => {
+            const url = chapterLogos[field];
+            const isUploading = uploadingLogo === key;
             return (
-              <button
-                key={ch.key}
-                type="button"
-                onClick={() => {
-                  setActiveTab(ch.key);
-                  if (!editingId) setForm((prev) => ({ ...prev, chapter: ch.key }));
-                }}
-                className={`rounded-sm px-3 py-1.5 font-display text-xs transition ${
-                  activeTab === ch.key
-                    ? "bg-evidence text-chalk"
-                    : "text-muted hover:text-chalk"
-                }`}
-              >
-                {ch.name} ({count})
-              </button>
+              <div key={key} className="rounded-sm border border-chalk/10 bg-board/80 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display text-xs uppercase tracking-wider text-chalk">
+                    {title}
+                  </span>
+                  <span
+                    className={`rounded-sm border px-1.5 py-0.5 font-display text-[10px] uppercase tracking-wider ${
+                      url
+                        ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                        : "border-chalk/15 bg-ink text-muted"
+                    }`}
+                  >
+                    {url ? "Custom Logo" : "Default SVG"}
+                  </span>
+                </div>
+
+                {/* Live Public Card Logo Box Preview */}
+                <div className="mt-3 flex min-h-[4.75rem] items-center justify-center rounded-sm border border-[#c8b183]/20 bg-[#090607]/85 px-5 py-3.5">
+                  {url ? (
+                    <img
+                      src={url}
+                      alt={title}
+                      className="max-h-12 w-auto object-contain"
+                    />
+                  ) : (
+                    <FallbackSvg className="h-12 w-auto" />
+                  )}
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <input
+                    type="url"
+                    value={url}
+                    onChange={(e) =>
+                      setChapterLogos((prev) => ({ ...prev, [field]: e.target.value }))
+                    }
+                    placeholder="https://... (or upload image)"
+                    className="min-w-0 flex-1 rounded-sm border border-chalk/15 bg-ink px-2.5 py-1.5 text-xs text-chalk placeholder:text-muted/70 focus:border-tape focus:outline-none"
+                  />
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-sm border border-tape/40 bg-tape/10 px-2.5 py-1.5 text-xs font-medium text-tape hover:bg-tape/20">
+                    <Upload className="size-3.5" />
+                    {isUploading ? "Uploading..." : "Upload"}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      onChange={(e) => handleChapterLogoUpload(key, e)}
+                      disabled={isUploading}
+                      className="hidden"
+                    />
+                  </label>
+                  {url && (
+                    <button
+                      type="button"
+                      onClick={() => setChapterLogos((prev) => ({ ...prev, [field]: "" }))}
+                      title="Reset to default SVG"
+                      className="inline-flex items-center gap-1 rounded-sm border border-chalk/15 px-2 py-1.5 text-xs text-muted hover:border-chalk/30 hover:text-chalk"
+                    >
+                      <RotateCcw className="size-3.5" /> Reset
+                    </button>
+                  )}
+                </div>
+              </div>
             );
           })}
         </div>
       </div>
 
-      <form
-        onSubmit={handleSubmit}
-        className="grid gap-3 rounded-sm border border-chalk/15 bg-ink p-5 sm:grid-cols-2"
-      >
-        <div className="flex items-center justify-between sm:col-span-2">
-          <span className="font-display text-xs uppercase tracking-widest text-tape">
-            {editingId ? "Editing Organiser Dossier" : "Add New Organiser"}
-          </span>
-          {editingId && (
-            <button
-              type="button"
-              onClick={() => resetForm()}
-              className="inline-flex items-center gap-1 text-xs text-muted hover:text-chalk"
-            >
-              <X className="size-3.5" /> Cancel Edit
-            </button>
-          )}
-        </div>
-
-        <select
-          aria-label="Chapter"
-          value={form.chapter}
-          onChange={(e) => setForm({ ...form, chapter: e.target.value })}
-          className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+      <div className={showCardPreview ? "grid gap-6 xl:grid-cols-[1.3fr_0.8fr]" : ""}>
+        <form
+          onSubmit={handleSubmit}
+          className="grid gap-3 rounded-sm border border-chalk/15 bg-ink p-5 sm:grid-cols-2"
         >
-          {CHAPTERS.map((ch) => (
-            <option key={ch.key} value={ch.key}>
-              {ch.name}
-            </option>
-          ))}
-        </select>
+          <div className="flex items-center justify-between sm:col-span-2">
+            <span className="font-display text-xs uppercase tracking-widest text-tape">
+              {editingId ? "Editing Organiser Dossier" : "Add New Organiser"}
+            </span>
+            {editingId && (
+              <button
+                type="button"
+                onClick={() => resetForm()}
+                className="inline-flex items-center gap-1 text-xs text-muted hover:text-chalk"
+              >
+                <X className="size-3.5" /> Cancel Edit
+              </button>
+            )}
+          </div>
 
-        <input
-          required
-          placeholder="Full Name *"
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-          className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
-        />
+          <select
+            aria-label="Chapter"
+            value={form.chapter}
+            onChange={(e) => setForm({ ...form, chapter: e.target.value })}
+            className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+          >
+            {CHAPTERS.map((ch) => (
+              <option key={ch.key} value={ch.key}>
+                {ch.name}
+              </option>
+            ))}
+          </select>
 
-        <input
-          required
-          placeholder="Post / Role (e.g. Lead Organiser, Tech Lead) *"
-          value={form.role}
-          onChange={(e) => setForm({ ...form, role: e.target.value })}
-          className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
-        />
+          <input
+            required
+            placeholder="Full Name *"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+          />
 
-        <input
-          type="email"
-          placeholder="Email Address"
-          value={form.email}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
-          className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
-        />
+          <input
+            required
+            placeholder="Post / Role (e.g. Lead Organiser, Tech Lead) *"
+            value={form.role}
+            onChange={(e) => setForm({ ...form, role: e.target.value })}
+            className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+          />
 
-        <input
-          placeholder="LinkedIn URL"
-          value={form.linkedin}
-          onChange={(e) => setForm({ ...form, linkedin: e.target.value })}
-          className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
-        />
+          <input
+            type="email"
+            placeholder="Email Address"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+          />
 
-        <input
-          placeholder="Instagram URL"
-          value={form.instagram}
-          onChange={(e) => setForm({ ...form, instagram: e.target.value })}
-          className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
-        />
+          <input
+            placeholder="LinkedIn URL"
+            value={form.linkedin}
+            onChange={(e) => setForm({ ...form, linkedin: e.target.value })}
+            className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+          />
 
-        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-sm border border-chalk/20 bg-board px-3 py-2 text-xs text-tape sm:col-span-2">
-          <Upload className="size-4" />
-          {uploading
-            ? "Compressing & Uploading WebP..."
-            : form.photoUrl
-              ? "Photo Uploaded (Click to Replace)"
-              : "Upload Organiser Photo (WebP, 600x600, max 2MB)"}
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhoto} className="hidden" />
-        </label>
+          <input
+            placeholder="Instagram URL"
+            value={form.instagram}
+            onChange={(e) => setForm({ ...form, instagram: e.target.value })}
+            className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+          />
 
-        <input
-          maxLength={160}
-          placeholder="Short one-sentence bio (revealed when visitor clicks the card)"
-          value={form.bio}
-          onChange={(e) => setForm({ ...form, bio: e.target.value })}
-          className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk sm:col-span-2"
-        />
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-sm border border-chalk/20 bg-board px-3 py-2 text-xs text-tape sm:col-span-2">
+            <Upload className="size-4" />
+            {uploading
+              ? "Compressing & Uploading WebP..."
+              : form.photoUrl
+                ? "Photo Uploaded (Click to Replace)"
+                : "Upload Organiser Photo (WebP, 600x600, max 2MB)"}
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhoto} className="hidden" />
+          </label>
 
-        <button
-          type="submit"
-          disabled={saving || uploading}
-          className={buttonClasses("primary", "inline-flex items-center justify-center gap-1.5 text-xs sm:col-span-2")}
-        >
-          <Plus className="size-4" />
-          {saving ? "Saving..." : editingId ? "Save Changes" : `Add to ${form.chapter.toUpperCase()} GCETTB`}
-        </button>
-      </form>
+          <input
+            maxLength={160}
+            placeholder="Short one-sentence bio (revealed when visitor clicks the card)"
+            value={form.bio}
+            onChange={(e) => setForm({ ...form, bio: e.target.value })}
+            className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk sm:col-span-2"
+          />
+
+          <button
+            type="submit"
+            disabled={saving || uploading}
+            className={buttonClasses("primary", "inline-flex items-center justify-center gap-1.5 text-xs sm:col-span-2")}
+          >
+            <Plus className="size-4" />
+            {saving ? "Saving..." : editingId ? "Save Changes" : `Add to ${form.chapter.toUpperCase()} GCETTB`}
+          </button>
+        </form>
+
+        {/* Live Organiser Dossier Card Preview using actual OrganiserCard */}
+        {showCardPreview && (
+          <div className="flex flex-col rounded-sm border border-tape/25 bg-board p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="flex items-center gap-1.5 font-display text-xs uppercase tracking-wider text-tape">
+                <Eye className="size-3.5" /> Live Organiser Card
+              </span>
+              <span className="text-[11px] uppercase text-muted">{form.chapter} GCETTB</span>
+            </div>
+            <div className="mx-auto w-full max-w-[260px]">
+              <OrganiserCard organiser={previewOrganiser} index={filteredItems.length} />
+            </div>
+            {previewOrganiser.bio && (
+              <p className="mt-3 rounded-sm border border-chalk/10 bg-ink/80 px-3 py-2 text-center text-xs italic text-muted">
+                Modal bio: "{previewOrganiser.bio}"
+              </p>
+            )}
+          </div>
+        )}
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         {filteredItems.length === 0 ? (

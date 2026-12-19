@@ -10,12 +10,21 @@ import PasswordInput from "@/components/ui/PasswordInput";
 import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { validateEmail, validatePassword } from "@/lib/validation";
 
+function formatLastLogin(ts) {
+  if (!ts) return "Never logged in";
+  const d = new Date(ts);
+  return Number.isNaN(d.getTime()) ? String(ts) : `Last login: ${d.toLocaleString()}`;
+}
+
 export default function StaffManagementPanel() {
   const toast = useToast();
   const { user: currentUser } = useAuth();
   const [staff, setStaff] = useState([]);
   const [form, setForm] = useState({ fullName: "", email: "", password: "", role: "ADMIN" });
+  const [creating, setCreating] = useState(false);
+  const [savingPermId, setSavingPermId] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
+  const [runningAction, setRunningAction] = useState(false);
   const [resetPassword, setResetPassword] = useState("");
   const [resetPasswordError, setResetPasswordError] = useState("");
   const [errors, setErrors] = useState({});
@@ -35,6 +44,7 @@ export default function StaffManagementPanel() {
 
   const createStaff = async (e) => {
     e.preventDefault();
+    if (creating) return;
     const trimmedName = form.fullName.trim();
     const nextErrors = {
       fullName: trimmedName.length < 2 ? "Full name must be at least 2 characters." : "",
@@ -46,6 +56,7 @@ export default function StaffManagementPanel() {
       return;
     }
     setErrors({});
+    setCreating(true);
     try {
       await api.post("/superadmin/staff", {
         fullName: trimmedName,
@@ -58,6 +69,8 @@ export default function StaffManagementPanel() {
       load();
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -73,7 +86,16 @@ export default function StaffManagementPanel() {
     );
   };
 
+  const setAllPermissions = (staffId, enableAll) => {
+    const nextPerms = enableAll ? MODULAR_ADMIN_SECTIONS.map((sec) => sec.key) : [];
+    setStaff((prev) =>
+      prev.map((member) => (member.id === staffId ? { ...member, permissions: nextPerms } : member))
+    );
+  };
+
   const savePermissions = async (member) => {
+    if (savingPermId) return;
+    setSavingPermId(member.id);
     try {
       await api.put(`/superadmin/staff/${member.id}/permissions`, {
         permissions: member.permissions || [],
@@ -81,6 +103,8 @@ export default function StaffManagementPanel() {
       toast.success(`Permissions synced for ${member.email}`);
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setSavingPermId(null);
     }
   };
 
@@ -91,7 +115,7 @@ export default function StaffManagementPanel() {
   };
 
   const runConfirmed = async () => {
-    if (!confirmAction) return;
+    if (!confirmAction || runningAction) return;
     const { type, member } = confirmAction;
     if (type === "RESET_PW") {
       const pwErr = validatePassword(resetPassword, { requireStrength: true });
@@ -102,6 +126,7 @@ export default function StaffManagementPanel() {
       setResetPasswordError("");
     }
     const isCurrentlySuspended = member.isActive === false || Boolean(member.suspended);
+    setRunningAction(true);
     try {
       if (type === "DELETE") {
         await api.delete(`/superadmin/staff/${member.id}`);
@@ -122,6 +147,8 @@ export default function StaffManagementPanel() {
       load();
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setRunningAction(false);
     }
   };
 
@@ -176,8 +203,12 @@ export default function StaffManagementPanel() {
           <option value="SUPER_ADMIN">Super Admin</option>
           <option value="JUDGE">Judge</option>
         </select>
-        <button type="submit" className={buttonClasses("primary", "gap-1.5 text-xs")}>
-          <UserPlus className="size-3.5" /> Appoint Staff
+        <button
+          type="submit"
+          disabled={creating}
+          className={buttonClasses("primary", "gap-1.5 text-xs disabled:opacity-50")}
+        >
+          <UserPlus className="size-3.5" /> {creating ? "Appointing..." : "Appoint Staff"}
         </button>
       </form>
 
@@ -185,17 +216,29 @@ export default function StaffManagementPanel() {
         {staff.map((m) => {
           const isSuspended = m.isActive === false || Boolean(m.suspended);
           const isSelf = currentUser?.id && String(currentUser.id) === String(m.id);
+          const uses2fa = m.role === "ADMIN" || m.role === "SUPER_ADMIN";
           return (
             <div key={m.id} className="rounded-sm border border-chalk/15 bg-ink p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-sm bg-evidence/20 px-2 py-0.5 font-display text-[10px] uppercase text-tape">
                       {m.role}
                     </span>
                     {isSelf && (
                       <span className="rounded-sm bg-chalk/10 px-2 py-0.5 text-[10px] uppercase text-muted">
                         You
+                      </span>
+                    )}
+                    {uses2fa && (
+                      <span
+                        className={`rounded-sm border px-2 py-0.5 text-[10px] uppercase ${
+                          m.totpEnabled
+                            ? "border-emerald-500/40 bg-emerald-950/40 text-emerald-300"
+                            : "border-amber-500/40 bg-amber-950/30 text-tape"
+                        }`}
+                      >
+                        {m.totpEnabled ? "2FA Active" : "2FA Not Set"}
                       </span>
                     )}
                     {isSuspended && (
@@ -207,6 +250,7 @@ export default function StaffManagementPanel() {
                   <p className="mt-1 font-medium text-chalk">
                     {m.fullName ? `${m.fullName} — ` : ""}{m.email}
                   </p>
+                  <p className="mt-0.5 text-[11px] text-muted">{formatLastLogin(m.lastLoginAt)}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -246,6 +290,27 @@ export default function StaffManagementPanel() {
 
               {m.role === "ADMIN" && (
                 <div className="mt-4 border-t border-chalk/10 pt-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] uppercase tracking-wider text-muted">
+                      Panel Access ({(m.permissions || []).length} / {MODULAR_ADMIN_SECTIONS.length} enabled)
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setAllPermissions(m.id, true)}
+                        className="rounded-sm border border-chalk/20 px-2 py-0.5 text-[11px] text-tape hover:border-tape"
+                      >
+                        Select All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAllPermissions(m.id, false)}
+                        className="rounded-sm border border-chalk/20 px-2 py-0.5 text-[11px] text-muted hover:text-chalk"
+                      >
+                        Clear All
+                      </button>
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                     {MODULAR_ADMIN_SECTIONS.map((sec) => {
                       const checked = (m.permissions || []).includes(sec.key);
@@ -264,10 +329,11 @@ export default function StaffManagementPanel() {
                   </div>
                   <button
                     type="button"
+                    disabled={savingPermId === m.id}
                     onClick={() => savePermissions(m)}
-                    className={buttonClasses("primary", "mt-4 px-4 py-1.5 text-xs")}
+                    className={buttonClasses("primary", "mt-4 px-4 py-1.5 text-xs disabled:opacity-50")}
                   >
-                    Save 13-Panel Permissions
+                    {savingPermId === m.id ? "Saving..." : "Save 13-Panel Permissions"}
                   </button>
                 </div>
               )}
@@ -278,7 +344,7 @@ export default function StaffManagementPanel() {
 
       <Modal
         open={Boolean(confirmAction)}
-        onClose={() => setConfirmAction(null)}
+        onClose={() => !runningAction && setConfirmAction(null)}
         title="Confirm Staff Action"
       >
         {confirmAction && (
@@ -311,11 +377,21 @@ export default function StaffManagementPanel() {
               </div>
             )}
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setConfirmAction(null)} className={buttonClasses("ghost", "text-xs")}>
+              <button
+                type="button"
+                disabled={runningAction}
+                onClick={() => setConfirmAction(null)}
+                className={buttonClasses("ghost", "text-xs disabled:opacity-50")}
+              >
                 Cancel
               </button>
-              <button type="button" onClick={runConfirmed} className={buttonClasses("primary", "text-xs")}>
-                Confirm
+              <button
+                type="button"
+                disabled={runningAction}
+                onClick={runConfirmed}
+                className={buttonClasses("primary", "text-xs disabled:opacity-50")}
+              >
+                {runningAction ? "Processing..." : "Confirm"}
               </button>
             </div>
           </div>

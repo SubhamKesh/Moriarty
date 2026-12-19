@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/apiClient";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
+import RichContentEditor from "@/components/ui/RichContentEditor";
+import { stripHtmlToText } from "@/lib/richContent";
 
 export default function TermsPanel() {
   const toast = useToast();
@@ -28,6 +30,9 @@ export default function TermsPanel() {
 
   const handlePublish = async (e) => {
     e.preventDefault();
+    if (!stripHtmlToText(bodyText)) {
+      return toast.error("Please enter Terms & Conditions content.");
+    }
     setSaving(true);
     try {
       const res = await api.put("/admin/terms", {
@@ -49,7 +54,7 @@ export default function TermsPanel() {
     <form onSubmit={handlePublish} className="space-y-4">
       <h2 className="font-display text-2xl text-chalk">Terms & Conditions</h2>
       <p className="text-xs text-muted">
-        Separate paragraphs with a blank line (plain text; rendered safely as paragraphs on /terms).
+        Format your Terms & Conditions visually (headings, fonts, colors, lists) or toggle Raw HTML. Rendered safely on /terms.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <input
@@ -65,12 +70,16 @@ export default function TermsPanel() {
           className="rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk"
         />
       </div>
-      <textarea
-        rows={12}
+      <RichContentEditor
+        label="Terms & Conditions Body"
         required
         value={bodyText}
-        onChange={(e) => setBodyText(e.target.value)}
-        className="w-full rounded-sm border border-chalk/20 bg-ink p-4 text-sm text-chalk"
+        onChange={setBodyText}
+        placeholder="Write your Terms & Conditions using the toolbar or switch to Raw HTML..."
+        minHeight={260}
+        defaultPreview
+        splitPreview
+        previewTitle="Live /terms Preview"
       />
       <button type="submit" disabled={saving} className={buttonClasses("primary", "text-xs")}>
         {saving ? "Publishing..." : "Publish Terms"}

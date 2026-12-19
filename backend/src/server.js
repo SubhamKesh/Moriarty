@@ -3,6 +3,7 @@ import http from 'node:http';
 import { closePool, pingDb } from './core/db.js';
 import { sendError, sendOk } from './core/http.js';
 import { applyCors } from './core/middleware.js';
+import { verifySmtp, sendMail } from './core/emailService.js';
 import { createRouter } from './router.js';
 import { registerModules } from './modules/index.js';
 
@@ -62,18 +63,55 @@ export function buildServer() {
   return server;
 }
 
-// Start server only when executed directly (allows importing buildServer in tests)
-const isEntryPoint =
-  process.argv[1] &&
-  import.meta.url === new URL(`file://${process.argv[1]}`).href;
-
-if (isEntryPoint) {
+// Start server unless running in test mode
+if (process.env.NODE_ENV !== 'test') {
   const server = buildServer();
 
   server.listen(PORT, HOST, () => {
     console.log(
       `[moriarty-backend] Listening on http://${HOST}:${PORT} (${process.env.NODE_ENV || 'development'})`
     );
+
+    // Run non-blocking startup checks so Hostinger's 3s listen() check never times out
+    (async () => {
+      let dbStatus = 'disconnected';
+      let smtpStatus = 'disconnected';
+
+      try {
+        await pingDb();
+        dbStatus = 'connected';
+        console.log('[moriarty-backend] Database connected successfully.');
+      } catch (err) {
+        console.error('[moriarty-backend] Database connection failed:', err?.message || err);
+      }
+
+      try {
+        await verifySmtp();
+        smtpStatus = 'connected';
+        console.log('[moriarty-backend] SMTP connected successfully.');
+      } catch (err) {
+        console.error('[moriarty-backend] SMTP connection failed:', err?.message || err);
+      }
+
+      // Send deployment notification email only in production
+      const notifyEmail = process.env.DEPLOY_NOTIFY_EMAIL || process.env.SMTP_USER;
+      if (process.env.NODE_ENV === 'production' && smtpStatus === 'connected' && notifyEmail) {
+        const result = await sendMail({
+          to: notifyEmail,
+          subject: `[Moriarty Backend] Server Deployed (${process.env.NODE_ENV})`,
+          text: `Server is live on port ${PORT}.\nDatabase: ${dbStatus}\nSMTP: ${smtpStatus}\nTimestamp: ${new Date().toISOString()}`,
+        });
+
+        if (result.sent) {
+          console.log(`[moriarty-backend] Deployment notification sent to ${notifyEmail}.`);
+        } else {
+          console.error(
+            `[moriarty-backend] Failed to send deployment notification:`,
+            result.error || 'Unknown error'
+          );
+        }
+      }
+    })();
   });
 
   let shuttingDown = false;

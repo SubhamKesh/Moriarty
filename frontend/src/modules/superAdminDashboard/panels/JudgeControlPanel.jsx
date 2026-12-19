@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
-import { Upload, Download, Trash, ExternalLink } from "lucide-react";
-import { api } from "@/lib/apiClient";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Upload, Download, Trash, ExternalLink, Search } from "lucide-react";
+import { api, buildUrl } from "@/lib/apiClient";
 import { uploadPdfDocument } from "@/lib/cloudinaryUpload";
-import { downloadCsv } from "@/lib/textFormat";
 import Modal from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
@@ -12,12 +11,20 @@ export default function JudgeControlPanel() {
   const [refs, setRefs] = useState([]);
   const [refTitle, setRefTitle] = useState("");
   const [refUrl, setRefUrl] = useState("");
+  const [uploadingRef, setUploadingRef] = useState(false);
+  const [addingRef, setAddingRef] = useState(false);
+  const [deletingRefId, setDeletingRefId] = useState(null);
 
   const [scores, setScores] = useState([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [trackFilter, setTrackFilter] = useState("");
+  const [stageFilter, setStageFilter] = useState("");
   const [roundModal, setRoundModal] = useState(null); // "SECOND_ROUND_SELECTED" | "SECOND_ROUND_NOT_SELECTED"
+  const [applyingRound, setApplyingRound] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -37,20 +44,53 @@ export default function JudgeControlPanel() {
     load();
   }, [load]);
 
+  const filteredScores = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return scores.filter((s) => {
+      if (trackFilter && String(s.track || "").toUpperCase() !== trackFilter) return false;
+      if (stageFilter && String(s.roundStage || "FIRST_ROUND").toUpperCase() !== stageFilter) return false;
+      if (q) {
+        const hay = `${s.teamName || ""} ${s.teamCode || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [scores, searchQuery, trackFilter, stageFilter]);
+
+  const visibleIds = useMemo(
+    () => filteredScores.map((s) => s.teamId || s.id),
+    [filteredScores]
+  );
+  const allVisibleSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  };
+
   const handleUploadRef = async (file) => {
-    if (!file) return;
+    if (!file || uploadingRef) return;
+    setUploadingRef(true);
     try {
       const up = await uploadPdfDocument(file, { scope: "superadmin", purpose: "judge_reference" });
       setRefUrl(up.url);
       toast.success("Reference PDF uploaded.");
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setUploadingRef(false);
     }
   };
 
   const addReference = async (e) => {
     e.preventDefault();
+    if (addingRef) return;
     if (!refTitle.trim() || !refUrl) return toast.error("Provide a title and upload a PDF.");
+    setAddingRef(true);
     try {
       await api.post("/superadmin/judge-references", {
         title: refTitle.trim(),
@@ -62,16 +102,22 @@ export default function JudgeControlPanel() {
       load();
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setAddingRef(false);
     }
   };
 
   const deleteReference = async (id) => {
+    if (deletingRefId) return;
+    setDeletingRefId(id);
     try {
       await api.delete(`/superadmin/judge-references/${id}`);
       toast.success("Judge reference deleted.");
       load();
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setDeletingRefId(null);
     }
   };
 
@@ -82,7 +128,8 @@ export default function JudgeControlPanel() {
   };
 
   const applyRoundStage = async () => {
-    if (!roundModal || selectedIds.length === 0) return;
+    if (!roundModal || selectedIds.length === 0 || applyingRound) return;
+    setApplyingRound(true);
     try {
       await api.post("/superadmin/rounds/advance", {
         teamIds: selectedIds,
@@ -95,15 +142,37 @@ export default function JudgeControlPanel() {
       load();
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setApplyingRound(false);
     }
   };
 
-  const exportCsv = () => {
-    downloadCsv(
-      "moriarty-ppt-scores.csv",
-      ["Team", "Code", "Track", "Avg Score", "Judges Count", "Stage"],
-      scores.map((s) => [s.teamName, s.teamCode, s.track, s.avgScore, s.judgesCount, s.roundStage])
-    );
+  const exportCsv = async () => {
+    if (exportingCsv) return;
+    setExportingCsv(true);
+    try {
+      const res = await fetch(buildUrl("/superadmin/ppt-scores", { format: "csv" }), {
+        method: "GET",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        throw new Error(`Could not export scores CSV (${res.status}).`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "moriarty_ppt_scores.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success("Full scores CSV downloaded.");
+    } catch (err) {
+      toast.error(err.message || "Could not export scores CSV.");
+    } finally {
+      setExportingCsv(false);
+    }
   };
 
   return (
@@ -118,12 +187,26 @@ export default function JudgeControlPanel() {
           onChange={(e) => setRefTitle(e.target.value)}
           className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
         />
-        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-sm border border-chalk/20 bg-board px-3 py-2 text-xs text-tape">
-          <Upload className="size-4" /> {refUrl ? "PDF Ready" : "Upload Reference PDF"}
-          <input type="file" accept="application/pdf,.pdf" onChange={(e) => handleUploadRef(e.target.files?.[0])} className="hidden" />
+        <label className={`flex cursor-pointer items-center justify-center gap-2 rounded-sm border border-chalk/20 bg-board px-3 py-2 text-xs text-tape ${uploadingRef ? "opacity-50 pointer-events-none" : ""}`}>
+          <Upload className="size-4" />
+          {uploadingRef ? "Uploading PDF..." : refUrl ? "PDF Ready" : "Upload Reference PDF"}
+          <input
+            type="file"
+            accept="application/pdf,.pdf"
+            disabled={uploadingRef}
+            onChange={(e) => {
+              handleUploadRef(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+            className="hidden"
+          />
         </label>
-        <button type="submit" className={buttonClasses("primary", "text-xs")}>
-          Add Judge Reference
+        <button
+          type="submit"
+          disabled={addingRef || uploadingRef}
+          className={buttonClasses("primary", "text-xs disabled:opacity-50")}
+        >
+          {addingRef ? "Adding..." : "Add Judge Reference"}
         </button>
       </form>
 
@@ -143,8 +226,9 @@ export default function JudgeControlPanel() {
                 </div>
                 <button
                   type="button"
+                  disabled={deletingRefId === r.id}
                   onClick={() => deleteReference(r.id)}
-                  className="text-evidence-glow"
+                  className="text-evidence-glow disabled:opacity-40"
                 >
                   <Trash className="size-4" />
                 </button>
@@ -159,7 +243,7 @@ export default function JudgeControlPanel() {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={selectedIds.length === 0}
+              disabled={selectedIds.length === 0 || applyingRound}
               onClick={() => setRoundModal("SECOND_ROUND_SELECTED")}
               className={buttonClasses("primary", "text-xs disabled:opacity-40")}
             >
@@ -167,23 +251,70 @@ export default function JudgeControlPanel() {
             </button>
             <button
               type="button"
-              disabled={selectedIds.length === 0}
+              disabled={selectedIds.length === 0 || applyingRound}
               onClick={() => setRoundModal("SECOND_ROUND_NOT_SELECTED")}
               className={buttonClasses("ghost", "text-xs disabled:opacity-40")}
             >
               Mark Not Selected ({selectedIds.length})
             </button>
           </div>
-          <button type="button" onClick={exportCsv} className={buttonClasses("ghost", "gap-1.5 text-xs")}>
-            <Download className="size-3.5" /> Export Scores CSV
+          <button
+            type="button"
+            disabled={exportingCsv}
+            onClick={exportCsv}
+            className={buttonClasses("ghost", "gap-1.5 text-xs disabled:opacity-50")}
+          >
+            <Download className="size-3.5" /> {exportingCsv ? "Exporting..." : "Export Scores CSV"}
           </button>
+        </div>
+
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-2.5 size-3.5 text-muted" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter teams on page..."
+              className="w-full rounded-sm border border-chalk/20 bg-ink py-2 pl-8 pr-3 text-xs text-chalk"
+            />
+          </div>
+          <select
+            value={trackFilter}
+            onChange={(e) => setTrackFilter(e.target.value)}
+            className="rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-xs text-chalk"
+          >
+            <option value="">All Tracks</option>
+            <option value="SOFTWARE">Software</option>
+            <option value="HARDWARE">Hardware</option>
+          </select>
+          <select
+            value={stageFilter}
+            onChange={(e) => setStageFilter(e.target.value)}
+            className="rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-xs text-chalk"
+          >
+            <option value="">All Stages</option>
+            <option value="FIRST_ROUND">First Round</option>
+            <option value="SECOND_ROUND_SELECTED">Round 2 Selected</option>
+            <option value="SECOND_ROUND_NOT_SELECTED">Not Selected</option>
+          </select>
         </div>
 
         <div className="overflow-x-auto rounded-sm border border-chalk/15">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-chalk/15 bg-ink font-display uppercase text-tape">
               <tr>
-                <th className="px-4 py-3">Select</th>
+                <th className="px-4 py-3">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleSelectAllVisible}
+                      className="accent-evidence"
+                    />
+                    <span>Select</span>
+                  </label>
+                </th>
                 <th className="px-4 py-3">Team</th>
                 <th className="px-4 py-3">Avg Score</th>
                 <th className="px-4 py-3">Judges</th>
@@ -191,40 +322,43 @@ export default function JudgeControlPanel() {
               </tr>
             </thead>
             <tbody className="divide-y divide-chalk/10 bg-board">
-              {scores.length === 0 ? (
+              {filteredScores.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-muted">No scored PPTs yet.</td>
+                  <td colSpan={5} className="px-4 py-8 text-center text-muted">No matching scored PPTs found.</td>
                 </tr>
               ) : (
-                scores.map((s) => (
-                  <tr key={s.teamId || s.id}>
-                    <td className="px-4 py-3">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.includes(s.teamId || s.id)}
-                        onChange={() => toggleSelect(s.teamId || s.id)}
-                        className="accent-evidence"
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-chalk">{s.teamName}</p>
-                      <p className="text-muted">
-                        {s.teamCode} · {s.track}
-                        {s.pptFileUrl && (
-                          <>
-                            {" · "}
-                            <a href={s.pptFileUrl} target="_blank" rel="noreferrer" className="text-tape hover:underline">
-                              PPT
-                            </a>
-                          </>
-                        )}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3 font-display text-sm text-tape">{s.avgScore ?? "—"}</td>
-                    <td className="px-4 py-3 text-muted">{s.judgesCount ?? 0}</td>
-                    <td className="px-4 py-3 text-chalk">{s.roundStage || "FIRST_ROUND"}</td>
-                  </tr>
-                ))
+                filteredScores.map((s) => {
+                  const pptUrl = s.fileUrl || s.pptFileUrl || null;
+                  return (
+                    <tr key={s.teamId || s.id}>
+                      <td className="px-4 py-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(s.teamId || s.id)}
+                          onChange={() => toggleSelect(s.teamId || s.id)}
+                          className="accent-evidence"
+                        />
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-chalk">{s.teamName}</p>
+                        <p className="text-muted">
+                          {s.teamCode} · {s.track}
+                          {pptUrl && (
+                            <>
+                              {" · "}
+                              <a href={pptUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-tape hover:underline">
+                                PPT <ExternalLink className="size-3" />
+                              </a>
+                            </>
+                          )}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 font-display text-sm text-tape">{s.avgScore ?? "—"}</td>
+                      <td className="px-4 py-3 text-muted">{s.judgesCount ?? 0}</td>
+                      <td className="px-4 py-3 text-chalk">{s.roundStage || "FIRST_ROUND"}</td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -239,15 +373,17 @@ export default function JudgeControlPanel() {
         )}
       </div>
 
-      <Modal open={Boolean(roundModal)} onClose={() => setRoundModal(null)} title="Confirm Round Update & Email Notice">
+      <Modal open={Boolean(roundModal)} onClose={() => !applyingRound && setRoundModal(null)} title="Confirm Round Update & Email Notice">
         <div className="space-y-4 text-sm">
           <p>
             Update <strong>{selectedIds.length}</strong> selected team(s) to{" "}
             <strong className="text-tape">{roundModal}</strong> and send email notifications?
           </p>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setRoundModal(null)} className={buttonClasses("ghost", "text-xs")}>Cancel</button>
-            <button type="button" onClick={applyRoundStage} className={buttonClasses("primary", "text-xs")}>Confirm & Notify</button>
+            <button type="button" disabled={applyingRound} onClick={() => setRoundModal(null)} className={buttonClasses("ghost", "text-xs disabled:opacity-50")}>Cancel</button>
+            <button type="button" disabled={applyingRound} onClick={applyRoundStage} className={buttonClasses("primary", "text-xs disabled:opacity-50")}>
+              {applyingRound ? "Updating..." : "Confirm & Notify"}
+            </button>
           </div>
         </div>
       </Modal>

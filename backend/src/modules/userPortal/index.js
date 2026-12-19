@@ -9,6 +9,7 @@ import {
 import { AppError, readJsonBody, sendOk } from '../../core/http.js';
 import { rateLimit, requireAuth, requireCsrf, requireRole } from '../../core/middleware.js';
 import { generateQrDataUri } from '../../core/totpService.js';
+import { inspectPresentationFromUrl } from '../../core/pptPageCounter.js';
 import {
   ALLOWED_PPT_MIMES,
   MAX_PPT_BYTES,
@@ -18,6 +19,7 @@ import {
   buildUserPortalPayload,
   generateTeamCode,
   getPaymentSettings,
+  getUserRoundStagePayload,
   getSiteLimits,
   hasValidPptExtension,
   markMediaAttached,
@@ -696,11 +698,16 @@ async function handleCompleteOnboarding(req, res) {
     const finalCollege = collegeName || uRows[0].college_name;
     const finalTrack = track || uRows[0].selected_track;
 
+    // Empty strings are converted to NULL in JS (not via NULLIF(?, '') in SQL) so the
+    // statement never compares a bound parameter with a string literal; that comparison
+    // raised "Illegal mix of collations" when connection and literal collations differed.
+    const orNull = (v) => (typeof v === 'string' && v.trim() !== '' ? v : null);
+
     await conn.execute(
       `UPDATE users
-       SET full_name = COALESCE(NULLIF(?, ''), full_name),
-           college_name = COALESCE(NULLIF(?, ''), college_name),
-           phone = COALESCE(NULLIF(?, ''), phone),
+       SET full_name = COALESCE(?, full_name),
+           college_name = COALESCE(?, college_name),
+           phone = COALESCE(?, phone),
            selected_track = COALESCE(?, selected_track),
            profile_image_url = COALESCE(?, profile_image_url),
            socials_json = COALESCE(?, socials_json),
@@ -710,10 +717,10 @@ async function handleCompleteOnboarding(req, res) {
            onboarding_step = 'DASHBOARD'
        WHERE id = ?`,
       [
-        finalName || '',
-        finalCollege || '',
-        phone || '',
-        finalTrack,
+        orNull(finalName),
+        orNull(finalCollege),
+        orNull(phone),
+        finalTrack || null,
         profileImageUrl || null,
         socialsJson,
         whatsappJoined ? 1 : 0,
@@ -753,6 +760,20 @@ async function handleSignUserUpload(req, res) {
   const fileSizeBytes = Number(body.fileSizeBytes ?? body.sizeBytes);
 
   if (purpose === 'ppt_submission') {
+    if (!fileName || !hasValidPptExtension(fileName)) {
+      throw new AppError(
+        'INVALID_FILE_TYPE',
+        'Only .pdf, .ppt, or .pptx presentation files are accepted.',
+        400
+      );
+    }
+    if (!Number.isInteger(fileSizeBytes) || fileSizeBytes <= 0 || fileSizeBytes > MAX_PPT_BYTES) {
+      throw new AppError(
+        'FILE_TOO_LARGE',
+        'PPT file size must be between 1 byte and 15 MB (15,728,640 bytes).',
+        400
+      );
+    }
     mimeType = resolvePptMimeType(fileName, mimeType);
   }
 
@@ -1173,6 +1194,7 @@ async function handleGetPpt(req, res) {
     fileName: r.original_filename,
     mimeType: r.mime_type,
     fileSizeBytes: r.file_size_bytes,
+    pageCount: r.declared_page_count,
     declaredPageCount: r.declared_page_count,
     submittedBy: r.submitted_by,
     submittedAt: r.submitted_at,
@@ -1196,7 +1218,6 @@ async function handleSubmitPpt(req, res) {
   const originalFilename = String(body.originalFilename || body.fileName || '').trim();
   const mimeType = resolvePptMimeType(originalFilename, body.mimeType);
   const fileSizeBytes = Number(body.fileSizeBytes);
-  const declaredPageCount = Number(body.declaredPageCount);
 
   if (!fileUrl || !isValidCloudinaryUrl(fileUrl)) {
     throw new AppError(
@@ -1226,13 +1247,15 @@ async function handleSubmitPpt(req, res) {
       400
     );
   }
-  if (!Number.isInteger(declaredPageCount) || declaredPageCount < 1 || declaredPageCount > MAX_PPT_PAGES) {
-    throw new AppError(
-      'INVALID_PAGE_COUNT',
-      `Declared page/slide count must be an integer between 1 and ${MAX_PPT_PAGES}.`,
-      400
-    );
-  }
+
+  // Verify actual file size, format signature, and slide/page count BEFORE opening DB transaction
+  const { pageCount: detectedPageCount, actualFileSizeBytes } = await inspectPresentationFromUrl({
+    fileUrl,
+    fileName: originalFilename,
+    mimeType,
+    maxBytes: MAX_PPT_BYTES,
+    maxPages: MAX_PPT_PAGES,
+  });
 
   const saved = await withTransaction(async (conn) => {
     const limits = await getSiteLimits(conn);
@@ -1295,8 +1318,8 @@ async function handleSubmitPpt(req, res) {
         fileAssetId,
         originalFilename,
         mimeType,
-        fileSizeBytes,
-        declaredPageCount,
+        actualFileSizeBytes,
+        detectedPageCount,
         req.user.id,
       ]
     );
@@ -1331,8 +1354,9 @@ async function handleSubmitPpt(req, res) {
       originalFilename,
       fileName: originalFilename,
       mimeType,
-      fileSizeBytes,
-      declaredPageCount,
+      fileSizeBytes: actualFileSizeBytes,
+      pageCount: detectedPageCount,
+      declaredPageCount: detectedPageCount,
       stageStatus: nextStage,
       submittedAt: pptRows[0].submitted_at,
       updatedAt: pptRows[0].updated_at,
@@ -1392,6 +1416,12 @@ export function registerUserPortalModule(router) {
   router.get('/api/v1/payments/checkout-info', ...userGuards, createPaymentQrHandler({ leaderOnly: false }));
   router.post('/api/v1/user/payment', ...userMutateGuards, paymentLimiter, handleSubmitPayment);
   router.post('/api/v1/payments/submit', ...userMutateGuards, paymentLimiter, handleSubmitPayment);
+
+  // Round Progression (Steps 4, 5, 6) & Final Leaderboard
+  router.get('/api/v1/user/round-stage', ...userGuards, async (req, res) => {
+    const payload = await getUserRoundStagePayload(req.user.id);
+    sendOk(res, payload);
+  });
 
   // PPT Submission (contract + SubmitPptPage aliases)
   router.get('/api/v1/user/ppt', ...userGuards, handleGetPpt);

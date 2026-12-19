@@ -7,6 +7,20 @@ import {
   parsePositiveInt,
 } from './adminCms.helpers.js';
 
+const CUSTOM_TYPE_RE = /^[A-Z0-9_]{1,64}$/;
+
+function normalizeCustomType(raw, fieldName) {
+  const normalized = String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  if (!normalized || !CUSTOM_TYPE_RE.test(normalized)) {
+    throw new AppError('VALIDATION_ERROR', `${fieldName} must be 1–64 alphanumeric characters.`, 400);
+  }
+  return normalized;
+}
+
 const VALID_NOTICE_TYPES = new Set(['GENERAL', 'PROBLEM_STATEMENT', 'RESULT']);
 const VALID_PRIORITIES = new Set(['NORMAL', 'IMPORTANT', 'URGENT']);
 const VALID_THEME_TRACKS = new Set(['HARDWARE', 'SOFTWARE', 'BOTH']);

@@ -186,6 +186,7 @@ export function parseCookies(req) {
  *   secure?: boolean,
  *   sameSite?: 'Lax' | 'Strict' | 'None',
  *   path?: string,
+ *   domain?: string,
  *   maxAge?: number,
  *   expires?: Date
  * }} [options]
@@ -194,6 +195,9 @@ export function serializeCookie(name, value, options = {}) {
   const parts = [`${name}=${encodeURIComponent(value)}`];
   parts.push(`Path=${options.path || '/'}`);
 
+  if (options.domain) {
+    parts.push(`Domain=${options.domain}`);
+  }
   if (options.maxAge !== undefined) {
     parts.push(`Max-Age=${Math.floor(options.maxAge)}`);
   }
@@ -231,8 +235,9 @@ export function appendSetCookie(res, cookieValue) {
 
 function getCookieDefaults() {
   const secure = String(process.env.COOKIE_SECURE || 'false').toLowerCase() === 'true';
-  const sameSite = process.env.COOKIE_SAME_SITE || 'Lax';
-  return { secure, sameSite, path: '/' };
+  const sameSite = (process.env.COOKIE_SAME_SITE || 'Lax').trim();
+  const domain = (process.env.COOKIE_DOMAIN || '').trim() || undefined;
+  return { secure, sameSite, path: '/', domain };
 }
 
 /**

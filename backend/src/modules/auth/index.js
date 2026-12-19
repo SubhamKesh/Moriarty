@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { writeAuditLog } from '../../core/auditService.js';
+import { buildMaintenanceError, getMaintenanceState } from '../../core/maintenanceService.js';
 import { pool, query, withTransaction } from '../../core/db.js';
 import { sendOtpEmail } from '../../core/emailService.js';
 import {
@@ -222,6 +223,13 @@ async function handleResendOtp(req, res) {
     throw new AppError('ACCOUNT_SUSPENDED', 'This account has been suspended.', 403);
   }
 
+  if (user.role !== 'SUPER_ADMIN') {
+    const maintenance = await getMaintenanceState();
+    if (maintenance.isEnabled) {
+      throw buildMaintenanceError(maintenance);
+    }
+  }
+
   if (purpose === 'PASSWORD_RESET' && user.role !== 'USER') {
     throw new AppError(
       'PASSWORD_RESET_FORBIDDEN',
@@ -262,8 +270,12 @@ async function handleLogin(req, res) {
   const body = await readJsonBody(req);
   const email = normalizeEmail(body.email);
   const password = body.password;
+  const maintenance = await getMaintenanceState();
 
   if (!isValidEmail(email) || typeof password !== 'string' || !password) {
+    if (maintenance.isEnabled) {
+      throw buildMaintenanceError(maintenance);
+    }
     throw new AppError('INVALID_CREDENTIALS', 'Invalid email or password.', 401);
   }
 
@@ -278,17 +290,30 @@ async function handleLogin(req, res) {
   );
 
   if (!rows.length) {
+    if (maintenance.isEnabled) {
+      throw buildMaintenanceError(maintenance);
+    }
     throw new AppError('INVALID_CREDENTIALS', 'Invalid email or password.', 401);
   }
 
   const user = rows[0];
   const validPassword = await verifyPassword(password, user.password_hash);
   if (!validPassword) {
+    if (maintenance.isEnabled) {
+      throw buildMaintenanceError(maintenance);
+    }
     throw new AppError('INVALID_CREDENTIALS', 'Invalid email or password.', 401);
   }
 
   if (!user.is_active) {
+    if (maintenance.isEnabled) {
+      throw buildMaintenanceError(maintenance);
+    }
     throw new AppError('ACCOUNT_SUSPENDED', 'This account has been suspended.', 403);
+  }
+
+  if (maintenance.isEnabled && user.role !== 'SUPER_ADMIN') {
+    throw buildMaintenanceError(maintenance);
   }
 
   const ipAddress = getClientIp(req);
@@ -482,6 +507,14 @@ function createMfaStep2Handler(expectedMode) {
       if (row.role !== 'ADMIN' && row.role !== 'SUPER_ADMIN') {
         await conn.execute('DELETE FROM admin_mfa_challenges WHERE id = ?', [row.challenge_id]);
         return { error: new AppError('FORBIDDEN', 'MFA endpoint is restricted to staff accounts.', 403) };
+      }
+
+      if (row.role !== 'SUPER_ADMIN') {
+        const maintenance = await getMaintenanceState();
+        if (maintenance.isEnabled) {
+          await conn.execute('DELETE FROM admin_mfa_challenges WHERE id = ?', [row.challenge_id]);
+          return { error: buildMaintenanceError(maintenance) };
+        }
       }
 
       if (Number(row.attempt_count) >= MFA_MAX_ATTEMPTS) {
@@ -736,6 +769,7 @@ async function handleMe(req, res) {
   sendOk(res, {
     user: formattedUser,
     permissions,
+    csrfToken: req.session?.csrfToken || null,
     mustChangePassword: formattedUser.mustChangePassword,
     dashboardRoute: formattedUser.dashboardRoute,
   });

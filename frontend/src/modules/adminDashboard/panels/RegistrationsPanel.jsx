@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, X, Download, Mail, Eye, Search, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { Check, X, Download, Eye, Search, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import { downloadCsv } from "@/lib/textFormat";
 import Modal from "@/components/ui/Modal";
@@ -18,6 +18,9 @@ export default function RegistrationsPanel() {
   const [inspectRow, setInspectRow] = useState(null);
   const [rejectRow, setRejectRow] = useState(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [verifyingId, setVerifyingId] = useState(null);
+  const [resendingId, setResendingId] = useState(null);
+  const [submittingReject, setSubmittingReject] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -55,11 +58,12 @@ export default function RegistrationsPanel() {
   };
 
   const handleVerify = async (row) => {
+    setVerifyingId(row.id);
     try {
       await api.patch(`/admin/registrations/${row.id}/verify`, {
         decision: "APPROVED",
       });
-      toast.success(`Verified payment for ${row.teamName || row.name}`);
+      toast.success(`Payment approved for ${row.teamName || row.name}. Confirmation mail sent.`);
       if (inspectRow?.id === row.id) {
         setInspectRow((prev) =>
           prev
@@ -75,19 +79,22 @@ export default function RegistrationsPanel() {
       load();
     } catch (err) {
       toast.error(err.message || "Verification failed.");
+    } finally {
+      setVerifyingId(null);
     }
   };
 
   const handleReject = async (e) => {
     e.preventDefault();
     if (!rejectRow) return;
+    setSubmittingReject(true);
     try {
       const reason = rejectReason.trim() || "Payment proof could not be verified.";
       await api.patch(`/admin/registrations/${rejectRow.id}/verify`, {
         decision: "REJECTED",
         rejectionReason: reason,
       });
-      toast.success("Payment rejected and participant notified.");
+      toast.success("Payment rejected. Rejection mail sent to the team.");
       if (inspectRow?.id === rejectRow.id) {
         setInspectRow((prev) =>
           prev ? { ...prev, paymentStatus: "REJECTED", stageStatus: "ONBOARDING", rejectionReason: reason } : prev
@@ -98,15 +105,20 @@ export default function RegistrationsPanel() {
       load();
     } catch (err) {
       toast.error(err.message || "Rejection failed.");
+    } finally {
+      setSubmittingReject(false);
     }
   };
 
   const handleResendEmail = async (row) => {
+    setResendingId(row.id);
     try {
       await api.post(`/admin/registrations/${row.id}/resend-email`, {});
-      toast.success("Confirmation email resent.");
+      toast.success("Confirmation mail resent.");
     } catch (err) {
-      toast.error(err.message || "Could not resend email.");
+      toast.error(err.message || "Could not resend confirmation mail.");
+    } finally {
+      setResendingId(null);
     }
   };
 
@@ -219,19 +231,18 @@ export default function RegistrationsPanel() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
                       <button
                         type="button"
-                        title="Inspect proof"
                         onClick={() => handleInspect(r)}
-                        className="rounded-sm border border-chalk/20 p-1.5 text-chalk hover:border-tape"
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-chalk/20 px-2.5 py-1.5 text-xs text-chalk hover:border-tape"
                       >
-                        <Eye className="size-3.5" />
+                        <Eye className="size-3.5" /> View Payment Screenshot
                       </button>
                       <button
                         type="button"
-                        title="Verify payment"
-                        disabled={r.paymentStatus === "UNPAID"}
+                        title="Approve payment & send confirmation mail"
+                        disabled={r.paymentStatus === "UNPAID" || verifyingId === r.id}
                         onClick={() => handleVerify(r)}
                         className="rounded-sm border border-emerald-500/50 bg-emerald-950/40 p-1.5 text-emerald-300 hover:bg-emerald-900/50 disabled:opacity-35"
                       >
@@ -239,20 +250,28 @@ export default function RegistrationsPanel() {
                       </button>
                       <button
                         type="button"
-                        title="Reject payment"
-                        disabled={r.paymentStatus === "UNPAID"}
-                        onClick={() => setRejectRow(r)}
+                        title="Reject payment & send rejection mail"
+                        disabled={r.paymentStatus === "UNPAID" || verifyingId === r.id}
+                        onClick={() => {
+                          setRejectReason("");
+                          setRejectRow(r);
+                        }}
                         className="rounded-sm border border-evidence/60 bg-evidence/20 p-1.5 text-evidence-glow disabled:opacity-35"
                       >
                         <X className="size-3.5" />
                       </button>
                       <button
                         type="button"
-                        title="Resend confirmation email"
+                        disabled={r.paymentStatus !== "APPROVED" || resendingId === r.id}
+                        title={
+                          r.paymentStatus === "APPROVED"
+                            ? "Resend confirmation mail"
+                            : "Available after payment is approved"
+                        }
                         onClick={() => handleResendEmail(r)}
-                        className="rounded-sm border border-chalk/20 p-1.5 text-muted hover:text-chalk"
+                        className="whitespace-nowrap rounded-sm border border-chalk/20 px-2.5 py-1.5 text-xs text-chalk hover:border-tape disabled:opacity-35"
                       >
-                        <Mail className="size-3.5" />
+                        {resendingId === r.id ? "Sending..." : "Resend Confirmation Mail"}
                       </button>
                     </div>
                   </td>
@@ -334,6 +353,7 @@ export default function RegistrationsPanel() {
                 {inspectRow.paymentStatus !== "APPROVED" && (
                   <button
                     type="button"
+                    disabled={verifyingId === inspectRow.id}
                     onClick={() => handleVerify(inspectRow)}
                     className={buttonClasses("primary", "gap-1.5 text-xs")}
                   >
@@ -342,7 +362,11 @@ export default function RegistrationsPanel() {
                 )}
                 <button
                   type="button"
-                  onClick={() => setRejectRow(inspectRow)}
+                  disabled={verifyingId === inspectRow.id}
+                  onClick={() => {
+                    setRejectReason("");
+                    setRejectRow(inspectRow);
+                  }}
                   className={buttonClasses("ghost", "gap-1.5 border-evidence/50 text-xs text-evidence-glow")}
                 >
                   <X className="size-3.5" /> Reject Payment
@@ -355,6 +379,9 @@ export default function RegistrationsPanel() {
 
       <Modal open={Boolean(rejectRow)} onClose={() => setRejectRow(null)} title="Reject Payment">
         <form onSubmit={handleReject} className="space-y-4">
+          <p className="text-xs text-muted">
+            Rejecting payment for <strong className="text-chalk">{rejectRow?.teamName || rejectRow?.name}</strong> will automatically send a rejection email to all team members and unlock their roster.
+          </p>
           <textarea
             rows={3}
             required
@@ -363,8 +390,8 @@ export default function RegistrationsPanel() {
             placeholder="Reason for rejection (shown to team leader)..."
             className="w-full rounded-sm border border-chalk/20 bg-ink p-3 text-sm text-chalk"
           />
-          <button type="submit" className={buttonClasses("primary", "w-full text-xs")}>
-            Confirm Rejection
+          <button type="submit" disabled={submittingReject} className={buttonClasses("primary", "w-full text-xs")}>
+            {submittingReject ? "Rejecting..." : "Confirm Rejection"}
           </button>
         </form>
       </Modal>

@@ -1,5 +1,10 @@
+import { lazy, Suspense } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import { useBootstrap } from "@/context/BootstrapContext";
+import { ROLES } from "@/lib/constants";
+
+const MaintenancePage = lazy(() => import("@/modules/public/MaintenancePage"));
 
 function LoadingScreen() {
   return (
@@ -45,6 +50,26 @@ export function RequireSectionPermission({ sectionKey, children }) {
       </p>
     </div>
   );
+}
+
+export function MaintenanceGate({ children, allowIfPublicSubpages = false }) {
+  const { maintenance, loading: bootLoading } = useBootstrap();
+  const { role, loading: authLoading } = useAuth();
+
+  if (bootLoading || authLoading) return <LoadingScreen />;
+
+  const isSuperAdmin = role === ROLES.SUPER_ADMIN;
+  const subpageAllowed = allowIfPublicSubpages && maintenance?.allowPublicSubpages !== false;
+
+  if (maintenance?.isEnabled && !isSuperAdmin && !subpageAllowed) {
+    return (
+      <Suspense fallback={<LoadingScreen />}>
+        <MaintenancePage />
+      </Suspense>
+    );
+  }
+
+  return children;
 }
 
 export function RedirectIfAuthenticated({ children }) {

@@ -1,5 +1,6 @@
 import { query } from '../../core/db.js';
 import { AppError } from '../../core/http.js';
+import { formatMaintenancePublic, getMaintenanceState } from '../../core/maintenanceService.js';
 
 const SPONSOR_TIERS = ['GOLD', 'SILVER', 'BRONZE', 'COMMUNITY_PARTNER'];
 
@@ -53,6 +54,7 @@ export async function getPublicBootstrap() {
     sponsorRows,
     galleryRows,
     howToReachRows,
+    maintenanceState,
   ] = await Promise.all([
     query(
       `SELECT section_key, display_name, sort_order
@@ -62,7 +64,7 @@ export async function getPublicBootstrap() {
     ),
     query(
       `SELECT name, tagline, start_date, venue, about_text,
-              brochure_pdf_url, sop_pdf_url, whatsapp_channel_url,
+              brochure_pdf_url, sop_pdf_url, whatsapp_channel_url, discord_server_url, ieee_logo_url, gdg_logo_url,
               registration_open, registration_deadline,
               ppt_submission_open, ppt_submission_deadline,
               min_team_size, max_team_size, contact_email,
@@ -126,6 +128,7 @@ export async function getPublicBootstrap() {
        WHERE id = 1
        LIMIT 1`
     ),
+    getMaintenanceState(),
   ]);
 
   const rawSettings = settingsRows[0] || null;
@@ -139,6 +142,9 @@ export async function getPublicBootstrap() {
         brochurePdfUrl: rawSettings.brochure_pdf_url,
         sopPdfUrl: rawSettings.sop_pdf_url,
         whatsappChannelUrl: rawSettings.whatsapp_channel_url,
+        discordServerUrl: rawSettings.discord_server_url,
+        ieeeLogoUrl: rawSettings.ieee_logo_url || null,
+        gdgLogoUrl: rawSettings.gdg_logo_url || null,
         registrationOpen: Boolean(rawSettings.registration_open),
         registrationDeadline: rawSettings.registration_deadline,
         pptSubmissionOpen: Boolean(rawSettings.ppt_submission_open),
@@ -165,8 +171,10 @@ export async function getPublicBootstrap() {
   };
 
   for (const row of sponsorRows) {
-    if (SPONSOR_TIERS.includes(row.tier)) {
-      sponsors[row.tier].push({
+    const tierKey = String(row.tier || 'COMMUNITY_PARTNER').trim().toUpperCase();
+    if (tierKey) {
+      if (!Array.isArray(sponsors[tierKey])) sponsors[tierKey] = [];
+      sponsors[tierKey].push({
         id: row.id,
         tier: row.tier,
         name: row.name,
@@ -201,6 +209,7 @@ export async function getPublicBootstrap() {
       sortOrder: row.sort_order,
     })),
     siteSettings,
+    maintenance: formatMaintenancePublic(maintenanceState),
     notices: noticeRows.map(mapNotice),
     themes: themeRows.map((row) => ({
       id: row.id,

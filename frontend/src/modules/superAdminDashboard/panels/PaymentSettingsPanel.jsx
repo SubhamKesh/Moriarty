@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/apiClient";
 import { DEFAULT_FEES } from "@/lib/constants";
+import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
+import RichContentEditor from "@/components/ui/RichContentEditor";
+
+const UPI_REGEX = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,64}$/;
 
 export default function PaymentSettingsPanel() {
   const toast = useToast();
@@ -16,6 +20,7 @@ export default function PaymentSettingsPanel() {
     portalEnabled: true,
     version: 1,
   });
+  const [upiError, setUpiError] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -41,11 +46,27 @@ export default function PaymentSettingsPanel() {
       });
   }, [toast]);
 
+  const validateUpi = (val) => {
+    const trimmed = String(val || "").trim();
+    if (!trimmed) return "Receiving UPI ID is required.";
+    if (!UPI_REGEX.test(trimmed)) return "Invalid UPI ID format (expected e.g. moriarty@okaxis).";
+    return "";
+  };
+
   const saveSettings = async (e) => {
     e.preventDefault();
+    const err = validateUpi(settings.upiId);
+    if (err) {
+      setUpiError(err);
+      return;
+    }
+    setUpiError("");
     setSaving(true);
     try {
-      const res = await api.put("/superadmin/payment-settings", settings);
+      const res = await api.put("/superadmin/payment-settings", {
+        ...settings,
+        upiId: settings.upiId.trim(),
+      });
       if (res?.version) {
         setSettings((prev) => ({ ...prev, version: res.version }));
       }
@@ -57,8 +78,11 @@ export default function PaymentSettingsPanel() {
     }
   };
 
+  const swFee = Number(settings.softwareFee) || 0;
+  const hwFee = Number(settings.hardwareFee) || 0;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
         <h2 className="font-display text-2xl text-chalk">Payment & Dynamic UPI QR Settings</h2>
         <p className="mt-1 text-xs text-muted">
@@ -66,7 +90,7 @@ export default function PaymentSettingsPanel() {
         </p>
       </div>
 
-      <form onSubmit={saveSettings} className="space-y-4 rounded-sm border border-chalk/15 bg-ink p-5">
+      <form noValidate onSubmit={saveSettings} className="space-y-4 rounded-sm border border-chalk/15 bg-ink p-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs uppercase text-muted">Receiving UPI ID *</label>
@@ -75,9 +99,13 @@ export default function PaymentSettingsPanel() {
               required
               placeholder="e.g. moriarty@okaxis"
               value={settings.upiId}
-              onChange={(e) => setSettings({ ...settings, upiId: e.target.value })}
-              className="w-full rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+              onChange={(e) => {
+                setSettings({ ...settings, upiId: e.target.value });
+                if (upiError) setUpiError(validateUpi(e.target.value));
+              }}
+              className={`w-full rounded-sm border ${inputBorderClass(Boolean(upiError))} bg-board px-3 py-2 text-sm text-chalk focus:outline-none`}
             />
+            <FieldError message={upiError} />
           </div>
           <div>
             <label className="mb-1 block text-xs uppercase text-muted">Payee Display Name</label>
@@ -122,12 +150,14 @@ export default function PaymentSettingsPanel() {
           </div>
         </div>
 
-        <textarea
-          rows={3}
-          placeholder="Payment instructions shown beside the QR code..."
+        <RichContentEditor
+          label="Payment Instructions (shown beside QR code)"
           value={settings.instructionsText}
-          onChange={(e) => setSettings({ ...settings, instructionsText: e.target.value })}
-          className="w-full rounded-sm border border-chalk/20 bg-board p-3 text-sm text-chalk"
+          onChange={(val) => setSettings((prev) => ({ ...prev, instructionsText: val }))}
+          placeholder="Write formatted payment instructions or toggle Raw HTML..."
+          minHeight={110}
+          defaultPreview
+          previewTitle="Live Payment Instructions Preview"
         />
 
         <label className="flex items-center gap-2 text-sm text-chalk">
@@ -144,6 +174,30 @@ export default function PaymentSettingsPanel() {
           {saving ? "Saving..." : "Save Payment & UPI Settings"}
         </button>
       </form>
+
+      <div className="rounded-sm border border-chalk/15 bg-board p-5">
+        <p className="font-display text-xs uppercase tracking-wider text-tape">
+          Live Team Fee Preview (1–4 Members)
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {[
+            { name: "Software Track", perPerson: swFee },
+            { name: "Hardware Track", perPerson: hwFee },
+          ].map((track) => (
+            <div key={track.name} className="rounded-sm border border-chalk/10 bg-ink p-3.5 text-xs">
+              <p className="font-display text-chalk">{track.name} · ₹{track.perPerson}/person</p>
+              <div className="mt-2 grid grid-cols-4 gap-2 text-center">
+                {[1, 2, 3, 4].map((size) => (
+                  <div key={size} className="rounded-sm border border-chalk/10 bg-board py-1.5">
+                    <p className="text-[10px] text-muted">{size} {size === 1 ? "member" : "members"}</p>
+                    <p className="font-display text-sm text-tape">₹{track.perPerson * size}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

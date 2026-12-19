@@ -4,6 +4,8 @@ import { api } from "@/lib/apiClient";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
+import RichContentEditor from "@/components/ui/RichContentEditor";
+import { stripHtmlToText } from "@/lib/richContent";
 
 const EMPTY = { categoryId: "", question: "", answer: "" };
 
@@ -86,6 +88,9 @@ export default function FaqsPanel() {
     e.preventDefault();
     if (!form.categoryId) {
       return toast.error("Please create and select an FAQ category first.");
+    }
+    if (!stripHtmlToText(form.answer)) {
+      return toast.error("Please enter an answer.");
     }
     try {
       await api.post("/admin/faqs", {
@@ -178,13 +183,15 @@ export default function FaqsPanel() {
             className="rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
           />
         </div>
-        <textarea
+        <RichContentEditor
+          label="Answer"
           required
-          rows={3}
-          placeholder="Answer *"
           value={form.answer}
-          onChange={(e) => setForm({ ...form, answer: e.target.value })}
-          className="w-full rounded-sm border border-chalk/20 bg-board px-3 py-2 text-sm text-chalk"
+          onChange={(val) => setForm((prev) => ({ ...prev, answer: val }))}
+          placeholder="Write the formatted FAQ answer or switch to Raw HTML..."
+          minHeight={120}
+          defaultPreview
+          previewTitle="Live FAQ Answer Preview"
         />
         <button type="submit" className={buttonClasses("primary", "text-xs")}>
           Add FAQ

@@ -1,3 +1,4 @@
+import { RichContent } from "@/lib/textFormat";
 function TimelineCard({ item, index, variant, style }) {
   return <li className={`tc tc--${variant}`} data-card={index} style={style}>
       <div className="tc-paper">
@@ -6,7 +7,7 @@ function TimelineCard({ item, index, variant, style }) {
           <p className="tc-date">{item.date}</p>
           <h3 className="tc-title">{item.title}</h3>
         </div>
-        <p className="tc-desc tc-b">{item.description}</p>
+        <RichContent text={item.description} className="tc-desc tc-b" />
       </div>
     </li>;
 }

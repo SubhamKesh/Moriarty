@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ShieldCheck, Copy, Check, KeyRound, MailCheck } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
@@ -8,18 +8,28 @@ import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { api } from "@/lib/apiClient";
 import { validateEmail, validateOtp, validateRequired } from "@/lib/validation";
 import { useAuth } from "@/context/AuthContext";
+import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
+const MaintenancePage = lazy(() => import("@/modules/public/MaintenancePage"));
+
 export default function LoginPage() {
+  const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
   const { setUser, refreshAuth, getDashboardRoute } = useAuth();
+  const { maintenance } = useBootstrap();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [showMaintenance, setShowMaintenance] = useState(false);
+
+  useEffect(() => {
+    setShowMaintenance(false);
+  }, [location.key]);
 
   const [step, setStep] = useState("CREDENTIALS"); // CREDENTIALS | OTP_VERIFY | MFA_SETUP | MFA_VERIFY
   const [otp, setOtp] = useState("");
@@ -91,7 +101,9 @@ export default function LoginPage() {
       toast.success("Welcome back!");
       await routeAfterAuth(res);
     } catch (err) {
-      if (err.code === "EMAIL_NOT_VERIFIED") {
+      if (err.code === "MAINTENANCE_MODE") {
+        setShowMaintenance(true);
+      } else if (err.code === "EMAIL_NOT_VERIFIED") {
         toast.info("Please verify your email with the 6-digit OTP first.");
         setStep("OTP_VERIFY");
       } else {
@@ -145,6 +157,10 @@ export default function LoginPage() {
       toast.success("2FA verified!");
       await routeAfterAuth(res);
     } catch (err) {
+      if (err.code === "MAINTENANCE_MODE") {
+        setShowMaintenance(true);
+        return;
+      }
       if (err.data?.remainingAttempts !== undefined) {
         setMfaData((prev) => ({ ...prev, remainingAttempts: err.data.remainingAttempts }));
       }
@@ -160,6 +176,14 @@ export default function LoginPage() {
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
   };
+
+  if (showMaintenance && maintenance?.isEnabled) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-ink" />}>
+        <MaintenancePage />
+      </Suspense>
+    );
+  }
 
   return (
     <>

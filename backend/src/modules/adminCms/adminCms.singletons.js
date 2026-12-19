@@ -24,6 +24,9 @@ export async function handleGetSiteSettings(req, res) {
     brochurePdfUrl: r.brochure_pdf_url,
     sopPdfUrl: r.sop_pdf_url,
     whatsappChannelUrl: r.whatsapp_channel_url,
+    discordServerUrl: r.discord_server_url,
+    ieeeLogoUrl: r.ieee_logo_url || null,
+    gdgLogoUrl: r.gdg_logo_url || null,
     registrationOpen: Boolean(r.registration_open),
     registrationDeadline: r.registration_deadline,
     pptSubmissionOpen: Boolean(r.ppt_submission_open),
@@ -58,6 +61,7 @@ export async function handleUpdateSiteSettings(req, res) {
   const brochurePdfUrl = assertOptionalCloudinaryUrl(body.brochurePdfUrl, 'brochurePdfUrl');
   const sopPdfUrl = assertOptionalCloudinaryUrl(body.sopPdfUrl, 'sopPdfUrl');
   const whatsappChannelUrl = assertOptionalHttpUrl(body.whatsappChannelUrl, 'whatsappChannelUrl');
+  const discordServerUrl = assertOptionalHttpUrl(body.discordServerUrl, 'discordServerUrl');
 
   const updated = await withTransaction(async (conn) => {
     const [existingRows] = await conn.execute(`SELECT * FROM site_settings WHERE id = 1 FOR UPDATE`);
@@ -77,6 +81,7 @@ export async function handleUpdateSiteSettings(req, res) {
       brochure_pdf_url: body.brochurePdfUrl !== undefined ? brochurePdfUrl : before.brochure_pdf_url,
       sop_pdf_url: body.sopPdfUrl !== undefined ? sopPdfUrl : before.sop_pdf_url,
       whatsapp_channel_url: body.whatsappChannelUrl !== undefined ? whatsappChannelUrl : before.whatsapp_channel_url,
+      discord_server_url: body.discordServerUrl !== undefined ? discordServerUrl : before.discord_server_url,
       registration_open: body.registrationOpen !== undefined ? (body.registrationOpen ? 1 : 0) : before.registration_open,
       registration_deadline: body.registrationDeadline !== undefined ? body.registrationDeadline : before.registration_deadline,
       ppt_submission_open: body.pptSubmissionOpen !== undefined ? (body.pptSubmissionOpen ? 1 : 0) : before.ppt_submission_open,
@@ -97,7 +102,7 @@ export async function handleUpdateSiteSettings(req, res) {
     await conn.execute(
       `UPDATE site_settings
        SET name = ?, tagline = ?, start_date = ?, venue = ?, about_text = ?,
-           brochure_pdf_url = ?, sop_pdf_url = ?, whatsapp_channel_url = ?,
+           brochure_pdf_url = ?, sop_pdf_url = ?, whatsapp_channel_url = ?, discord_server_url = ?,
            registration_open = ?, registration_deadline = ?,
            ppt_submission_open = ?, ppt_submission_deadline = ?,
            min_team_size = ?, max_team_size = ?, contact_email = ?,
@@ -107,7 +112,7 @@ export async function handleUpdateSiteSettings(req, res) {
        WHERE id = 1`,
       [
         next.name, next.tagline, next.start_date, next.venue, next.about_text,
-        next.brochure_pdf_url, next.sop_pdf_url, next.whatsapp_channel_url,
+        next.brochure_pdf_url, next.sop_pdf_url, next.whatsapp_channel_url, next.discord_server_url,
         next.registration_open, next.registration_deadline,
         next.ppt_submission_open, next.ppt_submission_deadline,
         next.min_team_size, next.max_team_size, next.contact_email,
@@ -127,6 +132,59 @@ export async function handleUpdateSiteSettings(req, res) {
     });
 
     return { version: nextVersion };
+  });
+
+  return sendOk(res, updated);
+}
+
+// --- 1B. MODULAR CHAPTER LOGOS (IEEE & GDG) ---
+
+export async function handleGetChapterLogos(req, res) {
+  const rows = await query(`SELECT ieee_logo_url, gdg_logo_url FROM site_settings WHERE id = 1 LIMIT 1`);
+  const r = rows[0] || {};
+  return sendOk(res, {
+    ieeeLogoUrl: r.ieee_logo_url || null,
+    gdgLogoUrl: r.gdg_logo_url || null,
+  });
+}
+
+export async function handleUpdateChapterLogos(req, res) {
+  const body = await readJsonBody(req);
+  const ieeeLogoUrl =
+    body.ieeeLogoUrl !== undefined
+      ? assertOptionalHttpUrl(body.ieeeLogoUrl, 'ieeeLogoUrl')
+      : undefined;
+  const gdgLogoUrl =
+    body.gdgLogoUrl !== undefined
+      ? assertOptionalHttpUrl(body.gdgLogoUrl, 'gdgLogoUrl')
+      : undefined;
+
+  const updated = await withTransaction(async (conn) => {
+    const [existingRows] = await conn.execute(
+      `SELECT ieee_logo_url, gdg_logo_url FROM site_settings WHERE id = 1 FOR UPDATE`
+    );
+    if (!existingRows.length) throw new AppError('NOT_FOUND', 'Site settings not initialized.', 404);
+    const before = existingRows[0];
+
+    const nextIeee = ieeeLogoUrl !== undefined ? ieeeLogoUrl : before.ieee_logo_url;
+    const nextGdg = gdgLogoUrl !== undefined ? gdgLogoUrl : before.gdg_logo_url;
+
+    await conn.execute(
+      `UPDATE site_settings
+       SET ieee_logo_url = ?, gdg_logo_url = ?, updated_by = ?
+       WHERE id = 1`,
+      [nextIeee, nextGdg, req.user.id]
+    );
+
+    await logAdminAudit(conn, req, {
+      sectionKey: 'organisers',
+      action: 'UPDATE_CHAPTER_LOGOS',
+      entityId: 1,
+      beforeSnapshot: { ieeeLogoUrl: before.ieee_logo_url || null, gdgLogoUrl: before.gdg_logo_url || null },
+      afterSnapshot: { ieeeLogoUrl: nextIeee || null, gdgLogoUrl: nextGdg || null },
+    });
+
+    return { ieeeLogoUrl: nextIeee || null, gdgLogoUrl: nextGdg || null };
   });
 
   return sendOk(res, updated);

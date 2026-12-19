@@ -4,7 +4,7 @@
 CREATE TABLE IF NOT EXISTS payment_settings (
   id TINYINT UNSIGNED PRIMARY KEY CHECK (id = 1),
   is_payment_required TINYINT(1) NOT NULL DEFAULT 1,
-  hardware_fee_per_person_inr INT UNSIGNED NOT NULL DEFAULT 100, -- Editable placeholder
+  hardware_fee_per_person_inr INT UNSIGNED NOT NULL DEFAULT 99, -- Editable placeholder
   software_fee_per_person_inr INT UNSIGNED NOT NULL DEFAULT 49,  -- Editable placeholder
   confirmation_eta_text VARCHAR(200) NOT NULL DEFAULT 'Confirmation expected within ~1 week. An email will be sent once verified.',
   instructions_text TEXT NOT NULL,

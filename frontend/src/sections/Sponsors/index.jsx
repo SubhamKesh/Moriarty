@@ -189,17 +189,45 @@ export default function Sponsors() {
   const { sponsors, sponsorTiers = [], loading } = useBootstrap();
   const list = sponsors || [];
 
-  // Built-in tiers keep their metal; sections added later get a crimson plate
-  const sponsorGroups = sponsorTiers
+  // Built-in tiers keep their metal; managed extra tiers & ad-hoc custom types get a crimson plate
+  const managedKeys = new Set(sponsorTiers.map((t) => String(t.key || "").toUpperCase()));
+  const baseGroups = sponsorTiers
     .filter((t) => t.key !== "COMMUNITY_PARTNER")
     .map((t) => {
       const style = METALLIC_TIERS.find((m) => m.key === t.key) || {
         ...CRIMSON_TIER,
         badge: t.label.toUpperCase(),
       };
-      return { ...style, key: t.key, title: t.label, items: list.filter((s) => s.tier === t.key) };
-    })
-    .filter((g) => g.items.length > 0);
+      return {
+        ...style,
+        key: t.key,
+        title: t.label,
+        items: list.filter((s) => String(s.tier || "").toUpperCase() === t.key),
+      };
+    });
+
+  const extraAdHocKeys = Array.from(
+    new Set(
+      list
+        .map((s) => String(s.tier || "").toUpperCase())
+        .filter((k) => k && k !== "COMMUNITY_PARTNER" && !managedKeys.has(k))
+    )
+  );
+  const extraGroups = extraAdHocKeys.map((key) => {
+    const label = key
+      .replace(/_/g, " ")
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+    return {
+      ...CRIMSON_TIER,
+      badge: label.toUpperCase(),
+      key,
+      title: label,
+      items: list.filter((s) => String(s.tier || "").toUpperCase() === key),
+    };
+  });
+
+  const sponsorGroups = [...baseGroups, ...extraGroups].filter((g) => g.items.length > 0);
 
   const communityPartners = list.filter(
     (s) => String(s.tier || "COMMUNITY_PARTNER").toUpperCase() === "COMMUNITY_PARTNER"
