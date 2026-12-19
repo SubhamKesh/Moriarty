@@ -270,8 +270,12 @@ async function handleLogin(req, res) {
   const body = await readJsonBody(req);
   const email = normalizeEmail(body.email);
   const password = body.password;
+  const maintenance = await getMaintenanceState();
 
   if (!isValidEmail(email) || typeof password !== 'string' || !password) {
+    if (maintenance.isEnabled) {
+      throw buildMaintenanceError(maintenance);
+    }
     throw new AppError('INVALID_CREDENTIALS', 'Invalid email or password.', 401);
   }
 
@@ -286,17 +290,30 @@ async function handleLogin(req, res) {
   );
 
   if (!rows.length) {
+    if (maintenance.isEnabled) {
+      throw buildMaintenanceError(maintenance);
+    }
     throw new AppError('INVALID_CREDENTIALS', 'Invalid email or password.', 401);
   }
 
   const user = rows[0];
   const validPassword = await verifyPassword(password, user.password_hash);
   if (!validPassword) {
+    if (maintenance.isEnabled) {
+      throw buildMaintenanceError(maintenance);
+    }
     throw new AppError('INVALID_CREDENTIALS', 'Invalid email or password.', 401);
   }
 
   if (!user.is_active) {
+    if (maintenance.isEnabled) {
+      throw buildMaintenanceError(maintenance);
+    }
     throw new AppError('ACCOUNT_SUSPENDED', 'This account has been suspended.', 403);
+  }
+
+  if (maintenance.isEnabled && user.role !== 'SUPER_ADMIN') {
+    throw buildMaintenanceError(maintenance);
   }
 
   const ipAddress = getClientIp(req);
