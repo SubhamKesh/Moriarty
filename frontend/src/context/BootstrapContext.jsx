@@ -45,7 +45,7 @@ const DEFAULT_BOOTSTRAP = {
     developers: [
       { name: "Moriarty Web Team", role: "Frontend & Backend Engineering" },
     ],
-    hardwareFee: 100,
+    hardwareFee: 99,
     softwareFee: 49,
   },
   maintenance: {

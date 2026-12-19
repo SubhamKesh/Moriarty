@@ -61,7 +61,7 @@ async function seedSuperAdmin() {
     console.log(`[seed-superadmin] Created SUPER_ADMIN ${email} (id=${superAdminId}).`);
   }
 
-  // 2. Idempotently seed default payment_settings singleton row (Hardware ₹100 / Software ₹49)
+  // 2. Idempotently seed default payment_settings singleton row (Hardware ₹99 / Software ₹49)
   const defaultInstructions =
     'Scan the exact UPI QR code matching your track and team size, complete the payment, and upload your payment screenshot along with the unique UTR/transaction ID and payer bank account holder name.';
 
@@ -74,7 +74,7 @@ async function seedSuperAdmin() {
        confirmation_eta_text,
        instructions_text,
        updated_by
-     ) VALUES (1, 1, 100, 49, ?, ?, ?)`,
+     ) VALUES (1, 1, 99, 49, ?, ?, ?)`,
     [
       'Confirmation expected within ~1 week. An email will be sent once verified.',
       defaultInstructions,
@@ -84,7 +84,7 @@ async function seedSuperAdmin() {
 
   if (payResult.affectedRows > 0) {
     console.log(
-      '[seed-superadmin] Seeded default payment_settings (Hardware ₹100/person, Software ₹49/person).'
+      '[seed-superadmin] Seeded default payment_settings (Hardware ₹99/person, Software ₹49/person).'
     );
   } else {
     console.log('[seed-superadmin] Default payment_settings row already exists. Skipping.');

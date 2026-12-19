@@ -123,7 +123,7 @@ export async function getPaymentSettings(conn = null) {
   }
   return {
     isPaymentRequired: true,
-    hardwareFeePerPersonInr: 100,
+    hardwareFeePerPersonInr: 99,
     softwareFeePerPersonInr: 49,
     upiId: null,
     payeeName: 'Moriarty Hackathon',

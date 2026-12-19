@@ -129,7 +129,7 @@ export default function OnboardingWizard() {
     setErrors((prev) => (prev[field] ? { ...prev, [field]: "" } : prev));
   };
 
-  const hardwareFee = siteSettings?.hardwareFee ?? 100;
+  const hardwareFee = siteSettings?.hardwareFee ?? 99;
   const softwareFee = siteSettings?.softwareFee ?? 49;
   const whatsappUrl =
     siteSettings?.whatsappChannelUrl ||
