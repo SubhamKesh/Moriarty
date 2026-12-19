@@ -198,9 +198,17 @@ export async function requireAuth(req) {
        u.must_change_password,
        u.email_verified_at,
        u.totp_enabled,
-       u.onboarding_step
+       u.onboarding_step,
+       u.phone,
+       u.college_name,
+       u.profile_image_url,
+       u.selected_track,
+       t.team_name,
+       t.team_code,
+       t.track AS team_track
      FROM sessions s
      INNER JOIN users u ON u.id = s.user_id
+     LEFT JOIN teams t ON t.id = u.team_id
      WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP()
      LIMIT 1`,
     [tokenHash]
@@ -233,6 +241,13 @@ export async function requireAuth(req) {
     emailVerifiedAt: row.email_verified_at,
     totpEnabled: Boolean(row.totp_enabled),
     onboardingStep: row.onboarding_step,
+    phone: row.phone || null,
+    collegeName: row.college_name || null,
+    profileImageUrl: row.profile_image_url || null,
+    selectedTrack: row.selected_track || null,
+    teamName: row.team_name || null,
+    teamCode: row.team_code || null,
+    teamTrack: row.team_track || null,
   };
 }
 

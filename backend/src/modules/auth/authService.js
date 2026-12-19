@@ -105,6 +105,15 @@ export function formatAuthUser(row, permissions = []) {
     totpEnabled: Boolean(row.totp_enabled ?? row.totpEnabled),
     mustChangePassword,
     permissions,
+    phone: row.phone ?? null,
+    collegeName: row.college_name ?? row.collegeName ?? null,
+    college: row.college_name ?? row.collegeName ?? null,
+    profileImageUrl: row.profile_image_url ?? row.profileImageUrl ?? null,
+    profilePhotoUrl: row.profile_image_url ?? row.profileImageUrl ?? null,
+    selectedTrack: row.selected_track ?? row.selectedTrack ?? null,
+    track: row.team_track ?? row.teamTrack ?? row.selected_track ?? row.selectedTrack ?? null,
+    teamName: row.team_name ?? row.teamName ?? null,
+    teamCode: row.team_code ?? row.teamCode ?? null,
   };
   userObj.dashboardRoute = computeDashboardRoute(userObj);
   return userObj;
