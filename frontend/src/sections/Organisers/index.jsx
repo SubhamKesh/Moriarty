@@ -89,12 +89,12 @@ export default function Organisers() {
                       </span>
                     </div>
 
-                    <div className="mt-8 flex min-h-[5.5rem] items-center rounded-sm border border-[#c8b183]/15 bg-[#090607]/80 px-6 py-5 transition group-hover:border-[#c8b183]/40">
+                    <div className="mt-8 flex min-h-[8.5rem] items-center justify-center rounded-sm border border-[#c8b183]/20 bg-[radial-gradient(65%_85%_at_50%_50%,rgba(200,177,131,0.11),rgba(9,6,7,0.82)_75%)] px-6 py-5 transition group-hover:border-[#c8b183]/45">
                       {customLogoUrl ? (
                         <img
                           src={customLogoUrl}
                           alt={chapter.name}
-                          className="h-14 w-auto object-contain"
+                          className="max-h-24 w-auto max-w-[85%] object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
                         />
                       ) : (
                         <LogoSvg className="h-14 w-auto" />

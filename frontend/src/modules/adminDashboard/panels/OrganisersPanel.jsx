@@ -304,12 +304,12 @@ export default function OrganisersPanel() {
                 </div>
 
                 {/* Live Public Card Logo Box Preview */}
-                <div className="mt-3 flex min-h-[4.75rem] items-center justify-center rounded-sm border border-[#c8b183]/20 bg-[#090607]/85 px-5 py-3.5">
+                <div className="mt-3 flex min-h-[7rem] items-center justify-center rounded-sm border border-[#c8b183]/20 bg-[radial-gradient(65%_85%_at_50%_50%,rgba(200,177,131,0.11),rgba(9,6,7,0.85)_75%)] px-5 py-4">
                   {url ? (
                     <img
                       src={url}
                       alt={title}
-                      className="max-h-12 w-auto object-contain"
+                      className="max-h-20 w-auto max-w-[85%] object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
                     />
                   ) : (
                     <FallbackSvg className="h-12 w-auto" />

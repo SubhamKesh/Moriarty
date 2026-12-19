@@ -90,9 +90,9 @@ export default function ChapterOrganisersPage() {
                 </p>
               </div>
 
-              <div className="shrink-0 rounded-sm border border-[#c8b183]/20 bg-[#090607]/85 px-5 py-3.5">
+              <div className="flex shrink-0 items-center justify-center rounded-sm border border-[#c8b183]/20 bg-[radial-gradient(65%_85%_at_50%_50%,rgba(200,177,131,0.11),rgba(9,6,7,0.85)_75%)] px-6 py-4">
                 {customLogoUrl ? (
-                  <img src={customLogoUrl} alt={meta.name} className="h-12 w-auto object-contain" />
+                  <img src={customLogoUrl} alt={meta.name} className="max-h-20 w-auto max-w-[220px] object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]" />
                 ) : (
                   <LogoSvg className="h-12 w-auto" />
                 )}
