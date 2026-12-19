@@ -1,5 +1,45 @@
+import { looksLikeHtml, sanitizeRichHtml } from "./richContent";
+
+const RICH_PROSE_CLASSES = [
+  "rich-content-prose text-sm leading-relaxed text-chalk/90",
+  "[&_h1]:font-display [&_h1]:text-2xl [&_h1]:text-chalk [&_h1]:mt-3 [&_h1]:mb-2",
+  "[&_h2]:font-display [&_h2]:text-xl [&_h2]:text-tape [&_h2]:mt-3 [&_h2]:mb-1.5",
+  "[&_h3]:font-display [&_h3]:text-base [&_h3]:text-chalk [&_h3]:mt-2.5 [&_h3]:mb-1",
+  "[&_h4]:font-display [&_h4]:text-sm [&_h4]:text-chalk [&_h4]:mt-2 [&_h4]:mb-1",
+  "[&_p]:mb-2.5 last:[&_p]:mb-0",
+  "[&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ul]:mb-2.5",
+  "[&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_ol]:mb-2.5",
+  "[&_blockquote]:border-l-2 [&_blockquote]:border-tape/60 [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-chalk/80 [&_blockquote]:my-2.5",
+  "[&_a]:text-tape [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:text-chalk",
+  "[&_hr]:border-chalk/15 [&_hr]:my-3",
+  "[&_code]:rounded [&_code]:bg-ink [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_code]:text-tape",
+  "[&_pre]:rounded-sm [&_pre]:bg-ink [&_pre]:p-3 [&_pre]:overflow-x-auto [&_pre]:my-2.5 [&_pre]:text-xs",
+  "[&_table]:w-full [&_table]:border-collapse [&_table]:my-3 [&_table]:text-xs",
+  "[&_th]:border [&_th]:border-chalk/20 [&_th]:bg-ink/70 [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_th]:text-tape",
+  "[&_td]:border [&_td]:border-chalk/15 [&_td]:px-2.5 [&_td]:py-1.5",
+  "[&_mark]:rounded-sm [&_mark]:px-1",
+].join(" ");
+
+export function RichContent({ text, className = "" }) {
+  if (!text) return null;
+  const raw = String(text);
+  if (looksLikeHtml(raw)) {
+    const clean = sanitizeRichHtml(raw);
+    return (
+      <div
+        className={`${RICH_PROSE_CLASSES} ${className}`.trim()}
+        dangerouslySetInnerHTML={{ __html: clean }}
+      />
+    );
+  }
+  return <FormattedMarkdown text={raw} className={className || "space-y-3 leading-relaxed"} />;
+}
+
 export function ParagraphText({ text, className = "space-y-4 leading-relaxed" }) {
   if (!text) return null;
+  if (looksLikeHtml(text)) {
+    return <RichContent text={text} className={className} />;
+  }
   const paragraphs = String(text)
     .split(/\n\s*\n/)
     .map((p) => p.trim())
@@ -33,7 +73,6 @@ export function downloadCsv(filename, headers, rows) {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
-
 
 function isSafeHref(url) {
   return /^(https?:\/\/|mailto:)/i.test(String(url || "").trim());
@@ -101,6 +140,9 @@ function renderInlineMarkdown(line, keyPrefix) {
 
 export function FormattedMarkdown({ text, className = "space-y-3 leading-relaxed" }) {
   if (!text) return null;
+  if (looksLikeHtml(text)) {
+    return <RichContent text={text} className={className} />;
+  }
   const lines = String(text).replace(/\r\n/g, "\n").split("\n");
   const blocks = [];
   let i = 0;

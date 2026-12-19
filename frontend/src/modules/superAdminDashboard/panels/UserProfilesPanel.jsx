@@ -5,6 +5,12 @@ import {
   ChevronRight,
   Eye,
   Users,
+  Mail,
+  Building2,
+  ExternalLink,
+  ShieldCheck,
+  Clock,
+  Lock,
 } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import Modal from "@/components/ui/Modal";
@@ -15,6 +21,35 @@ function statusBadgeClass(status) {
   if (status === "PENDING_VERIFICATION") return "border-amber-500/50 bg-amber-950/40 text-tape";
   if (status === "REJECTED") return "border-evidence/60 bg-evidence/20 text-evidence-glow";
   return "border-chalk/20 bg-board text-muted";
+}
+
+function formatDateTime(ts) {
+  if (!ts) return "—";
+  const d = new Date(ts);
+  return Number.isNaN(d.getTime()) ? String(ts) : d.toLocaleString();
+}
+
+function formatSocialEntries(socials) {
+  if (!socials || typeof socials !== "object") return [];
+  return Object.entries(socials)
+    .filter(([, val]) => typeof val === "string" && val.trim().length > 0)
+    .map(([key, val]) => {
+      const trimmed = val.trim();
+      const isUrl = /^https?:\/\//i.test(trimmed);
+      return {
+        key,
+        label: key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+        value: trimmed,
+        href: isUrl ? trimmed : null,
+      };
+    });
+}
+
+function isDiscordJoined(u) {
+  if (!u) return false;
+  if (typeof u.discordJoined === "boolean") return u.discordJoined;
+  if (typeof u.socials?.discordJoined === "boolean") return u.socials.discordJoined;
+  return Boolean(u.whatsappJoined);
 }
 
 export default function UserProfilesPanel() {
@@ -92,6 +127,7 @@ export default function UserProfilesPanel() {
 
   const activeUser = detail?.user || detail?.profile || detail?.account || null;
   const activeTeam = detail?.team || null;
+  const socialEntries = formatSocialEntries(activeUser?.socials);
 
   return (
     <div className="space-y-5">
@@ -99,7 +135,7 @@ export default function UserProfilesPanel() {
         <div>
           <h2 className="font-display text-2xl text-chalk">User Details & Payment Status</h2>
           <p className="mt-0.5 text-xs text-muted">
-            Participant details and current payment status.
+            Complete participant profiles, contact details, onboarding progress, and current payment status.
           </p>
         </div>
         <div className="flex items-center gap-1.5 rounded-sm border border-chalk/15 bg-ink p-1 text-xs">
@@ -168,6 +204,7 @@ export default function UserProfilesPanel() {
                       <th className="px-4 py-2.5">Participant</th>
                       <th className="px-4 py-2.5">College</th>
                       <th className="px-4 py-2.5">WhatsApp</th>
+                      <th className="px-4 py-2.5">Discord</th>
                       {groupBy !== "TEAM" && <th className="px-4 py-2.5">Team</th>}
                       <th className="px-4 py-2.5">Payment Status</th>
                       <th className="px-4 py-2.5 text-right">Profile</th>
@@ -180,8 +217,12 @@ export default function UserProfilesPanel() {
                         <tr key={u.id} className="hover:bg-ink/30">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2.5">
-                              {u.profilePhotoUrl && (
-                                <img src={u.profilePhotoUrl} alt={u.fullName} className="size-8 rounded-full object-cover" />
+                              {u.profilePhotoUrl ? (
+                                <img src={u.profilePhotoUrl} alt={u.fullName} className="size-8 rounded-full object-cover ring-1 ring-tape/30" />
+                              ) : (
+                                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink font-display text-[11px] text-tape ring-1 ring-chalk/15">
+                                  {(u.fullName || u.email || "?").slice(0, 2).toUpperCase()}
+                                </div>
                               )}
                               <div>
                                 <div className="flex items-center gap-1.5">
@@ -199,7 +240,16 @@ export default function UserProfilesPanel() {
                           <td className="px-4 py-3">
                             <p className="text-chalk/85">{u.college || "—"}</p>
                           </td>
-                          <td className="px-4 py-3">{u.whatsappJoined ? "Joined" : "No"}</td>
+                          <td className="px-4 py-3">
+                            <span className={u.whatsappJoined ? "text-emerald-300" : "text-muted"}>
+                              {u.whatsappJoined ? "Joined" : "No"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className={isDiscordJoined(u) ? "text-emerald-300" : "text-muted"}>
+                              {isDiscordJoined(u) ? "Joined" : "No"}
+                            </span>
+                          </td>
                           {groupBy !== "TEAM" && (
                             <td className="px-4 py-3">
                               <p className="text-chalk">{u.teamName || "No team"}</p>
@@ -257,73 +307,171 @@ export default function UserProfilesPanel() {
         </div>
       )}
 
-      <Modal open={Boolean(detail)} onClose={() => setDetail(null)} title="User Details">
+      <Modal open={Boolean(detail)} onClose={() => setDetail(null)} title="Participant Profile Dossier" maxWidth="max-w-2xl">
         {detail && (
-          <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1 text-sm">
+          <div className="max-h-[78vh] space-y-4 overflow-y-auto pr-1 text-sm">
+            {/* Identity Header */}
             {activeUser && (
-              <div className="flex items-center gap-3">
-                {activeUser.profilePhotoUrl && (
-                  <img
-                    src={activeUser.profilePhotoUrl}
-                    alt={activeUser.fullName}
-                    className="size-12 rounded-full object-cover"
-                  />
-                )}
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-medium text-chalk">{activeUser.fullName || "—"}</p>
-                    {activeUser.isLeader && (
-                      <span className="rounded-sm bg-evidence/20 px-1.5 py-0.5 font-display text-[10px] uppercase text-tape">
-                        Team Leader
+              <div className="flex flex-wrap items-start justify-between gap-3 rounded-sm border border-chalk/15 bg-ink p-4">
+                <div className="flex items-center gap-3.5">
+                  {activeUser.profilePhotoUrl ? (
+                    <img
+                      src={activeUser.profilePhotoUrl}
+                      alt={activeUser.fullName}
+                      className="size-14 rounded-full object-cover ring-2 ring-tape/40"
+                    />
+                  ) : (
+                    <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-board font-display text-lg text-tape ring-1 ring-tape/30">
+                      {(activeUser.fullName || activeUser.email || "?").slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-display text-base text-chalk">{activeUser.fullName || "—"}</p>
+                      {activeUser.isLeader && (
+                        <span className="rounded-sm bg-evidence/20 px-1.5 py-0.5 font-display text-[10px] uppercase text-tape">
+                          Team Leader
+                        </span>
+                      )}
+                      <span
+                        className={`rounded-sm border px-1.5 py-0.5 font-display text-[10px] uppercase ${
+                          activeUser.isActive !== false
+                            ? "border-emerald-500/40 bg-emerald-950/40 text-emerald-300"
+                            : "border-evidence/50 bg-evidence/20 text-evidence-glow"
+                        }`}
+                      >
+                        {activeUser.isActive !== false ? "Active" : "Disabled"}
                       </span>
-                    )}
+                    </div>
+                    <p className="flex items-center gap-1.5 text-xs text-muted">
+                      <Mail className="size-3.5 text-tape/80" /> {activeUser.email || "—"}
+                    </p>
+                    <p className="flex items-center gap-1.5 text-xs text-muted">
+                      <Building2 className="size-3.5 text-tape/80" /> {activeUser.college || activeUser.collegeName || "College not provided"}
+                    </p>
                   </div>
-                  <p className="text-xs text-muted">{activeUser.email}</p>
-                  <p className="text-xs text-muted">
-                    {activeUser.college || activeUser.collegeName || "No college"}
+                </div>
+                <span className="font-mono text-[11px] text-muted">User #{activeUser.id}</span>
+              </div>
+            )}
+
+            {/* Account, Onboarding & Verification Details */}
+            {activeUser && (
+              <div className="space-y-2.5 rounded-sm border border-chalk/15 bg-ink p-4 text-xs">
+                <p className="flex items-center gap-1.5 font-display uppercase tracking-wider text-tape">
+                  <ShieldCheck className="size-3.5" /> Account & Onboarding Details
+                </p>
+                <div className="grid gap-2 text-muted sm:grid-cols-2">
+                  <p>Selected Track: <span className="text-chalk">{activeUser.selectedTrack || activeTeam?.track || "—"}</span></p>
+                  <p>Onboarding Step: <span className="text-chalk">{activeUser.onboardingStep || "—"}</span></p>
+                  <p>Email Verified: <span className="text-chalk">{activeUser.emailVerifiedAt ? formatDateTime(activeUser.emailVerifiedAt) : "Not verified"}</span></p>
+                  <p>Terms Accepted: <span className="text-chalk">{activeUser.termsVersionAccepted ? (String(activeUser.termsVersionAccepted).startsWith("v") ? activeUser.termsVersionAccepted : `v${activeUser.termsVersionAccepted}`) : "Not accepted"}</span></p>
+                  <p>WhatsApp Channel: <span className={activeUser.whatsappJoined ? "text-emerald-300" : "text-chalk"}>{activeUser.whatsappJoined ? "Joined" : "Not joined"}</span></p>
+                  <p>Discord Server: <span className={isDiscordJoined(activeUser) ? "text-emerald-300" : "text-chalk"}>{isDiscordJoined(activeUser) ? "Joined" : "Not joined"}</span></p>
+                  <p>College Handles: <span className="text-chalk">{activeUser.collegeHandlesAcknowledged ? "Acknowledged" : "Not acknowledged"}</span></p>
+                  <p className="flex items-center gap-1">
+                    <Clock className="size-3 text-muted" /> Registered: <span className="text-chalk">{formatDateTime(activeUser.createdAt)}</span>
+                  </p>
+                  <p className="flex items-center gap-1">
+                    <Clock className="size-3 text-muted" /> Last Login: <span className="text-chalk">{formatDateTime(activeUser.lastLoginAt)}</span>
                   </p>
                 </div>
               </div>
             )}
 
+            {/* Social / Portfolio Links */}
             {activeUser && (
-              <div className="grid gap-2 rounded-sm border border-chalk/10 bg-ink p-3 text-xs text-muted sm:grid-cols-2">
-                <p>Track: <span className="text-chalk">{activeUser.selectedTrack || activeTeam?.track || "—"}</span></p>
-                <p>Onboarding Step: <span className="text-chalk">{activeUser.onboardingStep || "—"}</span></p>
-                <p>WhatsApp Channel: <span className="text-chalk">{activeUser.whatsappJoined ? "Joined" : "Not joined"}</span></p>
-                <p>Email Verified: <span className="text-chalk">{activeUser.emailVerifiedAt ? "Yes" : "No"}</span></p>
+              <div className="space-y-2 rounded-sm border border-chalk/15 bg-ink p-4 text-xs">
+                <p className="font-display uppercase tracking-wider text-tape">Social & Profile Links</p>
+                {socialEntries.length > 0 ? (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {socialEntries.map((s) => (
+                      <div key={s.key} className="flex items-center justify-between gap-2 rounded-sm border border-chalk/10 bg-board px-2.5 py-1.5">
+                        <span className="text-muted">{s.label}</span>
+                        {s.href ? (
+                          <a
+                            href={s.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex max-w-[180px] items-center gap-1 truncate text-tape hover:underline"
+                          >
+                            <span className="truncate">{s.value.replace(/^https?:\/\//i, "")}</span>
+                            <ExternalLink className="size-3 shrink-0" />
+                          </a>
+                        ) : (
+                          <span className="max-w-[180px] truncate text-chalk">{s.value}</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted">No social profiles linked yet.</p>
+                )}
               </div>
             )}
 
+            {/* Team, Stage & Payment Status */}
             {activeTeam ? (
               <div className="space-y-3 rounded-sm border border-chalk/15 bg-ink p-4 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-display uppercase text-tape">Team & Payment Status</p>
-                  <span className={`rounded-sm border px-2 py-0.5 font-display text-[10px] uppercase ${statusBadgeClass(activeTeam.paymentStatus || "UNPAID")}`}>
-                    {activeTeam.paymentStatus || "UNPAID"}
-                  </span>
+                  <p className="font-display uppercase tracking-wider text-tape">Team & Payment Status</p>
+                  <div className="flex items-center gap-2">
+                    {activeTeam.isRosterLocked && (
+                      <span className="inline-flex items-center gap-1 rounded-sm border border-tape/40 bg-tape/10 px-2 py-0.5 font-display text-[10px] uppercase text-tape">
+                        <Lock className="size-3" /> Roster Locked
+                      </span>
+                    )}
+                    <span className={`rounded-sm border px-2 py-0.5 font-display text-[10px] uppercase ${statusBadgeClass(activeTeam.paymentStatus || "UNPAID")}`}>
+                      {activeTeam.paymentStatus || "UNPAID"}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="grid gap-1.5 sm:grid-cols-2">
-                  <p className="text-muted">Team: <span className="text-chalk">{activeTeam.teamName} ({activeTeam.teamCode})</span></p>
-                  <p className="text-muted">Track & Stage: <span className="text-chalk">{activeTeam.track} · {activeTeam.stageStatus}</span></p>
+                  <p className="text-muted">Team Name: <span className="text-chalk">{activeTeam.teamName}</span></p>
+                  <p className="text-muted">Team Code: <span className="font-mono text-tape">{activeTeam.teamCode}</span></p>
+                  <p className="text-muted">Track: <span className="text-chalk">{activeTeam.track || "—"}</span></p>
+                  <p className="text-muted">Stage Status: <span className="text-chalk">{activeTeam.stageStatus || "—"}</span></p>
+                  <p className="text-muted">Team Size: <span className="text-chalk">{activeTeam.teamSizeSnapshot || activeTeam.members?.length || "—"}</span></p>
+                  <p className="text-muted">Payment Submitted: <span className="text-chalk">{formatDateTime(activeTeam.paymentSubmittedAt)}</span></p>
                 </div>
 
+                {activeTeam.rejectionReason && (
+                  <p className="rounded-sm border border-evidence/40 bg-evidence/10 px-3 py-2 text-evidence-glow">
+                    <strong>Rejection Reason:</strong> {activeTeam.rejectionReason}
+                  </p>
+                )}
+
+                {activeTeam.adminNotes && (
+                  <p className="rounded-sm border border-chalk/10 bg-board px-3 py-2 text-chalk/85">
+                    <strong className="text-tape">Admin Notes:</strong> {activeTeam.adminNotes}
+                  </p>
+                )}
+
                 {Array.isArray(activeTeam.members) && activeTeam.members.length > 0 && (
-                  <div className="border-t border-chalk/10 pt-2">
-                    <p className="mb-1.5 font-display uppercase text-muted">Team Roster ({activeTeam.members.length})</p>
-                    <ul className="space-y-1 text-muted">
+                  <div className="border-t border-chalk/10 pt-2.5">
+                    <p className="mb-2 font-display uppercase text-muted">Team Roster ({activeTeam.members.length})</p>
+                    <div className="space-y-1.5">
                       {activeTeam.members.map((m) => (
-                        <li key={m.id}>
-                          <span className="text-chalk">{m.fullName}</span> ({m.memberRole}) · {m.email}
-                        </li>
+                        <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-chalk/10 bg-board px-3 py-2">
+                          <div>
+                            <span className="font-medium text-chalk">{m.fullName}</span>{" "}
+                            <span className="rounded-sm bg-ink px-1.5 py-0.5 font-display text-[9px] uppercase text-tape">
+                              {m.memberRole}
+                            </span>
+                            <p className="text-[11px] text-muted">{m.email}</p>
+                          </div>
+                          <span className="text-[11px] text-chalk/75">{m.college || "—"}</span>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   </div>
                 )}
               </div>
             ) : (
-              <p className="text-xs text-muted">Not currently registered in any team.</p>
+              <p className="rounded-sm border border-chalk/10 bg-ink p-3 text-xs text-muted">
+                Not currently registered in any team.
+              </p>
             )}
           </div>
         )}

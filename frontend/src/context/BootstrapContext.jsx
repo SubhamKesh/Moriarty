@@ -203,8 +203,15 @@ function adaptBootstrap(res) {
 
   // sponsors come grouped by tier: { GOLD: [], SILVER: [], ... } -> flat list with `tier`
   if (res.sponsors && !Array.isArray(res.sponsors) && typeof res.sponsors === "object") {
-    out.sponsors = SPONSOR_TIER_ORDER.flatMap((tier) =>
-      (res.sponsors[tier] || []).map((s) => ({ ...s, tier, logo: s.logo ?? s.logoUrl, url: s.url ?? s.websiteUrl }))
+    const extraTiers = Object.keys(res.sponsors).filter((k) => !SPONSOR_TIER_ORDER.includes(k));
+    const orderedTiers = [...SPONSOR_TIER_ORDER, ...extraTiers];
+    out.sponsors = orderedTiers.flatMap((tier) =>
+      (Array.isArray(res.sponsors[tier]) ? res.sponsors[tier] : []).map((s) => ({
+        ...s,
+        tier,
+        logo: s.logo ?? s.logoUrl,
+        url: s.url ?? s.websiteUrl,
+      }))
     );
   } else if (Array.isArray(res.sponsors)) {
     out.sponsors = res.sponsors.map((s) => ({ ...s, logo: s.logo ?? s.logoUrl, url: s.url ?? s.websiteUrl }));

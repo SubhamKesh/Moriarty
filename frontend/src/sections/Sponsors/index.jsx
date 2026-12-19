@@ -180,7 +180,24 @@ export default function Sponsors() {
   const { sponsors } = useBootstrap();
   const list = sponsors || [];
 
-  const sponsorGroups = METALLIC_TIERS.map((tier) => ({
+  const builtinTierKeys = new Set([...METALLIC_TIERS.map((t) => t.key), "COMMUNITY_PARTNER"]);
+  const customTierKeys = Array.from(
+    new Set(
+      list
+        .map((s) => String(s.tier || "").toUpperCase())
+        .filter((k) => k && !builtinTierKeys.has(k))
+    )
+  );
+  const customTierDefs = customTierKeys.map((key) => ({
+    ...METALLIC_TIERS[0],
+    key,
+    title: key
+      .replace(/_/g, " ")
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase()),
+  }));
+
+  const sponsorGroups = [...METALLIC_TIERS, ...customTierDefs].map((tier) => ({
     ...tier,
     items: list.filter((s) => String(s.tier || "").toUpperCase() === tier.key),
   })).filter((g) => g.items.length > 0);

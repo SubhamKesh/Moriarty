@@ -280,6 +280,7 @@ export default function OnboardingWizard() {
           twitter: form.twitter.trim(),
         },
         whatsappJoined: form.whatsappJoined,
+        discordJoined: form.discordJoined,
         termsAccepted: form.termsAccepted,
       });
       localStorage.removeItem(STORAGE_KEY);

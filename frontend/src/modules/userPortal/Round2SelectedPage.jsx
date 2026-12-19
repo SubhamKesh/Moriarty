@@ -5,6 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
 import ConfettiBackdrop from "@/components/ui/ConfettiBackdrop";
 import { api } from "@/lib/apiClient";
+import { RichContent } from "@/lib/textFormat";
 import { parseYouTubeUrl } from "@/lib/youtube";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
@@ -80,7 +81,7 @@ export default function Round2SelectedPage() {
                     Official Case Dispatch
                   </p>
                   <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-chalk/90">
-                    {step4.selectedMessage}
+                    <RichContent text={step4.selectedMessage} />
                   </p>
                 </div>
               </div>
@@ -166,7 +167,7 @@ export default function Round2SelectedPage() {
               </h1>
               <div className="mx-auto mt-6 max-w-2xl rounded-sm border border-[#c8b183]/30 bg-ink p-6 text-left">
                 <p className="whitespace-pre-line text-sm leading-relaxed text-chalk/90">
-                  {step4.notSelectedMessage}
+                  <RichContent text={step4.notSelectedMessage} />
                 </p>
               </div>
               <div className="mt-6">

@@ -1,6 +1,28 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Crown, LogOut } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import {
+  Crown,
+  LogOut,
+  Users,
+  CreditCard,
+  UserCheck,
+  Gavel,
+  Trophy,
+  LayoutList,
+  Wrench,
+  ClipboardCheck,
+  MessageSquare,
+  Building2,
+  Bell,
+  Layers,
+  Award,
+  CalendarClock,
+  Images,
+  Handshake,
+  HelpCircle,
+  FileText,
+  MapPin,
+  Settings,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { MODULAR_ADMIN_SECTIONS, SUPER_ADMIN_SECTIONS } from "@/lib/constants";
@@ -23,11 +45,44 @@ const SUPER_PANEL_MAP = {
   round_results_control: RoundResultsControlPanel,
 };
 
+const SECTION_ICONS = {
+  staff_management: Users,
+  payment_settings: CreditCard,
+  user_profiles: UserCheck,
+  judge_control: Gavel,
+  round_results_control: Trophy,
+  sections_audit: LayoutList,
+  maintenance_mode: Wrench,
+  registrations: ClipboardCheck,
+  inquiries: MessageSquare,
+  organisers: Building2,
+  notices: Bell,
+  themes: Layers,
+  prizes: Award,
+  timeline: CalendarClock,
+  gallery: Images,
+  sponsors: Handshake,
+  faqs: HelpCircle,
+  terms: FileText,
+  how_to_reach: MapPin,
+  site_settings: Settings,
+};
+
 export default function SuperAdminShell() {
   const { user, logout } = useAuth();
   const { maintenance } = useBootstrap();
   const navigate = useNavigate();
-  const [activeKey, setActiveKey] = useState("staff_management");
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const requestedTab = searchParams.get("tab") || "staff_management";
+  const activeKey =
+    SUPER_PANEL_MAP[requestedTab] || ADMIN_PANEL_MAP[requestedTab]
+      ? requestedTab
+      : "staff_management";
+
+  const setActiveKey = (key) => {
+    setSearchParams({ tab: key }, { replace: true });
+  };
 
   const ActivePanel = SUPER_PANEL_MAP[activeKey] || ADMIN_PANEL_MAP[activeKey] || null;
 
@@ -73,20 +128,24 @@ export default function SuperAdminShell() {
             Super Admin Exclusive
           </p>
           <nav className="flex flex-wrap gap-1 lg:flex-col">
-            {SUPER_ADMIN_SECTIONS.map((sec) => (
-              <button
-                key={sec.key}
-                type="button"
-                onClick={() => setActiveKey(sec.key)}
-                className={`rounded-sm px-3 py-2 text-left text-xs transition ${
-                  activeKey === sec.key
-                    ? "bg-evidence font-display text-chalk"
-                    : "text-muted hover:bg-ink hover:text-chalk"
-                }`}
-              >
-                {sec.label}
-              </button>
-            ))}
+            {SUPER_ADMIN_SECTIONS.map((sec) => {
+              const Icon = SECTION_ICONS[sec.key];
+              return (
+                <button
+                  key={sec.key}
+                  type="button"
+                  onClick={() => setActiveKey(sec.key)}
+                  className={`inline-flex items-center gap-2 rounded-sm px-3 py-2 text-left text-xs transition ${
+                    activeKey === sec.key
+                      ? "bg-evidence font-display text-chalk"
+                      : "text-muted hover:bg-ink hover:text-chalk"
+                  }`}
+                >
+                  {Icon && <Icon className="size-3.5 shrink-0 opacity-80" />}
+                  <span>{sec.label}</span>
+                </button>
+              );
+            })}
           </nav>
         </div>
 
@@ -95,20 +154,24 @@ export default function SuperAdminShell() {
             13 Modular Admin Panels
           </p>
           <nav className="flex flex-wrap gap-1 lg:flex-col">
-            {MODULAR_ADMIN_SECTIONS.map((sec) => (
-              <button
-                key={sec.key}
-                type="button"
-                onClick={() => setActiveKey(sec.key)}
-                className={`rounded-sm px-3 py-1.5 text-left text-xs transition ${
-                  activeKey === sec.key
-                    ? "bg-evidence font-display text-chalk"
-                    : "text-muted hover:bg-ink hover:text-chalk"
-                }`}
-              >
-                {sec.label}
-              </button>
-            ))}
+            {MODULAR_ADMIN_SECTIONS.map((sec) => {
+              const Icon = SECTION_ICONS[sec.key];
+              return (
+                <button
+                  key={sec.key}
+                  type="button"
+                  onClick={() => setActiveKey(sec.key)}
+                  className={`inline-flex items-center gap-2 rounded-sm px-3 py-1.5 text-left text-xs transition ${
+                    activeKey === sec.key
+                      ? "bg-evidence font-display text-chalk"
+                      : "text-muted hover:bg-ink hover:text-chalk"
+                  }`}
+                >
+                  {Icon && <Icon className="size-3.5 shrink-0 opacity-75" />}
+                  <span>{sec.label}</span>
+                </button>
+              );
+            })}
           </nav>
         </div>
       </aside>

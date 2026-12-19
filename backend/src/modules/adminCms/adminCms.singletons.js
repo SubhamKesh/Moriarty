@@ -25,6 +25,8 @@ export async function handleGetSiteSettings(req, res) {
     sopPdfUrl: r.sop_pdf_url,
     whatsappChannelUrl: r.whatsapp_channel_url,
     discordServerUrl: r.discord_server_url,
+    ieeeLogoUrl: r.ieee_logo_url || null,
+    gdgLogoUrl: r.gdg_logo_url || null,
     registrationOpen: Boolean(r.registration_open),
     registrationDeadline: r.registration_deadline,
     pptSubmissionOpen: Boolean(r.ppt_submission_open),
@@ -130,6 +132,59 @@ export async function handleUpdateSiteSettings(req, res) {
     });
 
     return { version: nextVersion };
+  });
+
+  return sendOk(res, updated);
+}
+
+// --- 1B. MODULAR CHAPTER LOGOS (IEEE & GDG) ---
+
+export async function handleGetChapterLogos(req, res) {
+  const rows = await query(`SELECT ieee_logo_url, gdg_logo_url FROM site_settings WHERE id = 1 LIMIT 1`);
+  const r = rows[0] || {};
+  return sendOk(res, {
+    ieeeLogoUrl: r.ieee_logo_url || null,
+    gdgLogoUrl: r.gdg_logo_url || null,
+  });
+}
+
+export async function handleUpdateChapterLogos(req, res) {
+  const body = await readJsonBody(req);
+  const ieeeLogoUrl =
+    body.ieeeLogoUrl !== undefined
+      ? assertOptionalHttpUrl(body.ieeeLogoUrl, 'ieeeLogoUrl')
+      : undefined;
+  const gdgLogoUrl =
+    body.gdgLogoUrl !== undefined
+      ? assertOptionalHttpUrl(body.gdgLogoUrl, 'gdgLogoUrl')
+      : undefined;
+
+  const updated = await withTransaction(async (conn) => {
+    const [existingRows] = await conn.execute(
+      `SELECT ieee_logo_url, gdg_logo_url FROM site_settings WHERE id = 1 FOR UPDATE`
+    );
+    if (!existingRows.length) throw new AppError('NOT_FOUND', 'Site settings not initialized.', 404);
+    const before = existingRows[0];
+
+    const nextIeee = ieeeLogoUrl !== undefined ? ieeeLogoUrl : before.ieee_logo_url;
+    const nextGdg = gdgLogoUrl !== undefined ? gdgLogoUrl : before.gdg_logo_url;
+
+    await conn.execute(
+      `UPDATE site_settings
+       SET ieee_logo_url = ?, gdg_logo_url = ?, updated_by = ?
+       WHERE id = 1`,
+      [nextIeee, nextGdg, req.user.id]
+    );
+
+    await logAdminAudit(conn, req, {
+      sectionKey: 'organisers',
+      action: 'UPDATE_CHAPTER_LOGOS',
+      entityId: 1,
+      beforeSnapshot: { ieeeLogoUrl: before.ieee_logo_url || null, gdgLogoUrl: before.gdg_logo_url || null },
+      afterSnapshot: { ieeeLogoUrl: nextIeee || null, gdgLogoUrl: nextGdg || null },
+    });
+
+    return { ieeeLogoUrl: nextIeee || null, gdgLogoUrl: nextGdg || null };
   });
 
   return sendOk(res, updated);
