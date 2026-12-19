@@ -26,6 +26,7 @@ const NAV_LINKS = [
   { to: "/notices", label: "Notices" },
   { to: "/#timeline", label: "Timeline", anchor: "#timeline" },
   { to: "/#prizes", label: "Prizes", anchor: "#prizes" },
+  { to: "/#swags", label: "Swags", anchor: "#swags" },
   { to: "/#sponsors", label: "Sponsors", anchor: "#sponsors" },
   { to: "/gallery", label: "Gallery" },
   { to: "/faq", label: "FAQ" },

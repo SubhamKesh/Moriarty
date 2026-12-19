@@ -1,0 +1,103 @@
+/* ---------- Gold "Meet the Developers" button ---------- */
+.gold-glimmer-btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  cursor: pointer;
+  color: #2b1d04;
+  background: linear-gradient(135deg, #fbe7a1 0%, #f0c050 25%, #e5a83b 50%, #f6d77a 72%, #c18a25 100%);
+  background-size: 220% 100%;
+  border: 1px solid rgba(255, 230, 150, 0.65);
+  text-shadow: 0 1px 0 rgba(255, 244, 200, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(229, 168, 59, 0.25),
+    0 6px 18px -4px rgba(229, 168, 59, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  animation:
+    gold-breathe 3.2s ease-in-out infinite,
+    gold-flow 5s ease-in-out infinite alternate;
+}
+
+/* sheen that sweeps across the button forever */
+.gold-glimmer-btn::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: -40%;
+  width: 35%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.85) 50%, transparent 100%);
+  transform: skewX(-22deg);
+  animation: gold-sweep 2.2s linear infinite;
+}
+
+/* tiny specks that blink on the surface */
+.gold-glimmer-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 18% 30%, #fff 0 1px, transparent 2px),
+    radial-gradient(circle at 72% 68%, #fff 0 1px, transparent 2px),
+    radial-gradient(circle at 90% 22%, #fff 0 1px, transparent 2px);
+  animation: gold-twinkle 2.2s ease-in-out infinite;
+}
+
+.gold-glimmer-btn:hover {
+  filter: brightness(1.08) saturate(1.1);
+}
+
+.gold-glimmer-btn:focus-visible {
+  outline: 2px solid #fff3c4;
+  outline-offset: 3px;
+}
+
+@keyframes gold-sweep {
+  0% { transform: translateX(0) skewX(-22deg); }
+  70%, 100% { transform: translateX(420%) skewX(-22deg); }
+}
+
+@keyframes gold-flow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+
+@keyframes gold-twinkle {
+  0%, 100% { opacity: 0.1; }
+  50% { opacity: 1; }
+}
+
+@keyframes gold-breathe {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px rgba(229, 168, 59, 0.25),
+      0 6px 18px -4px rgba(229, 168, 59, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(255, 214, 120, 0.45),
+      0 8px 28px -2px rgba(255, 200, 80, 0.8),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+}
+
+/* ---------- Big developer card ---------- */
+.gold-card {
+  box-shadow:
+    0 0 0 1px rgba(229, 168, 59, 0.2),
+    0 24px 60px -12px rgba(229, 168, 59, 0.3),
+    0 30px 80px -20px rgba(0, 0, 0, 0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gold-glimmer-btn,
+  .gold-glimmer-btn::before,
+  .gold-glimmer-btn::after {
+    animation: none;
+  }
+}

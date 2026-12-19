@@ -5,6 +5,7 @@ import Theme from "@/sections/Theme";
 import NoticesSection from "@/sections/Notices";
 import Timeline from "@/sections/Timeline";
 import Prizes from "@/sections/Prizes";
+import Swags from "@/sections/Swags";
 import Registration from "@/sections/Registration";
 import Sponsors from "@/sections/Sponsors";
 import GallerySection from "@/sections/Gallery";
@@ -21,6 +22,7 @@ const SECTION_MAP = {
   notices: NoticesSection,
   timeline: Timeline,
   prizes: Prizes,
+  swags: Swags,
   registration: Registration,
   sponsors: Sponsors,
   gallery: GallerySection,

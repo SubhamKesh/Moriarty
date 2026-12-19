@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff, Trash, Upload, Pencil, Link2Off, ExternalLink } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import { uploadImageWebP } from "@/lib/cloudinaryUpload";
-import { SPONSOR_TIERS } from "@/lib/constants";
+import { useAuth } from "@/context/AuthContext";
+import SponsorTierManager from "./SponsorTierManager";
 import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { validateOptionalSocial, validateRequired } from "@/lib/validation";
 import { useBootstrap } from "@/context/BootstrapContext";
@@ -39,6 +40,13 @@ const SPONSOR_TYPE_SUGGESTIONS = [
   "Knowledge Partner",
 ];
 
+const DEFAULT_SPONSOR_TIERS = [
+  { key: "GOLD", label: "Gold Sponsor" },
+  { key: "SILVER", label: "Silver Sponsor" },
+  { key: "BRONZE", label: "Bronze Sponsor" },
+  { key: "COMMUNITY_PARTNER", label: "Community Partner" },
+];
+
 const CUSTOM_TIER_SENTINEL = "__CUSTOM__";
 const EMPTY = { name: "", tier: "GOLD", customTier: "", websiteUrl: "", logoUrl: "" };
 
@@ -64,7 +72,8 @@ function formatTierLabel(tier) {
 
 export default function SponsorsPanel() {
   const toast = useToast();
-  const { refresh } = useBootstrap();
+  const { refresh, sponsorTiers: tiers = [] } = useBootstrap();
+  const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState(null);
@@ -100,8 +109,13 @@ export default function SponsorsPanel() {
     }
   };
 
+  const baseTiers = useMemo(
+    () => (Array.isArray(tiers) && tiers.length > 0 ? tiers : DEFAULT_SPONSOR_TIERS),
+    [tiers]
+  );
+
   const tierOptions = useMemo(() => {
-    const known = new Set(SPONSOR_TIERS.map((t) => t.key));
+    const known = new Set(baseTiers.map((t) => t.key));
     const extras = [];
     for (const s of items) {
       const k = normalizeTierKey(s.tier);
@@ -110,15 +124,15 @@ export default function SponsorsPanel() {
         extras.push({ key: k, label: `${formatTierLabel(k)} (Custom)` });
       }
     }
-    return [...SPONSOR_TIERS, ...extras];
-  }, [items]);
+    return [...baseTiers, ...extras];
+  }, [baseTiers, items]);
 
   const resolvedTier =
     form.tier === CUSTOM_TIER_SENTINEL ? normalizeTierKey(form.customTier) : form.tier;
 
   const filteredSponsorSuggestions = useMemo(() => {
     const q = form.customTier.trim().toLowerCase();
-    const builtinSet = new Set(SPONSOR_TIERS.map((t) => t.key));
+    const builtinSet = new Set(baseTiers.map((t) => t.key));
     const existingCustom = items
       .map((s) => normalizeTierKey(s.tier))
       .filter((k) => k && !builtinSet.has(k))
@@ -126,7 +140,7 @@ export default function SponsorsPanel() {
     const pool = Array.from(new Set([...existingCustom, ...SPONSOR_TYPE_SUGGESTIONS]));
     if (!q) return pool.slice(0, 8);
     return pool.filter((s) => s.toLowerCase().includes(q) && s.toLowerCase() !== q).slice(0, 8);
-  }, [form.customTier, items]);
+  }, [baseTiers, form.customTier, items]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -144,7 +158,7 @@ export default function SponsorsPanel() {
     setErrors({});
     const payload = {
       name: form.name.trim(),
-      tier: resolvedTier || "GOLD",
+      tier: resolvedTier || baseTiers[0]?.key || "GOLD",
       websiteUrl: form.websiteUrl.trim() || null,
       logoUrl: form.logoUrl || null,
     };
@@ -225,6 +239,17 @@ export default function SponsorsPanel() {
           {showCardPreview ? "Live Card View On" : "Show Live Card View"}
         </button>
       </div>
+
+      {user?.role === "SUPER_ADMIN" && (
+        <SponsorTierManager
+          tiers={baseTiers}
+          items={items}
+          onChange={async () => {
+            await refresh();
+            await load();
+          }}
+        />
+      )}
 
       <div className={showCardPreview ? "grid gap-6 xl:grid-cols-[1.25fr_0.85fr]" : ""}>
         <form noValidate onSubmit={handleSubmit} className="grid gap-3 rounded-sm border border-chalk/15 bg-ink p-5 sm:grid-cols-2">

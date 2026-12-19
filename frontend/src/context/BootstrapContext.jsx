@@ -3,7 +3,7 @@ import { api, setMaintenanceHandler } from "@/lib/apiClient";
 import { site as fallbackSite } from "@/data/site";
 import { DEFAULT_THEMES } from "@/sections/Theme/themeData";
 import { prizes as fallbackPrizes } from "@/data/prizes";
-import { sponsors as fallbackSponsors } from "@/data/sponsors";
+import { SPONSOR_TIERS } from "@/lib/constants";
 import { organisers as fallbackOrganisers } from "@/data/organisers";
 import { timeline as fallbackTimeline } from "@/data/timeline";
 import { faqs as fallbackFaqs } from "@/data/faqs";
@@ -15,6 +15,7 @@ const DEFAULT_SECTIONS = [
   { key: "notices", label: "Notices", visible: true, order: 4 },
   { key: "timeline", label: "Timeline", visible: true, order: 5 },
   { key: "prizes", label: "Prize Pool", visible: true, order: 6 },
+  { key: "swags", label: "Swags", visible: true, order: 6.5 },
   { key: "registration", label: "Registration CTA", visible: true, order: 7 },
   { key: "sponsors", label: "Sponsors", visible: true, order: 8 },
   { key: "gallery", label: "Gallery", visible: true, order: 9 },
@@ -80,12 +81,10 @@ const DEFAULT_BOOTSTRAP = {
   ],
   timeline: fallbackTimeline,
   prizes: fallbackPrizes,
-  sponsors: fallbackSponsors.map((s, idx) => ({
-    ...s,
-    tier: ["GOLD", "SILVER", "BRONZE", "COMMUNITY_PARTNER"][idx % 4],
-    websiteUrl: s.websiteUrl || s.url || "",
-  })),
+  sponsors: [],
+  sponsorTiers: SPONSOR_TIERS,
   gallery: [],
+  swags: [],
   organisers: fallbackOrganisers.map((o) => ({
     ...o,
     bio: o.bio || "Core member of the Moriarty organising committee.",
@@ -262,8 +261,10 @@ export function BootstrapProvider({ children }) {
           timeline: Array.isArray(res.timeline) && res.timeline.length > 0 ? res.timeline : prev.timeline,
           prizes: Array.isArray(res.prizes) && res.prizes.length > 0 ? res.prizes : prev.prizes,
           sponsors: Array.isArray(res.sponsors) ? res.sponsors : prev.sponsors,
+          sponsorTiers: Array.isArray(res.sponsorTiers) ? res.sponsorTiers : prev.sponsorTiers,
           gallery: Array.isArray(res.gallery) ? res.gallery : prev.gallery,
           organisers: Array.isArray(res.organisers) && res.organisers.length > 0 ? res.organisers : prev.organisers,
+          swags: Array.isArray(res.swags) ? res.swags : prev.swags,
           howToReach: res.howToReach || res.how_to_reach || prev.howToReach,
         }));
         setIsFallback(false);
