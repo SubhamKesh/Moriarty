@@ -42,9 +42,35 @@ export function validateRequired(value, label, minLen = 1) {
   return "";
 }
 
-export function validateOptionalSocial(value, label, { urlOnly = false } = {}) {
+const SOCIAL_PLATFORM_RULES = {
+  linkedin: {
+    re: /^https?:\/\/(www\.)?linkedin\.com\/in\/[A-Za-z0-9._%-]{3,100}\/?(\?.*)?$/i,
+    example: "https://linkedin.com/in/username",
+  },
+  github: {
+    re: /^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/?$/i,
+    example: "https://github.com/username",
+  },
+  instagram: {
+    re: /^https?:\/\/(www\.)?instagram\.com\/(?!.*\.\.)[A-Za-z0-9._]{1,30}(?<!\.)\/?(\?.*)?$/i,
+    example: "https://instagram.com/username",
+  },
+  twitter: {
+    re: /^https?:\/\/(www\.)?(x\.com|twitter\.com)\/[A-Za-z0-9_]{1,15}\/?(\?.*)?$/i,
+    example: "https://x.com/username",
+  },
+};
+
+export function validateOptionalSocial(value, label, { urlOnly = false, platform } = {}) {
   const v = String(value || "").trim();
   if (!v) return "";
+  if (platform && SOCIAL_PLATFORM_RULES[platform]) {
+    const { re, example } = SOCIAL_PLATFORM_RULES[platform];
+    if (!re.test(v)) {
+      return `Enter a valid ${label} profile URL (e.g. ${example}).`;
+    }
+    return "";
+  }
   if (urlOnly) {
     if (!URL_RE.test(v)) return `${label} must be a valid URL starting with https://`;
   } else if (!HANDLE_OR_URL_RE.test(v)) {

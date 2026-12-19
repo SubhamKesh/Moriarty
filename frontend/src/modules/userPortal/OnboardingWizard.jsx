@@ -43,6 +43,7 @@ const INITIAL_FORM = {
   instagram: "",
   twitter: "",
   whatsappJoined: false,
+  discordJoined: false,
   termsAccepted: false,
 };
 
@@ -134,6 +135,10 @@ export default function OnboardingWizard() {
     siteSettings?.whatsappChannelUrl ||
     siteSettings?.whatsapp_channel_url ||
     "https://whatsapp.com/channel/";
+  const discordUrl =
+    siteSettings?.discordServerUrl ||
+    siteSettings?.discord_server_url ||
+    "https://discord.gg/xpfjXZRpn";
   const collegeSocials = siteSettings?.socials || [];
 
   const validateStep = (targetStep) => {
@@ -152,14 +157,17 @@ export default function OnboardingWizard() {
       }
     }
     if (targetStep === 3) {
-      next.linkedin = validateOptionalSocial(form.linkedin, "LinkedIn", { urlOnly: true });
-      next.github = validateOptionalSocial(form.github, "GitHub", { urlOnly: true });
-      next.instagram = validateOptionalSocial(form.instagram, "Instagram");
-      next.twitter = validateOptionalSocial(form.twitter, "X / Twitter");
+      next.linkedin = validateOptionalSocial(form.linkedin, "LinkedIn", { platform: "linkedin" });
+      next.github = validateOptionalSocial(form.github, "GitHub", { platform: "github" });
+      next.instagram = validateOptionalSocial(form.instagram, "Instagram", { platform: "instagram" });
+      next.twitter = validateOptionalSocial(form.twitter, "X / Twitter", { platform: "twitter" });
     }
     if (targetStep === 4) {
       if (!form.whatsappJoined) {
         next.whatsappJoined = "You must join the official WhatsApp channel and check this box.";
+      }
+      if (!form.discordJoined) {
+        next.discordJoined = "You must join the official Discord server and check this box.";
       }
       if (!form.termsAccepted) {
         next.termsAccepted = "You must accept the Terms & Conditions to complete onboarding.";
@@ -183,7 +191,7 @@ export default function OnboardingWizard() {
     try {
       const uploaded = await uploadImageWebP(file, { scope: "user", purpose: "profile_image" });
       setForm((prev) => ({ ...prev, profilePhotoUrl: uploaded.url }));
-      toast.success("Profile photo compressed (WebP) and uploaded!");
+      toast.success("Profile photo uploaded!");
     } catch (err) {
       setErrors((prev) => ({ ...prev, profilePhotoUrl: err.message || "Photo upload failed." }));
     } finally {
@@ -285,7 +293,7 @@ export default function OnboardingWizard() {
     }
   };
 
-  const STEPS = ["Track & Profile", "Team Setup", "Your Socials", "WhatsApp & Terms"];
+  const STEPS = ["Track & Profile", "Team Setup", "Your Socials", "Community & Terms"];
 
   return (
     <>
@@ -406,7 +414,7 @@ export default function OnboardingWizard() {
 
                 <div>
                   <label className="mb-1.5 block text-xs uppercase text-muted">
-                    Profile Photo (Auto-compressed to WebP)
+                    Profile Photo
                   </label>
                   <div className="flex items-center gap-4">
                     {form.profilePhotoUrl && (
@@ -414,7 +422,7 @@ export default function OnboardingWizard() {
                     )}
                     <label className="inline-flex cursor-pointer items-center gap-2 rounded-sm border border-chalk/25 bg-ink px-4 py-2 text-xs text-chalk hover:border-tape">
                       <Upload className="size-4" />
-                      {uploadingPhoto ? "Compressing & Uploading..." : "Upload Photo"}
+                      {uploadingPhoto ? "Uploading..." : "Upload Photo"}
                       <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
                     </label>
                   </div>
@@ -429,7 +437,7 @@ export default function OnboardingWizard() {
                   {[
                     { id: "SOLO", label: "Participate Solo (1)" },
                     { id: "CREATE", label: "Create New Team (2–5)" },
-                    { id: "JOIN", label: "Join via 8-Char Code" },
+                    { id: "JOIN", label: "Join via Team Code" },
                   ].map((m) => (
                     <button
                       key={m.id}
@@ -471,7 +479,7 @@ export default function OnboardingWizard() {
                       onClick={handleCreateTeam}
                       className={buttonClasses("primary", "text-xs")}
                     >
-                      {lookupLoading ? "Creating..." : form.teamMode === "SOLO" ? "Confirm Solo Entry" : "Generate 8-Char Team Code"}
+                      {lookupLoading ? "Creating..." : form.teamMode === "SOLO" ? "Confirm Solo Entry" : "Get Team Code"}
                     </button>
 
                     {form.createdTeamCode && (
@@ -506,7 +514,7 @@ export default function OnboardingWizard() {
                           maxLength={8}
                           value={form.joinCode}
                           onChange={(e) => update("joinCode", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
-                          placeholder="8-CHAR CODE"
+                          placeholder="TEAM CODE"
                           className={`flex-1 rounded-sm border ${inputBorderClass(Boolean(errors.joinCode))} bg-board px-3.5 py-2 font-display uppercase tracking-widest text-chalk focus:outline-none`}
                         />
                         <button
@@ -554,17 +562,24 @@ export default function OnboardingWizard() {
             {step === 3 && (
               <div className="grid gap-4 sm:grid-cols-2">
                 {[
-                  { key: "linkedin", label: "LinkedIn Profile URL", ph: "https://linkedin.com/in/..." },
-                  { key: "github", label: "GitHub Profile URL", ph: "https://github.com/..." },
-                  { key: "instagram", label: "Instagram Handle / URL", ph: "@username or https://..." },
-                  { key: "twitter", label: "X / Twitter Handle / URL", ph: "@username or https://..." },
+                  { key: "linkedin", name: "LinkedIn", label: "LinkedIn Profile URL", ph: "https://linkedin.com/in/username" },
+                  { key: "github", name: "GitHub", label: "GitHub Profile URL", ph: "https://github.com/username" },
+                  { key: "instagram", name: "Instagram", label: "Instagram Profile URL", ph: "https://instagram.com/username" },
+                  { key: "twitter", name: "X / Twitter", label: "X / Twitter Profile URL", ph: "https://x.com/username" },
                 ].map((f) => (
                   <div key={f.key}>
                     <label className="mb-1 block text-xs uppercase text-muted">{f.label}</label>
                     <input
-                      type="text"
+                      type="url"
                       value={form[f.key]}
-                      onChange={(e) => update(f.key, e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        update(f.key, val);
+                        setErrors((prev) => ({
+                          ...prev,
+                          [f.key]: validateOptionalSocial(val, f.name, { platform: f.key }),
+                        }));
+                      }}
                       placeholder={f.ph}
                       className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors[f.key]))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
                     />
@@ -620,6 +635,33 @@ export default function OnboardingWizard() {
                     <span>I have joined the official WhatsApp channel.</span>
                   </label>
                   <FieldError message={errors.whatsappJoined} />
+                </div>
+
+                <div className="rounded-sm border border-indigo-400/35 bg-indigo-950/20 p-4">
+                  <p className="font-display text-sm text-chalk">
+                    Official Discord Server (Mandatory)
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    To stay updated, join our official Discord server for announcements, live updates, and direct help tickets with the organisers.
+                  </p>
+                  <a
+                    href={discordUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex items-center gap-1.5 font-display text-xs text-indigo-300 underline"
+                  >
+                    Join Discord Server <ExternalLink className="size-3.5" />
+                  </a>
+                  <label className="mt-4 flex items-start gap-2.5 text-sm text-chalk">
+                    <input
+                      type="checkbox"
+                      checked={form.discordJoined}
+                      onChange={(e) => update("discordJoined", e.target.checked)}
+                      className="mt-1 accent-evidence"
+                    />
+                    <span>I have joined the official Discord server.</span>
+                  </label>
+                  <FieldError message={errors.discordJoined} />
                 </div>
 
                 <div>
