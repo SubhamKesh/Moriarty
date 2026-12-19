@@ -12,6 +12,9 @@ import {
   TriangleAlert,
   UserPlus,
   PlusCircle,
+  Trophy,
+  Sparkles,
+  MapPin,
 } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
@@ -73,10 +76,22 @@ export default function UserDashboard() {
   const isPaidVerified = paymentStatus === "APPROVED" || paymentStatus === "VERIFIED";
   const stage = String(team?.stage || team?.round_stage || "ONBOARDING").toUpperCase();
 
-  const currentStageIndex = Math.max(
-    0,
-    TEAM_STAGES.findIndex((s) => s.key === stage)
-  );
+  const finalResultsPublished = Boolean(team?.finalResultsPublished);
+  const myFinalRank = team?.myFinalRank ?? null;
+  const isRound2NotSelected = stage === "NOT_SELECTED" || stage === "SECOND_ROUND_NOT_SELECTED";
+  const isOfflineNotSelected = stage === "OFFLINE_ROUND_NOT_SELECTED";
+
+  const stageOrderMap = {
+    ONBOARDING: 0,
+    REGISTERED: 1,
+    FIRST_ROUND: 2,
+    SECOND_ROUND_SELECTED: 3,
+    SECOND_ROUND_NOT_SELECTED: 3,
+    NOT_SELECTED: 3,
+    OFFLINE_ROUND_SELECTED: 4,
+    OFFLINE_ROUND_NOT_SELECTED: 4,
+  };
+  const currentStageIndex = finalResultsPublished ? 5 : (stageOrderMap[stage] ?? 0);
 
   const handleKickMember = async (memberId, memberName) => {
     if (isRosterLocked) return;
@@ -263,34 +278,119 @@ export default function UserDashboard() {
             </div>
           ) : (
             <div className="space-y-6">
-              {/* Stage Stepper */}
+              {/* 6-Step Stage Stepper */}
               <div className="rounded-sm border border-[#c8b183]/25 bg-board p-6">
-                <h2 className="font-display text-sm uppercase tracking-wider text-tape">
-                  Hackathon Progress
-                </h2>
-                <ol className="mt-4 grid gap-3 sm:grid-cols-4">
-                  {TEAM_STAGES.slice(0, 4).map((s, idx) => {
-                    const isNotSelected = stage === "NOT_SELECTED" || stage === "SECOND_ROUND_NOT_SELECTED";
-                    const reached = idx <= currentStageIndex && !isNotSelected;
-                    const label = idx === 3 && isNotSelected ? "Not Selected" : s.label;
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-display text-sm uppercase tracking-wider text-tape">
+                    Hackathon Progress
+                  </h2>
+                  <span className="text-[11px] text-muted">
+                    Click Steps 4–6 once unlocked to open your round page
+                  </span>
+                </div>
+                <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                  {TEAM_STAGES.map((s, idx) => {
+                    const isFailedStep =
+                      (idx === 3 && isRound2NotSelected) ||
+                      (idx === 4 && isOfflineNotSelected);
+                    const reached =
+                      idx === 5
+                        ? finalResultsPublished
+                        : idx <= currentStageIndex && !isFailedStep && !(idx > 3 && isRound2NotSelected) && !(idx > 4 && isOfflineNotSelected);
+                    const label = isFailedStep ? "Not Selected" : s.label;
+                    const clickable = Boolean(s.route) && (idx < 3 ? false : reached || isFailedStep || (idx === 5 && finalResultsPublished));
+                    const cardClass = `block rounded-sm border px-3.5 py-3 text-xs transition ${
+                      isFailedStep
+                        ? "border-evidence bg-evidence/20 text-evidence-glow"
+                        : reached
+                          ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-300"
+                          : "border-chalk/10 bg-ink text-muted"
+                    } ${clickable ? "hover:border-tape cursor-pointer" : ""}`;
+
                     return (
-                      <li
-                        key={s.key}
-                        className={`rounded-sm border px-3.5 py-3 text-xs ${
-                          isNotSelected && idx === 3
-                            ? "border-evidence bg-evidence/20 text-evidence-glow"
-                            : reached
-                              ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-300"
-                              : "border-chalk/10 bg-ink text-muted"
-                        }`}
-                      >
-                        <span className="font-display">Step {idx + 1}</span>
-                        <p className="mt-1 font-medium">{label}</p>
+                      <li key={s.key}>
+                        {clickable ? (
+                          <Link to={s.route} className={cardClass}>
+                            <span className="font-display">Step {idx + 1}</span>
+                            <p className="mt-1 font-medium">{label}</p>
+                          </Link>
+                        ) : (
+                          <div className={cardClass}>
+                            <span className="font-display">Step {idx + 1}</span>
+                            <p className="mt-1 font-medium">{label}</p>
+                          </div>
+                        )}
                       </li>
                     );
                   })}
                 </ol>
               </div>
+
+              {/* Steps 4, 5, 6 Quick Access Cards */}
+              {(currentStageIndex >= 3 || finalResultsPublished) && (
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="flex flex-col justify-between rounded-sm border border-[#c8b183]/25 bg-board p-5">
+                    <div>
+                      <h3 className="flex items-center gap-2 font-display text-sm text-chalk">
+                        <Sparkles className="size-4 text-tape" /> Step 4 · Round 2 (Online Eval)
+                      </h3>
+                      <p className="mt-1.5 text-xs text-muted">
+                        {isRound2NotSelected
+                          ? "View your Round 1 result dispatch."
+                          : "Open your congratulations dispatch, online evaluation link, and demo video."}
+                      </p>
+                    </div>
+                    <div className="mt-4">
+                      <Link to="/round-2" className={buttonClasses("ghost", "text-xs")}>
+                        Open Round 2 Page
+                      </Link>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col justify-between rounded-sm border border-[#c8b183]/25 bg-board p-5">
+                    <div>
+                      <h3 className="flex items-center gap-2 font-display text-sm text-chalk">
+                        <MapPin className="size-4 text-tape" /> Step 5 · Offline Round (GCETTB)
+                      </h3>
+                      <p className="mt-1.5 text-xs text-muted">
+                        {stage === "OFFLINE_ROUND_SELECTED"
+                          ? "You are invited to GCETTB! View summons & campus directions."
+                          : isOfflineNotSelected || isRound2NotSelected
+                            ? "View your Offline Round status update."
+                            : "Unlocks after Round 2 online evaluation."}
+                      </p>
+                    </div>
+                    <div className="mt-4">
+                      <Link to="/offline-round" className={buttonClasses("ghost", "text-xs")}>
+                        Open Offline Round Page
+                      </Link>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col justify-between rounded-sm border border-[#c8b183]/25 bg-board p-5">
+                    <div>
+                      <h3 className="flex items-center gap-2 font-display text-sm text-chalk">
+                        <Trophy className="size-4 text-tape" /> Step 6 · Final Results
+                      </h3>
+                      <p className="mt-1.5 text-xs text-muted">
+                        {finalResultsPublished
+                          ? myFinalRank
+                            ? `Final results are live! Your team ranked #${myFinalRank}.`
+                            : "Final Top 20 Leaderboard & podium winners are now live!"
+                          : "Unlocks when Super Admin publishes the final leaderboard."}
+                      </p>
+                    </div>
+                    <div className="mt-4">
+                      <Link
+                        to="/final-results"
+                        className={buttonClasses(finalResultsPublished ? "primary" : "ghost", "text-xs")}
+                      >
+                        {finalResultsPublished ? "View Final Leaderboard" : "Check Final Results"}
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Payment & PPT Action Cards */}
               <div className="grid gap-6 md:grid-cols-2">

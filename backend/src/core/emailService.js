@@ -48,6 +48,10 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function formatMultilineHtml(text) {
+  return escapeHtml(text).replace(/\r?\n/g, '<br />');
+}
+
 function wrapEmailHtml(title, bodyHtml) {
   return `<!doctype html>
 <html>
@@ -172,23 +176,113 @@ export async function sendPptReceivedEmail({ to, teamName, teamCode, originalFil
   return sendMail({ to, subject, text, html });
 }
 
-export async function sendRoundStageEmail({ to, teamName, teamCode, stageStatus }) {
-  const selected = stageStatus === 'SECOND_ROUND_SELECTED';
-  const subject = selected
-    ? `Moriarty Hackathon — Shortlisted for Round 2 (${teamName})`
-    : `Moriarty Hackathon — Round 1 Result Update (${teamName})`;
+export async function sendRoundStageEmail({
+  to,
+  teamName,
+  teamCode,
+  stageStatus,
+  customMessage = null,
+}) {
+  let subject;
+  let heading;
+  let defaultBodyText;
+  let defaultBodyHtml;
 
-  const text = selected
-    ? `Congratulations! Team "${teamName}" (${teamCode}) has been selected for the Second Round of Moriarty Hackathon. Log in to your dashboard for next steps.`
-    : `Thank you for participating in Moriarty Hackathon. After reviewing First Round submissions, team "${teamName}" (${teamCode}) was not selected for the Second Round. We appreciate your effort and hope to see you at future events.`;
+  switch (stageStatus) {
+    case 'SECOND_ROUND_SELECTED':
+      subject = `Moriarty Hackathon — Shortlisted for Round 2 (${teamName})`;
+      heading = 'Shortlisted for Second Round!';
+      defaultBodyText = `Congratulations! Team "${teamName}" (${teamCode}) has been selected for the Second Round (Online Evaluation) of Moriarty Hackathon. Log in to your dashboard for your track's evaluation join link and demo briefing.`;
+      defaultBodyHtml = `<p>Congratulations! Team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>) has been selected for the <strong>Second Round (Online Evaluation)</strong>.</p>
+         <p>Log in to your team dashboard to view your track-specific evaluation link and demo video briefing.</p>`;
+      break;
+
+    case 'OFFLINE_ROUND_SELECTED':
+      subject = `Moriarty Hackathon — Selected for Offline Round at GCETTB (${teamName})`;
+      heading = 'Congratulations — Offline Round at GCETTB!';
+      defaultBodyText = `Congratulations! Team "${teamName}" (${teamCode}) has qualified for the Offline Round at GCETTB. Log in to your dashboard for full details and directions on how to reach college.`;
+      defaultBodyHtml = `<p>Congratulations! Team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>) has officially qualified for the <strong>Offline Round at GCETTB</strong>!</p>
+         <p>Log in to your team dashboard to view reporting instructions and directions on how to reach college.</p>`;
+      break;
+
+    case 'OFFLINE_ROUND_NOT_SELECTED':
+      subject = `Moriarty Hackathon — Round 2 Result Update (${teamName})`;
+      heading = 'Round 2 Evaluation Result Update';
+      defaultBodyText = `Thank you for competing in Round 2 of Moriarty Hackathon. Team "${teamName}" (${teamCode}) was not selected for the Offline Round this season. Better luck next time!`;
+      defaultBodyHtml = `<p>Thank you for participating in Round 2 Online Evaluation for team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>).</p>
+         <p>Your team was not selected to advance to the Offline Round this season. Better luck next time!</p>`;
+      break;
+
+    default:
+      subject = `Moriarty Hackathon — Round 1 Result Update (${teamName})`;
+      heading = 'First Round Result Update';
+      defaultBodyText = `Thank you for participating in Moriarty Hackathon. After reviewing First Round submissions, team "${teamName}" (${teamCode}) was not selected for the Second Round. We appreciate your effort and hope to see you at future events.`;
+      defaultBodyHtml = `<p>Thank you for submitting your project for team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>).</p>
+         <p>Your team was not selected to advance to the Second Round this time. Thank you for being part of Moriarty Hackathon.</p>`;
+      break;
+  }
+
+  const trimmedCustom = typeof customMessage === 'string' && customMessage.trim() ? customMessage.trim() : null;
+
+  const text = trimmedCustom
+    ? `${heading}\n\nTeam: ${teamName} (${teamCode})\n\n${trimmedCustom}\n\nLog in to your Moriarty Hackathon dashboard for full details.`
+    : defaultBodyText;
 
   const html = wrapEmailHtml(
-    selected ? 'Shortlisted for Second Round!' : 'First Round Result Update',
-    selected
-      ? `<p>Congratulations! Team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>) has been selected for the <strong>Second Round</strong>.</p>
-         <p>Check your team dashboard and notices board for reporting details.</p>`
-      : `<p>Thank you for submitting your project for team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>).</p>
-         <p>Your team was not selected to advance to the Second Round this time. Thank you for being part of Moriarty Hackathon.</p>`
+    heading,
+    trimmedCustom
+      ? `<p>Team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>)</p>
+         <div style="margin:16px 0;padding:14px 16px;background:#0c0c0e;border:1px solid #3a3026;border-radius:4px;color:#f4f1ea;">
+           ${formatMultilineHtml(trimmedCustom)}
+         </div>
+         <p style="font-size:13px;color:#9a948a;">Log in to your Moriarty Hackathon dashboard for full details.</p>`
+      : defaultBodyHtml
+  );
+
+  return sendMail({ to, subject, text, html });
+}
+
+export async function sendFinalResultEmail({
+  to,
+  teamName,
+  teamCode,
+  track,
+  rank,
+  score,
+  customTitle = null,
+  customMessage = null,
+}) {
+  const trackLabel = track === 'HARDWARE' ? 'Hardware Track' : 'Software Track';
+  const isPodium = Number.isInteger(rank) && rank >= 1 && rank <= 3;
+  const medalLabel = rank === 1 ? '1st Place' : rank === 2 ? '2nd Place' : rank === 3 ? '3rd Place' : `Rank #${rank}`;
+
+  const heading =
+    (typeof customTitle === 'string' && customTitle.trim()) ||
+    (isPodium
+      ? `Congratulations — ${medalLabel} (${trackLabel})!`
+      : `Final Results Published — ${trackLabel}`);
+
+  const subject = isPodium
+    ? `Moriarty Hackathon — ${medalLabel} in ${trackLabel} (${teamName})`
+    : `Moriarty Hackathon — Final Results Published (${teamName})`;
+
+  const messageText =
+    (typeof customMessage === 'string' && customMessage.trim()) ||
+    `Final results for the ${trackLabel} are now live! Team "${teamName}" (${teamCode}) placed #${rank} with a final score of ${score}.`;
+
+  const text = `${heading}\n\nTeam: ${teamName} (${teamCode})\nTrack: ${trackLabel}\nFinal Rank: #${rank}\nFinal Score: ${score}\n\n${messageText}\n\nLog in to your dashboard to view the full ${trackLabel} Top 20 leaderboard.`;
+
+  const html = wrapEmailHtml(
+    heading,
+    `<p>Final results for the <strong>${escapeHtml(trackLabel)}</strong> are now live!</p>
+     <div style="margin:16px 0;padding:14px 16px;background:#0c0c0e;border:1px solid ${isPodium ? '#d9c46a' : '#3a3026'};border-radius:4px;">
+       <p style="margin:0 0 6px;"><strong>Team:</strong> ${escapeHtml(teamName)} (<code>${escapeHtml(teamCode)}</code>)</p>
+       <p style="margin:0 0 6px;"><strong>Track:</strong> ${escapeHtml(trackLabel)}</p>
+       <p style="margin:0 0 6px;"><strong>Final Rank:</strong> #${escapeHtml(rank)}</p>
+       <p style="margin:0;"><strong>Final Score:</strong> ${escapeHtml(score)}</p>
+     </div>
+     <p>${formatMultilineHtml(messageText)}</p>
+     <p style="font-size:13px;color:#9a948a;">Log in to your Moriarty Hackathon dashboard to view your ${escapeHtml(trackLabel)} Top 20 leaderboard.</p>`
   );
 
   return sendMail({ to, subject, text, html });

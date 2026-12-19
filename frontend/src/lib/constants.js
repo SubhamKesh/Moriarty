@@ -30,11 +30,12 @@ export const SPONSOR_TIERS = [
 ];
 
 export const TEAM_STAGES = [
-  { key: "ONBOARDING", label: "Onboarding" },
-  { key: "REGISTERED", label: "Fully Registered" },
-  { key: "FIRST_ROUND", label: "First Round (PPT Judging)" },
-  { key: "SECOND_ROUND_SELECTED", label: "Second Round Selected" },
-  { key: "SECOND_ROUND_NOT_SELECTED", label: "Not Selected" },
+  { key: "ONBOARDING", label: "Onboarding", route: null },
+  { key: "REGISTERED", label: "Fully Registered", route: "/payment" },
+  { key: "FIRST_ROUND", label: "First Round (PPT Judging)", route: "/submit-ppt" },
+  { key: "SECOND_ROUND_SELECTED", label: "Round 2 (Online Eval)", route: "/round-2" },
+  { key: "OFFLINE_ROUND_SELECTED", label: "Offline Round (GCETTB)", route: "/offline-round" },
+  { key: "FINAL_RESULTS", label: "Final Results & Leaderboard", route: "/final-results" },
 ];
 
 export const NOTICE_TYPES = [
@@ -65,6 +66,7 @@ export const SUPER_ADMIN_SECTIONS = [
   { key: "payment_settings", label: "Payment Settings & QRs", short: "Payment Settings" },
   { key: "user_profiles", label: "User Profiles & Payments", short: "User Profiles" },
   { key: "judge_control", label: "Judge Docs, Scores & Rounds", short: "Judging & Rounds" },
+  { key: "round_results_control", label: "Rounds & Final Results", short: "Rounds & Results" },
   { key: "sections_audit", label: "Landing Sections & Audit Logs", short: "Sections & Audit" },
   { key: "maintenance_mode", label: "Maintenance Mode", short: "Maintenance" },
 ];

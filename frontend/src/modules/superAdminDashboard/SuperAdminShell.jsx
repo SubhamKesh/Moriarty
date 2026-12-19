@@ -11,6 +11,7 @@ import UserProfilesPanel from "./panels/UserProfilesPanel";
 import JudgeControlPanel from "./panels/JudgeControlPanel";
 import SectionsAuditPanel from "./panels/SectionsAuditPanel";
 import MaintenancePanel from "./panels/MaintenancePanel";
+import RoundResultsControlPanel from "./panels/RoundResultsControlPanel";
 
 const SUPER_PANEL_MAP = {
   staff_management: StaffManagementPanel,
@@ -19,6 +20,7 @@ const SUPER_PANEL_MAP = {
   judge_control: JudgeControlPanel,
   sections_audit: SectionsAuditPanel,
   maintenance_mode: MaintenancePanel,
+  round_results_control: RoundResultsControlPanel,
 };
 
 export default function SuperAdminShell() {

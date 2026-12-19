@@ -26,6 +26,9 @@ const OnboardingWizard = lazy(() => import("@/modules/userPortal/OnboardingWizar
 const UserDashboard = lazy(() => import("@/modules/userPortal/UserDashboard"));
 const PaymentPage = lazy(() => import("@/modules/userPortal/PaymentPage"));
 const SubmitPptPage = lazy(() => import("@/modules/userPortal/SubmitPptPage"));
+const Round2SelectedPage = lazy(() => import("@/modules/userPortal/Round2SelectedPage"));
+const OfflineRoundPage = lazy(() => import("@/modules/userPortal/OfflineRoundPage"));
+const FinalResultsPage = lazy(() => import("@/modules/userPortal/FinalResultsPage"));
 
 const JudgeDashboard = lazy(() => import("@/modules/judgePortal/JudgeDashboard"));
 const AdminShell = lazy(() => import("@/modules/adminDashboard/AdminShell"));
@@ -241,9 +244,11 @@ export default function App() {
                   <Route
                     path="/login"
                     element={
-                      <RedirectIfAuthenticated>
-                        <LoginPage />
-                      </RedirectIfAuthenticated>
+                      <MaintenanceGate>
+                        <RedirectIfAuthenticated>
+                          <LoginPage />
+                        </RedirectIfAuthenticated>
+                      </MaintenanceGate>
                     }
                   />
                   <Route
@@ -319,6 +324,36 @@ export default function App() {
                       <MaintenanceGate>
                         <RequireRole allowedRoles={[ROLES.USER]}>
                           <SubmitPptPage />
+                        </RequireRole>
+                      </MaintenanceGate>
+                    }
+                  />
+                  <Route
+                    path="/round-2"
+                    element={
+                      <MaintenanceGate>
+                        <RequireRole allowedRoles={[ROLES.USER]}>
+                          <Round2SelectedPage />
+                        </RequireRole>
+                      </MaintenanceGate>
+                    }
+                  />
+                  <Route
+                    path="/offline-round"
+                    element={
+                      <MaintenanceGate>
+                        <RequireRole allowedRoles={[ROLES.USER]}>
+                          <OfflineRoundPage />
+                        </RequireRole>
+                      </MaintenanceGate>
+                    }
+                  />
+                  <Route
+                    path="/final-results"
+                    element={
+                      <MaintenanceGate>
+                        <RequireRole allowedRoles={[ROLES.USER]}>
+                          <FinalResultsPage />
                         </RequireRole>
                       </MaintenanceGate>
                     }

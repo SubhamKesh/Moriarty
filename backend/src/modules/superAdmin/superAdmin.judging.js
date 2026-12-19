@@ -8,13 +8,35 @@ import {
   parsePositiveInt,
   sanitizeCsvCell,
 } from '../adminCms/adminCms.helpers.js';
+import { getRoundProgressionSettings } from '../userPortal/userPortalService.js';
 
-const ROUND_STAGE_TARGETS = new Set(['SECOND_ROUND_SELECTED', 'SECOND_ROUND_NOT_SELECTED']);
+const ROUND_STAGE_TARGETS = new Set([
+  'SECOND_ROUND_SELECTED',
+  'SECOND_ROUND_NOT_SELECTED',
+  'OFFLINE_ROUND_SELECTED',
+  'OFFLINE_ROUND_NOT_SELECTED',
+]);
 
 function normalizeStageStatus(raw) {
   const value = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
   if (value === 'NOT_SELECTED') return 'SECOND_ROUND_NOT_SELECTED';
   return value;
+}
+
+function resolveStageCustomMessage(settings, stageStatus) {
+  if (!settings) return null;
+  switch (stageStatus) {
+    case 'SECOND_ROUND_SELECTED':
+      return settings.round2SelectedMessage;
+    case 'SECOND_ROUND_NOT_SELECTED':
+      return settings.round2NotSelectedMessage;
+    case 'OFFLINE_ROUND_SELECTED':
+      return settings.offlineSelectedMessage;
+    case 'OFFLINE_ROUND_NOT_SELECTED':
+      return settings.offlineNotSelectedMessage;
+    default:
+      return null;
+  }
 }
 
 function mapJudgeRef(r) {
@@ -52,7 +74,7 @@ function mapPptScore(r) {
   };
 }
 
-function dispatchStageEmailAsync(teamId, { recipients, teamName, teamCode, stageStatus }) {
+function dispatchStageEmailAsync(teamId, { recipients, teamName, teamCode, stageStatus, customMessage = null }) {
   if (!recipients.length) return;
   Promise.resolve()
     .then(() =>
@@ -61,6 +83,7 @@ function dispatchStageEmailAsync(teamId, { recipients, teamName, teamCode, stage
         teamName,
         teamCode,
         stageStatus,
+        customMessage,
       })
     )
     .then((result) =>
@@ -195,7 +218,7 @@ export async function handleUpdateTeamStage(req, res) {
   const stageStatus = normalizeStageStatus(b.stageStatus ?? b.roundStage);
 
   if (!ROUND_STAGE_TARGETS.has(stageStatus)) {
-    throw new AppError('VALIDATION_ERROR', 'stageStatus must be SECOND_ROUND_SELECTED or SECOND_ROUND_NOT_SELECTED.', 400);
+    throw new AppError('VALIDATION_ERROR', 'stageStatus must be SECOND_ROUND_SELECTED, SECOND_ROUND_NOT_SELECTED, OFFLINE_ROUND_SELECTED, or OFFLINE_ROUND_NOT_SELECTED.', 400);
   }
 
   const emailContext = await withTransaction(async (conn) => {
@@ -222,7 +245,11 @@ export async function handleUpdateTeamStage(req, res) {
   });
 
   if (b.notifyByEmail !== false) {
-    dispatchStageEmailAsync(teamId, emailContext);
+    const roundSettings = await getRoundProgressionSettings();
+    dispatchStageEmailAsync(teamId, {
+      ...emailContext,
+      customMessage: resolveStageCustomMessage(roundSettings, stageStatus),
+    });
   }
 
   return sendOk(res, { teamId, stageStatus });
@@ -232,7 +259,7 @@ export async function handleBulkAdvanceRounds(req, res) {
   const b = await readJsonBody(req);
   const stageStatus = normalizeStageStatus(b.stageStatus ?? b.roundStage);
   if (!ROUND_STAGE_TARGETS.has(stageStatus)) {
-    throw new AppError('VALIDATION_ERROR', 'stageStatus must be SECOND_ROUND_SELECTED or SECOND_ROUND_NOT_SELECTED.', 400);
+    throw new AppError('VALIDATION_ERROR', 'stageStatus must be SECOND_ROUND_SELECTED, SECOND_ROUND_NOT_SELECTED, OFFLINE_ROUND_SELECTED, or OFFLINE_ROUND_NOT_SELECTED.', 400);
   }
   if (!Array.isArray(b.teamIds) || b.teamIds.length === 0) {
     throw new AppError('VALIDATION_ERROR', 'teamIds must be a non-empty array of team IDs.', 400);
@@ -271,8 +298,10 @@ export async function handleBulkAdvanceRounds(req, res) {
   });
 
   if (notifyByEmail) {
+    const roundSettings = await getRoundProgressionSettings();
+    const customMessage = resolveStageCustomMessage(roundSettings, stageStatus);
     for (const ctx of emailBatch) {
-      dispatchStageEmailAsync(ctx.teamId, ctx);
+      dispatchStageEmailAsync(ctx.teamId, { ...ctx, customMessage });
     }
   }
 
