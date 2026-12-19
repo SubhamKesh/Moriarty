@@ -17,6 +17,7 @@ export default function SiteSettingsPanel() {
     brochurePdfUrl: "",
     sopPdfUrl: "",
     whatsappChannelUrl: "",
+    discordServerUrl: "",
     registrationOpen: true,
     pptSubmissionOpen: false,
     developersText: "",
@@ -35,6 +36,7 @@ export default function SiteSettingsPanel() {
           brochurePdfUrl: res.brochurePdfUrl || "",
           sopPdfUrl: res.sopPdfUrl || "",
           whatsappChannelUrl: res.whatsappChannelUrl || "",
+          discordServerUrl: res.discordServerUrl || "",
           registrationOpen: res.registrationOpen ?? true,
           pptSubmissionOpen: res.pptSubmissionOpen ?? false,
           developersText: Array.isArray(res.developers)
@@ -78,6 +80,7 @@ export default function SiteSettingsPanel() {
         brochurePdfUrl: form.brochurePdfUrl.trim() || null,
         sopPdfUrl: form.sopPdfUrl.trim() || null,
         whatsappChannelUrl: form.whatsappChannelUrl.trim() || null,
+        discordServerUrl: form.discordServerUrl.trim() || null,
         registrationOpen: Boolean(form.registrationOpen),
         pptSubmissionOpen: Boolean(form.pptSubmissionOpen),
         developers,
@@ -122,6 +125,12 @@ export default function SiteSettingsPanel() {
           value={form.whatsappChannelUrl}
           onChange={(e) => setForm({ ...form, whatsappChannelUrl: e.target.value })}
           className="rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk"
+        />
+        <input
+          placeholder="Official Discord Server URL"
+          value={form.discordServerUrl}
+          onChange={(e) => setForm({ ...form, discordServerUrl: e.target.value })}
+          className="rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk sm:col-span-2"
         />
       </div>
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Copy,
   Check,
@@ -25,9 +25,13 @@ import { buttonClasses } from "@/components/ui/buttonStyles";
 export default function UserDashboard() {
   const { user, refreshAuth } = useAuth();
   const toast = useToast();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [paymentNotice, setPaymentNotice] = useState("");
 
   // Leave / disband team state
   const [leaveModalOpen, setLeaveModalOpen] = useState(false);
@@ -58,6 +62,20 @@ export default function UserDashboard() {
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
+
+  useEffect(() => {
+    if (loading || !data?.team) return;
+    const notice = location.state?.paymentNotice || "";
+    const status = String(data.team.paymentStatus || data.team.payment_status || "UNPAID").toUpperCase();
+    const stg = String(data.team.stage || data.team.round_stage || "ONBOARDING").toUpperCase();
+    if (notice) {
+      setPaymentNotice(notice);
+      setPaymentModalOpen(true);
+      navigate(location.pathname, { replace: true, state: {} });
+    } else if (stg === "ONBOARDING" || status === "PENDING_VERIFICATION" || status === "REJECTED") {
+      setPaymentModalOpen(true);
+    }
+  }, [loading, data, location.state, location.pathname, navigate]);
 
   const team = data?.team || null;
   const members = team?.members || [];
@@ -300,9 +318,13 @@ export default function UserDashboard() {
                       <h2 className="flex items-center gap-2 font-display text-lg text-chalk">
                         <CreditCard className="size-5 text-tape" /> Registration Payment
                       </h2>
-                      <span className="rounded-sm border border-chalk/20 px-2.5 py-0.5 font-display text-[11px] uppercase text-tape">
-                        {paymentStatus}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPaymentModalOpen(true)}
+                        className="rounded-sm border border-tape/50 bg-tape/10 px-2.5 py-0.5 font-display text-[11px] uppercase text-tape hover:bg-tape/20"
+                      >
+                        {paymentStatus.replace(/_/g, " ")}
+                      </button>
                     </div>
                     <p className="mt-2 text-sm text-muted">
                       {isPaidVerified
@@ -312,10 +334,23 @@ export default function UserDashboard() {
                           : "Your team leader handles payment for the entire team. Check live payment status anytime."}
                     </p>
                   </div>
-                  <div className="mt-5">
-                    <Link to="/payment" className={buttonClasses("primary", "text-xs")}>
-                      {isLeader ? (isPaidVerified ? "View Payment Receipt" : "Proceed to Payment") : "Check Payment Status"}
-                    </Link>
+                  <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                    {paymentStatus === "PENDING_VERIFICATION" ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentNotice("ALREADY_PENDING");
+                          setPaymentModalOpen(true);
+                        }}
+                        className="inline-flex items-center justify-center rounded-sm border border-tape/70 bg-tape/15 px-4 py-2.5 font-display text-xs font-semibold uppercase tracking-wider text-chalk transition hover:bg-tape/25"
+                      >
+                        View Payment Status (Pending)
+                      </button>
+                    ) : (
+                      <Link to="/payment" className={buttonClasses("primary", "text-xs")}>
+                        {isLeader ? (isPaidVerified ? "View Payment Receipt" : "Proceed to Payment") : "Check Payment Status"}
+                      </Link>
+                    )}
                   </div>
                 </div>
 
@@ -432,6 +467,89 @@ export default function UserDashboard() {
           )}
         </Container>
       </main>
+
+      <Modal
+        open={paymentModalOpen}
+        onClose={() => {
+          setPaymentModalOpen(false);
+          setPaymentNotice("");
+        }}
+        title="Registration Payment Status"
+      >
+        <div className="space-y-4 text-sm text-chalk/85">
+          <div className="flex items-center justify-between rounded-sm border border-chalk/15 bg-ink px-4 py-3">
+            <span className="text-xs uppercase tracking-wider text-muted">Current Status</span>
+            <span
+              className={`rounded-sm border px-2.5 py-1 font-display text-xs uppercase ${
+                isPaidVerified
+                  ? "border-emerald-500/50 bg-emerald-950/40 text-emerald-300"
+                  : paymentStatus === "PENDING_VERIFICATION"
+                    ? "border-tape/60 bg-tape/15 text-tape"
+                    : paymentStatus === "REJECTED"
+                      ? "border-evidence/60 bg-evidence/20 text-evidence-glow"
+                      : "border-evidence/50 bg-[#240b0d] text-evidence-glow"
+              }`}
+            >
+              {paymentStatus.replace(/_/g, " ")}
+            </span>
+          </div>
+
+          {paymentStatus === "PENDING_VERIFICATION" ? (
+            <div className="space-y-2">
+              {paymentNotice === "ALREADY_PENDING" && (
+                <div className="flex items-start gap-2 rounded-sm border border-tape/50 bg-tape/10 p-3 text-xs text-chalk">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-tape" />
+                  <p>
+                    You have already submitted payment proof. You were redirected back to prevent a duplicate payment.
+                  </p>
+                </div>
+              )}
+              <p className="text-sm text-chalk">
+                Your payment proof has been received and is currently <strong className="text-tape">Pending Verification</strong>.
+              </p>
+              <p className="text-xs text-muted">
+                Please do not pay again. Manual verification takes approximately 1 week—once verified, you will receive a confirmation email and your PPT upload will unlock automatically.
+              </p>
+            </div>
+          ) : paymentStatus === "REJECTED" ? (
+            <p className="text-sm text-evidence-glow">
+              Your previous payment submission was rejected. Please proceed to the payment page to re-submit valid proof.
+            </p>
+          ) : isPaidVerified ? (
+            <p className="text-sm text-emerald-300">
+              Your registration payment has been verified. Your team is fully registered and PPT submission is unlocked.
+            </p>
+          ) : (
+            <p className="text-sm text-muted">
+              {isLeader
+                ? "Your team registration payment is currently UNPAID. Complete the UPI payment and submit proof to lock your team and unlock PPT submission."
+                : "Your team registration payment is currently UNPAID. Your team leader needs to complete payment for the team."}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setPaymentModalOpen(false);
+                setPaymentNotice("");
+              }}
+              className={buttonClasses("ghost", "text-xs")}
+            >
+              Close
+            </button>
+            {isLeader && paymentStatus !== "PENDING_VERIFICATION" && !isPaidVerified && (
+              <Link
+                to="/payment"
+                onClick={() => setPaymentModalOpen(false)}
+                className={buttonClasses("primary", "text-xs")}
+              >
+                Proceed to Payment
+              </Link>
+            )}
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={leaveModalOpen}

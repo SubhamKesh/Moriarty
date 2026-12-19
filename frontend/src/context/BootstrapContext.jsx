@@ -32,6 +32,7 @@ const DEFAULT_BOOTSTRAP = {
     brochurePdfUrl: "",
     sopPdfUrl: "",
     whatsappChannelUrl: "",
+    discordServerUrl: "https://discord.gg/xpfjXZRpn",
     prizeDisplayMode: "SINGLE_SUMMARY",
     prizeSummaryText: "₹1 Lakh+",
     prizeSummarySubtitle: "Total Prize Pool across Hardware & Software Tracks",
