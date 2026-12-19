@@ -114,6 +114,7 @@ function postToCloudinary(signData, file, onProgress) {
           resolve({
             url: parsed.secure_url || parsed.url,
             publicId: parsed.public_id,
+            assetId: signData.assetId || null,
             bytes: parsed.bytes,
             format: parsed.format,
             originalFilename: parsed.original_filename || file.name,
@@ -164,19 +165,20 @@ export async function uploadPaymentQrPng(file, { track, teamSize, onProgress } =
   return postToCloudinary(signData, file, onProgress);
 }
 
-export async function uploadPptFile(file, { declaredPageCount, onProgress } = {}) {
+export async function uploadPptFile(file, { onProgress } = {}) {
   if (!file) throw new Error("Please select a presentation file (.pdf, .ppt, or .pptx).");
   const lower = file.name.toLowerCase();
   const validExt = lower.endsWith(".pdf") || lower.endsWith(".ppt") || lower.endsWith(".pptx");
   if (!validExt) {
     throw new Error("Only .pdf, .ppt, or .pptx files are accepted for PPT submission.");
   }
-  if (file.size > UPLOAD_LIMITS.MAX_PPT_BYTES) {
-    throw new Error("PPT file exceeds the 15 MB maximum size limit.");
+  if (file.size <= 0) {
+    throw new Error("The selected presentation file is empty.");
   }
-  const pages = Number(declaredPageCount);
-  if (!Number.isInteger(pages) || pages < 1 || pages > UPLOAD_LIMITS.MAX_PPT_PAGES) {
-    throw new Error(`Declared page count must be a whole number between 1 and ${UPLOAD_LIMITS.MAX_PPT_PAGES}.`);
+  if (file.size > UPLOAD_LIMITS.MAX_PPT_BYTES) {
+    throw new Error(
+      `File size (${(file.size / (1024 * 1024)).toFixed(2)} MB) exceeds the 15 MB maximum limit.`
+    );
   }
   const signData = await requestSignature({
     scope: "user",

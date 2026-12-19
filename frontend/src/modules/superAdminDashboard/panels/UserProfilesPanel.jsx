@@ -4,16 +4,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
-  Check,
-  X,
   Users,
-  ExternalLink,
-  Mail,
 } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import Modal from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
-import { buttonClasses } from "@/components/ui/buttonStyles";
 
 function statusBadgeClass(status) {
   if (status === "APPROVED") return "border-emerald-500/50 bg-emerald-950/50 text-emerald-300";
@@ -31,9 +26,6 @@ export default function UserProfilesPanel() {
   const [totalPages, setTotalPages] = useState(1);
   const [detail, setDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [rejectTarget, setRejectTarget] = useState(null); // { teamId, teamName }
-  const [rejectReason, setRejectReason] = useState("");
-  const [verifyingTeamId, setVerifyingTeamId] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -63,107 +55,18 @@ export default function UserProfilesPanel() {
     }
   };
 
-  const handleApproveTeam = async (teamId, teamName) => {
-    if (!teamId) return;
-    setVerifyingTeamId(teamId);
-    try {
-      await api.patch(`/admin/registrations/${teamId}/verify`, {
-        decision: "APPROVED",
-      });
-      toast.success(`Payment approved for ${teamName || `Team #${teamId}`}.`);
-      if (detail?.team?.id === teamId) {
-        setDetail((prev) =>
-          prev
-            ? {
-                ...prev,
-                team: {
-                  ...prev.team,
-                  paymentStatus: "APPROVED",
-                  stageStatus: prev.team.stageStatus === "ONBOARDING" ? "REGISTERED" : prev.team.stageStatus,
-                  rejectionReason: null,
-                },
-              }
-            : prev
-        );
-      }
-      load();
-    } catch (err) {
-      toast.error(err.message || "Could not approve payment.");
-    } finally {
-      setVerifyingTeamId(null);
-    }
-  };
-
-  const handleRejectSubmit = async (e) => {
-    e.preventDefault();
-    if (!rejectTarget?.teamId) return;
-    setVerifyingTeamId(rejectTarget.teamId);
-    try {
-      const reason = rejectReason.trim() || "Payment proof could not be verified.";
-      await api.patch(`/admin/registrations/${rejectTarget.teamId}/verify`, {
-        decision: "REJECTED",
-        rejectionReason: reason,
-      });
-      toast.success(`Payment rejected for ${rejectTarget.teamName || "team"} and members notified.`);
-      if (detail?.team?.id === rejectTarget.teamId) {
-        setDetail((prev) =>
-          prev
-            ? {
-                ...prev,
-                team: {
-                  ...prev.team,
-                  paymentStatus: "REJECTED",
-                  stageStatus: "ONBOARDING",
-                  rejectionReason: reason,
-                },
-              }
-            : prev
-        );
-      }
-      setRejectTarget(null);
-      setRejectReason("");
-      load();
-    } catch (err) {
-      toast.error(err.message || "Could not reject payment.");
-    } finally {
-      setVerifyingTeamId(null);
-    }
-  };
-
-  const handleResendEmail = async (teamId) => {
-    try {
-      await api.post(`/admin/registrations/${teamId}/resend-email`, {});
-      toast.success("Status email resent to team members.");
-    } catch (err) {
-      toast.error(err.message || "Could not resend email.");
-    }
-  };
-
   const groups = useMemo(() => {
     const map = new Map();
     for (const u of users) {
       let key;
       let title;
       let subtitle = "";
-      let teamMeta = null;
 
       if (groupBy === "TEAM") {
         if (u.teamId) {
           key = `team-${u.teamId}`;
           title = u.teamName || `Team #${u.teamId}`;
           subtitle = `${u.teamCode || "—"} · ${u.track || "—"}`;
-          teamMeta = {
-            teamId: u.teamId,
-            teamName: u.teamName,
-            teamCode: u.teamCode,
-            track: u.track,
-            paymentStatus: u.paymentStatus || "UNPAID",
-            stageStatus: u.stageStatus || "ONBOARDING",
-            utr: u.utr || u.utrNumber,
-            accountHolderName: u.accountHolderName || u.payerAccountHolderName,
-            amount: u.amount ?? u.amountExpectedInr,
-            screenshotUrl: u.paymentProofUrl || u.paymentScreenshotUrl || u.screenshotUrl,
-          };
         } else {
           key = "team-unassigned";
           title = "Unassigned Participants (No Team Yet)";
@@ -180,7 +83,7 @@ export default function UserProfilesPanel() {
       }
 
       if (!map.has(key)) {
-        map.set(key, { key, title, subtitle, teamMeta, members: [] });
+        map.set(key, { key, title, subtitle, members: [] });
       }
       map.get(key).members.push(u);
     }
@@ -189,19 +92,14 @@ export default function UserProfilesPanel() {
 
   const activeUser = detail?.user || detail?.profile || detail?.account || null;
   const activeTeam = detail?.team || null;
-  const activeProofUrl =
-    activeTeam?.paymentProofUrl ||
-    activeTeam?.paymentScreenshotUrl ||
-    activeTeam?.screenshotUrl ||
-    null;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl text-chalk">User Profiles & Payment Details</h2>
+          <h2 className="font-display text-2xl text-chalk">User Details & Payment Status</h2>
           <p className="mt-0.5 text-xs text-muted">
-            Participants grouped by team with direct payment proof inspection and verification controls.
+            Participant details and current payment status.
           </p>
         </div>
         <div className="flex items-center gap-1.5 rounded-sm border border-chalk/15 bg-ink p-1 text-xs">
@@ -233,110 +131,52 @@ export default function UserProfilesPanel() {
             setSearch(e.target.value);
             setPage(1);
           }}
-          placeholder="Search by name, email, college, team, or UTR..."
+          placeholder="Search by name, email, college, or team..."
           className="w-full rounded-sm border border-chalk/20 bg-ink py-2 pl-9 pr-3 text-sm text-chalk"
         />
       </div>
 
       {groups.length === 0 ? (
         <div className="rounded-sm border border-chalk/15 bg-board px-4 py-10 text-center text-sm text-muted">
-          No user profiles found.
+          No user details found.
         </div>
       ) : (
         <div className="space-y-5">
-          {groups.map((grp) => {
-            const tm = grp.teamMeta;
-            const canReview = tm && tm.paymentStatus !== "UNPAID";
-            return (
-              <div key={grp.key} className="overflow-hidden rounded-sm border border-chalk/15 bg-board">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-chalk/15 bg-ink px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <Users className="size-4 text-tape" />
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-display text-sm text-chalk">{grp.title}</span>
-                        <span className="rounded-sm bg-board px-2 py-0.5 text-[11px] text-muted">
-                          {grp.members.length} member{grp.members.length === 1 ? "" : "s"}
-                        </span>
-                        {tm && (
-                          <span
-                            className={`rounded-sm border px-2 py-0.5 font-display text-[10px] uppercase ${statusBadgeClass(tm.paymentStatus)}`}
-                          >
-                            {tm.paymentStatus}
-                          </span>
-                        )}
-                      </div>
-                      {grp.subtitle && (
-                        <p className="mt-0.5 text-xs text-muted">
-                          {grp.subtitle}
-                          {tm?.utr ? ` · UTR: ${tm.utr}` : ""}
-                          {tm?.amount ? ` · ₹${tm.amount}` : ""}
-                          {tm?.accountHolderName ? ` · Payer: ${tm.accountHolderName}` : ""}
-                        </p>
-                      )}
+          {groups.map((grp) => (
+            <div key={grp.key} className="overflow-hidden rounded-sm border border-chalk/15 bg-board">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-chalk/15 bg-ink px-4 py-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Users className="size-4 text-tape" />
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display text-sm text-chalk">{grp.title}</span>
+                      <span className="rounded-sm bg-board px-2 py-0.5 text-[11px] text-muted">
+                        {grp.members.length} member{grp.members.length === 1 ? "" : "s"}
+                      </span>
                     </div>
+                    {grp.subtitle && (
+                      <p className="mt-0.5 text-xs text-muted">{grp.subtitle}</p>
+                    )}
                   </div>
-
-                  {tm && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={loadingDetail}
-                        onClick={() => inspectUser(grp.members[0].id)}
-                        className="inline-flex items-center gap-1 rounded-sm border border-chalk/20 px-2.5 py-1 text-xs text-chalk hover:border-tape"
-                      >
-                        <Eye className="size-3.5" /> View Proof
-                      </button>
-                      {canReview && tm.paymentStatus !== "APPROVED" && (
-                        <button
-                          type="button"
-                          disabled={verifyingTeamId === tm.teamId}
-                          onClick={() => handleApproveTeam(tm.teamId, tm.teamName)}
-                          className="inline-flex items-center gap-1 rounded-sm border border-emerald-500/50 bg-emerald-950/40 px-2.5 py-1 text-xs text-emerald-300 hover:bg-emerald-900/50 disabled:opacity-40"
-                        >
-                          <Check className="size-3.5" /> Approve
-                        </button>
-                      )}
-                      {canReview && (
-                        <button
-                          type="button"
-                          disabled={verifyingTeamId === tm.teamId}
-                          onClick={() => {
-                            setRejectReason("");
-                            setRejectTarget({ teamId: tm.teamId, teamName: tm.teamName });
-                          }}
-                          className="inline-flex items-center gap-1 rounded-sm border border-evidence/60 bg-evidence/20 px-2.5 py-1 text-xs text-evidence-glow disabled:opacity-40"
-                        >
-                          <X className="size-3.5" /> Reject
-                        </button>
-                      )}
-                      {(tm.paymentStatus === "APPROVED" || tm.paymentStatus === "REJECTED") && (
-                        <button
-                          type="button"
-                          onClick={() => handleResendEmail(tm.teamId)}
-                          title="Resend confirmation email"
-                          className="inline-flex items-center gap-1 rounded-sm border border-chalk/20 px-2 py-1 text-xs text-muted hover:text-chalk"
-                        >
-                          <Mail className="size-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  )}
                 </div>
+              </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-chalk/10 bg-ink/40 font-display uppercase text-muted">
-                      <tr>
-                        <th className="px-4 py-2.5">Participant</th>
-                        <th className="px-4 py-2.5">College</th>
-                        <th className="px-4 py-2.5">WhatsApp</th>
-                        {groupBy !== "TEAM" && <th className="px-4 py-2.5">Team & Payment</th>}
-                        <th className="px-4 py-2.5 text-right">Profile</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-chalk/10">
-                      {grp.members.map((u) => (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-chalk/10 bg-ink/40 font-display uppercase text-muted">
+                    <tr>
+                      <th className="px-4 py-2.5">Participant</th>
+                      <th className="px-4 py-2.5">College</th>
+                      <th className="px-4 py-2.5">WhatsApp</th>
+                      {groupBy !== "TEAM" && <th className="px-4 py-2.5">Team</th>}
+                      <th className="px-4 py-2.5">Payment Status</th>
+                      <th className="px-4 py-2.5 text-right">Profile</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-chalk/10">
+                    {grp.members.map((u) => {
+                      const paymentStatus = u.paymentStatus || "UNPAID";
+                      return (
                         <tr key={u.id} className="hover:bg-ink/30">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2.5">
@@ -363,11 +203,15 @@ export default function UserProfilesPanel() {
                           {groupBy !== "TEAM" && (
                             <td className="px-4 py-3">
                               <p className="text-chalk">{u.teamName || "No team"}</p>
-                              <p className="text-tape">
-                                {u.paymentStatus || "UNPAID"} {u.utr ? `· ${u.utr}` : ""}
-                              </p>
                             </td>
                           )}
+                          <td className="px-4 py-3">
+                            <span
+                              className={`inline-block rounded-sm border px-2 py-0.5 font-display text-[10px] uppercase ${statusBadgeClass(paymentStatus)}`}
+                            >
+                              {paymentStatus}
+                            </span>
+                          </td>
                           <td className="px-4 py-3 text-right">
                             <button
                               type="button"
@@ -379,13 +223,13 @@ export default function UserProfilesPanel() {
                             </button>
                           </td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       )}
 
@@ -413,7 +257,7 @@ export default function UserProfilesPanel() {
         </div>
       )}
 
-      <Modal open={Boolean(detail)} onClose={() => setDetail(null)} title="Participant & Payment Dossier">
+      <Modal open={Boolean(detail)} onClose={() => setDetail(null)} title="User Details">
         {detail && (
           <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1 text-sm">
             {activeUser && (
@@ -454,49 +298,16 @@ export default function UserProfilesPanel() {
             {activeTeam ? (
               <div className="space-y-3 rounded-sm border border-chalk/15 bg-ink p-4 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-display uppercase text-tape">Team & Payment Verification</p>
-                  <span className={`rounded-sm border px-2 py-0.5 font-display text-[10px] uppercase ${statusBadgeClass(activeTeam.paymentStatus)}`}>
-                    {activeTeam.paymentStatus}
+                  <p className="font-display uppercase text-tape">Team & Payment Status</p>
+                  <span className={`rounded-sm border px-2 py-0.5 font-display text-[10px] uppercase ${statusBadgeClass(activeTeam.paymentStatus || "UNPAID")}`}>
+                    {activeTeam.paymentStatus || "UNPAID"}
                   </span>
                 </div>
 
                 <div className="grid gap-1.5 sm:grid-cols-2">
                   <p className="text-muted">Team: <span className="text-chalk">{activeTeam.teamName} ({activeTeam.teamCode})</span></p>
                   <p className="text-muted">Track & Stage: <span className="text-chalk">{activeTeam.track} · {activeTeam.stageStatus}</span></p>
-                  <p className="text-muted">UTR Number: <span className="font-mono text-chalk">{activeTeam.utr || activeTeam.utrNumber || "—"}</span></p>
-                  <p className="text-muted">Payer Name: <span className="text-chalk">{activeTeam.accountHolderName || activeTeam.payerAccountHolderName || "—"}</span></p>
-                  <p className="text-muted">Expected Amount: <span className="text-tape">₹{activeTeam.amount ?? activeTeam.amountExpectedInr ?? "—"}</span></p>
-                  <p className="text-muted">Submitted At: <span className="text-chalk">{activeTeam.paymentSubmittedAt ? new Date(activeTeam.paymentSubmittedAt).toLocaleString() : "—"}</span></p>
                 </div>
-
-                {activeTeam.rejectionReason && (
-                  <p className="rounded-sm border border-evidence/40 bg-evidence/15 p-2 text-evidence-glow">
-                    <strong>Rejection Reason:</strong> {activeTeam.rejectionReason}
-                  </p>
-                )}
-
-                {activeProofUrl ? (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-display uppercase text-muted">Payment Screenshot</span>
-                      <a
-                        href={activeProofUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-tape hover:underline"
-                      >
-                        Open Full Image <ExternalLink className="size-3" />
-                      </a>
-                    </div>
-                    <img
-                      src={activeProofUrl}
-                      alt="Payment proof screenshot"
-                      className="max-h-80 w-full rounded-sm border border-chalk/15 bg-board object-contain"
-                    />
-                  </div>
-                ) : (
-                  <p className="text-muted">No payment screenshot uploaded yet.</p>
-                )}
 
                 {Array.isArray(activeTeam.members) && activeTeam.members.length > 0 && (
                   <div className="border-t border-chalk/10 pt-2">
@@ -510,57 +321,12 @@ export default function UserProfilesPanel() {
                     </ul>
                   </div>
                 )}
-
-                {activeTeam.paymentStatus !== "UNPAID" && (
-                  <div className="flex flex-wrap justify-end gap-2 border-t border-chalk/10 pt-3">
-                    {activeTeam.paymentStatus !== "APPROVED" && (
-                      <button
-                        type="button"
-                        disabled={verifyingTeamId === activeTeam.id}
-                        onClick={() => handleApproveTeam(activeTeam.id, activeTeam.teamName)}
-                        className={buttonClasses("primary", "gap-1.5 text-xs")}
-                      >
-                        <Check className="size-3.5" /> Approve & Verify Team
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={verifyingTeamId === activeTeam.id}
-                      onClick={() => {
-                        setRejectReason("");
-                        setRejectTarget({ teamId: activeTeam.id, teamName: activeTeam.teamName });
-                      }}
-                      className={buttonClasses("ghost", "gap-1.5 border-evidence/50 text-xs text-evidence-glow")}
-                    >
-                      <X className="size-3.5" /> Reject Payment
-                    </button>
-                  </div>
-                )}
               </div>
             ) : (
               <p className="text-xs text-muted">Not currently registered in any team.</p>
             )}
           </div>
         )}
-      </Modal>
-
-      <Modal open={Boolean(rejectTarget)} onClose={() => setRejectTarget(null)} title="Reject Team Payment">
-        <form onSubmit={handleRejectSubmit} className="space-y-4">
-          <p className="text-xs text-muted">
-            Rejecting payment for <strong className="text-chalk">{rejectTarget?.teamName}</strong> will unlock their roster and notify all members by email.
-          </p>
-          <textarea
-            rows={3}
-            required
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-            placeholder="Reason for rejection (e.g. UTR mismatch, blurry screenshot, wrong amount)..."
-            className="w-full rounded-sm border border-chalk/20 bg-ink p-3 text-sm text-chalk"
-          />
-          <button type="submit" disabled={Boolean(verifyingTeamId)} className={buttonClasses("primary", "w-full text-xs")}>
-            Confirm Rejection
-          </button>
-        </form>
       </Modal>
     </div>
   );

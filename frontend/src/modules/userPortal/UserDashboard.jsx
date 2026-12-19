@@ -32,6 +32,7 @@ export default function UserDashboard() {
   const [copied, setCopied] = useState(false);
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [paymentNotice, setPaymentNotice] = useState("");
+  const [pptSubmittedModal, setPptSubmittedModal] = useState(null);
 
   // Leave / disband team state
   const [leaveModalOpen, setLeaveModalOpen] = useState(false);
@@ -65,10 +66,14 @@ export default function UserDashboard() {
 
   useEffect(() => {
     if (loading || !data?.team) return;
+    const pptSubmitted = location.state?.pptSubmitted || null;
     const notice = location.state?.paymentNotice || "";
     const status = String(data.team.paymentStatus || data.team.payment_status || "UNPAID").toUpperCase();
     const stg = String(data.team.stage || data.team.round_stage || "ONBOARDING").toUpperCase();
-    if (notice) {
+    if (pptSubmitted) {
+      setPptSubmittedModal(pptSubmitted);
+      navigate(location.pathname, { replace: true, state: {} });
+    } else if (notice) {
       setPaymentNotice(notice);
       setPaymentModalOpen(true);
       navigate(location.pathname, { replace: true, state: {} });
@@ -598,6 +603,40 @@ export default function UserDashboard() {
             </button>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(pptSubmittedModal)}
+        onClose={() => setPptSubmittedModal(null)}
+        title={`${pptSubmittedModal?.fileTypeLabel || "PPT"} Submitted Successfully`}
+      >
+        {pptSubmittedModal && (
+          <div className="space-y-4 text-sm text-chalk/85">
+            <div className="rounded-sm border border-emerald-500/40 bg-emerald-950/30 p-3.5 text-emerald-200">
+              <p className="font-medium">
+                Your {pptSubmittedModal.fileTypeLabel} has been submitted successfully!
+              </p>
+              {pptSubmittedModal.fileName && (
+                <p className="mt-1 text-xs text-emerald-300/85">
+                  File: {pptSubmittedModal.fileName}
+                  {pptSubmittedModal.pageCount ? ` · ${pptSubmittedModal.pageCount} page${pptSubmittedModal.pageCount === 1 ? "" : "s"}` : ""}
+                </p>
+              )}
+            </div>
+            <p className="text-sm text-muted">
+              Please wait for the First Round evaluation results. Your dashboard will be updated as soon as results are announced.
+            </p>
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setPptSubmittedModal(null)}
+                className={buttonClasses("primary", "text-xs")}
+              >
+                Got It
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </>
   );

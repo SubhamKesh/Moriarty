@@ -63,7 +63,7 @@ export const MODULAR_ADMIN_SECTIONS = [
 export const SUPER_ADMIN_SECTIONS = [
   { key: "staff_management", label: "Staff & Role Management", short: "Staff & Roles" },
   { key: "payment_settings", label: "Payment Settings & QRs", short: "Payment Settings" },
-  { key: "user_profiles", label: "User Profiles & Payments", short: "User Profiles" },
+  { key: "user_profiles", label: "User Details & Payment Status", short: "User Details" },
   { key: "judge_control", label: "Judge Docs, Scores & Rounds", short: "Judging & Rounds" },
   { key: "sections_audit", label: "Landing Sections & Audit Logs", short: "Sections & Audit" },
   { key: "maintenance_mode", label: "Maintenance Mode", short: "Maintenance" },

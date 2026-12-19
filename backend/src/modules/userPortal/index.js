@@ -9,6 +9,7 @@ import {
 import { AppError, readJsonBody, sendOk } from '../../core/http.js';
 import { rateLimit, requireAuth, requireCsrf, requireRole } from '../../core/middleware.js';
 import { generateQrDataUri } from '../../core/totpService.js';
+import { inspectPresentationFromUrl } from '../../core/pptPageCounter.js';
 import {
   ALLOWED_PPT_MIMES,
   MAX_PPT_BYTES,
@@ -758,6 +759,20 @@ async function handleSignUserUpload(req, res) {
   const fileSizeBytes = Number(body.fileSizeBytes ?? body.sizeBytes);
 
   if (purpose === 'ppt_submission') {
+    if (!fileName || !hasValidPptExtension(fileName)) {
+      throw new AppError(
+        'INVALID_FILE_TYPE',
+        'Only .pdf, .ppt, or .pptx presentation files are accepted.',
+        400
+      );
+    }
+    if (!Number.isInteger(fileSizeBytes) || fileSizeBytes <= 0 || fileSizeBytes > MAX_PPT_BYTES) {
+      throw new AppError(
+        'FILE_TOO_LARGE',
+        'PPT file size must be between 1 byte and 15 MB (15,728,640 bytes).',
+        400
+      );
+    }
     mimeType = resolvePptMimeType(fileName, mimeType);
   }
 
@@ -1178,6 +1193,7 @@ async function handleGetPpt(req, res) {
     fileName: r.original_filename,
     mimeType: r.mime_type,
     fileSizeBytes: r.file_size_bytes,
+    pageCount: r.declared_page_count,
     declaredPageCount: r.declared_page_count,
     submittedBy: r.submitted_by,
     submittedAt: r.submitted_at,
@@ -1201,7 +1217,6 @@ async function handleSubmitPpt(req, res) {
   const originalFilename = String(body.originalFilename || body.fileName || '').trim();
   const mimeType = resolvePptMimeType(originalFilename, body.mimeType);
   const fileSizeBytes = Number(body.fileSizeBytes);
-  const declaredPageCount = Number(body.declaredPageCount);
 
   if (!fileUrl || !isValidCloudinaryUrl(fileUrl)) {
     throw new AppError(
@@ -1231,13 +1246,15 @@ async function handleSubmitPpt(req, res) {
       400
     );
   }
-  if (!Number.isInteger(declaredPageCount) || declaredPageCount < 1 || declaredPageCount > MAX_PPT_PAGES) {
-    throw new AppError(
-      'INVALID_PAGE_COUNT',
-      `Declared page/slide count must be an integer between 1 and ${MAX_PPT_PAGES}.`,
-      400
-    );
-  }
+
+  // Verify actual file size, format signature, and slide/page count BEFORE opening DB transaction
+  const { pageCount: detectedPageCount, actualFileSizeBytes } = await inspectPresentationFromUrl({
+    fileUrl,
+    fileName: originalFilename,
+    mimeType,
+    maxBytes: MAX_PPT_BYTES,
+    maxPages: MAX_PPT_PAGES,
+  });
 
   const saved = await withTransaction(async (conn) => {
     const limits = await getSiteLimits(conn);
@@ -1300,8 +1317,8 @@ async function handleSubmitPpt(req, res) {
         fileAssetId,
         originalFilename,
         mimeType,
-        fileSizeBytes,
-        declaredPageCount,
+        actualFileSizeBytes,
+        detectedPageCount,
         req.user.id,
       ]
     );
@@ -1336,8 +1353,9 @@ async function handleSubmitPpt(req, res) {
       originalFilename,
       fileName: originalFilename,
       mimeType,
-      fileSizeBytes,
-      declaredPageCount,
+      fileSizeBytes: actualFileSizeBytes,
+      pageCount: detectedPageCount,
+      declaredPageCount: detectedPageCount,
       stageStatus: nextStage,
       submittedAt: pptRows[0].submitted_at,
       updatedAt: pptRows[0].updated_at,
