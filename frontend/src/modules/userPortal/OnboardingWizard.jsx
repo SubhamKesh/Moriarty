@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Upload, Users, Copy, Check, ExternalLink, CircleCheck } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
@@ -6,7 +6,18 @@ import Container from "@/components/ui/Container";
 import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { api } from "@/lib/apiClient";
 import { uploadImageWebP } from "@/lib/cloudinaryUpload";
-import { validateOptionalSocial, validateRequired, validateTeamCode } from "@/lib/validation";
+import SuggestionInput from "@/components/ui/SuggestionInput";
+import {
+  fetchRemoteColleges,
+  filterCollegeSuggestions,
+  filterDepartmentSuggestions,
+} from "@/data/onboardingSuggestions";
+import {
+  validateOptionalSocial,
+  validateRequired,
+  validateTeamCode,
+  validateYearOfStudy,
+} from "@/lib/validation";
 import { useAuth } from "@/context/AuthContext";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
@@ -56,6 +67,53 @@ export default function OnboardingWizard() {
   const [lookupLoading, setLookupLoading] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [remoteColleges, setRemoteColleges] = useState([]);
+  const [collegeLoading, setCollegeLoading] = useState(false);
+
+  const localColleges = useMemo(
+    () => filterCollegeSuggestions(form.college, 8),
+    [form.college]
+  );
+
+  const collegeSuggestions = useMemo(() => {
+    const seen = new Set(localColleges.map((c) => c.toLowerCase()));
+    const merged = [...localColleges];
+    for (const c of remoteColleges) {
+      if (!seen.has(c.toLowerCase())) {
+        seen.add(c.toLowerCase());
+        merged.push(c);
+      }
+      if (merged.length >= 8) break;
+    }
+    return merged;
+  }, [localColleges, remoteColleges]);
+
+  const departmentSuggestions = useMemo(
+    () => filterDepartmentSuggestions(form.department, 8),
+    [form.department]
+  );
+
+  useEffect(() => {
+    const q = form.college.trim();
+    if (q.length < 3 || localColleges.length >= 3) {
+      setRemoteColleges([]);
+      setCollegeLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setCollegeLoading(true);
+      const results = await fetchRemoteColleges(q, controller.signal);
+      if (!controller.signal.aborted) {
+        setRemoteColleges(results);
+        setCollegeLoading(false);
+      }
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [form.college, localColleges.length]);
 
   useEffect(() => {
     try {
@@ -83,6 +141,7 @@ export default function OnboardingWizard() {
     if (targetStep === 1) {
       next.fullName = validateRequired(form.fullName, "Full name", 2);
       next.college = validateRequired(form.college, "College / University", 2);
+      next.yearOfStudy = validateYearOfStudy(form.yearOfStudy);
     }
     if (targetStep === 2) {
       if (form.teamMode === "CREATE" && !form.joinedTeam) {
@@ -307,32 +366,41 @@ export default function OnboardingWizard() {
                   </div>
                   <div>
                     <label className="mb-1 block text-xs uppercase text-muted">College / University *</label>
-                    <input
-                      type="text"
+                    <SuggestionInput
                       value={form.college}
-                      onChange={(e) => update("college", e.target.value)}
-                      className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.college))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:outline-none`}
+                      onChange={(val) => update("college", val)}
+                      suggestions={collegeSuggestions}
+                      loading={collegeLoading}
+                      placeholder="Type your college name..."
+                      hasError={Boolean(errors.college)}
                     />
                     <FieldError message={errors.college} />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs uppercase text-muted">Department</label>
-                    <input
-                      type="text"
+                    <SuggestionInput
                       value={form.department}
-                      onChange={(e) => update("department", e.target.value)}
-                      className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
+                      onChange={(val) => update("department", val)}
+                      suggestions={departmentSuggestions}
+                      placeholder="e.g., B.Tech CSE, M.Sc CS"
+                      hasError={Boolean(errors.department)}
                     />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs uppercase text-muted">Year of Study</label>
                     <input
                       type="text"
+                      inputMode="numeric"
                       value={form.yearOfStudy}
-                      onChange={(e) => update("yearOfStudy", e.target.value)}
-                      placeholder="e.g., 2nd Year"
-                      className="w-full rounded-sm border border-chalk/20 bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none"
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        update("yearOfStudy", val);
+                        setErrors((prev) => ({ ...prev, yearOfStudy: validateYearOfStudy(val) }));
+                      }}
+                      placeholder="e.g., 2"
+                      className={`w-full rounded-sm border ${inputBorderClass(Boolean(errors.yearOfStudy))} bg-ink px-3.5 py-2.5 text-sm text-chalk focus:border-tape focus:outline-none`}
                     />
+                    <FieldError message={errors.yearOfStudy} />
                   </div>
                 </div>
 

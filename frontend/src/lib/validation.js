@@ -74,3 +74,10 @@ export function validatePositiveScore(value) {
   if (Number.isNaN(num) || num <= 0) return "Score must be a positive number greater than 0.";
   return "";
 }
+
+export function validateYearOfStudy(value) {
+  const v = String(value ?? "").trim();
+  if (!v) return "";
+  if (!/^[1-5]$/.test(v)) return "Year of study must be between 1 and 5.";
+  return "";
+}
