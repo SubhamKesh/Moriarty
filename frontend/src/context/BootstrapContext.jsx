@@ -32,6 +32,7 @@ const DEFAULT_BOOTSTRAP = {
     brochurePdfUrl: "",
     sopPdfUrl: "",
     whatsappChannelUrl: "",
+    discordServerUrl: "https://discord.gg/xpfjXZRpn",
     prizeDisplayMode: "SINGLE_SUMMARY",
     prizeSummaryText: "₹1 Lakh+",
     prizeSummarySubtitle: "Total Prize Pool across Hardware & Software Tracks",
@@ -44,7 +45,7 @@ const DEFAULT_BOOTSTRAP = {
     developers: [
       { name: "Moriarty Web Team", role: "Frontend & Backend Engineering" },
     ],
-    hardwareFee: 100,
+    hardwareFee: 99,
     softwareFee: 49,
   },
   maintenance: {

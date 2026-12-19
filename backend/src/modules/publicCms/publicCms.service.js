@@ -64,7 +64,7 @@ export async function getPublicBootstrap() {
     ),
     query(
       `SELECT name, tagline, start_date, venue, about_text,
-              brochure_pdf_url, sop_pdf_url, whatsapp_channel_url,
+              brochure_pdf_url, sop_pdf_url, whatsapp_channel_url, discord_server_url,
               registration_open, registration_deadline,
               ppt_submission_open, ppt_submission_deadline,
               min_team_size, max_team_size, contact_email,
@@ -142,6 +142,7 @@ export async function getPublicBootstrap() {
         brochurePdfUrl: rawSettings.brochure_pdf_url,
         sopPdfUrl: rawSettings.sop_pdf_url,
         whatsappChannelUrl: rawSettings.whatsapp_channel_url,
+        discordServerUrl: rawSettings.discord_server_url,
         registrationOpen: Boolean(rawSettings.registration_open),
         registrationDeadline: rawSettings.registration_deadline,
         pptSubmissionOpen: Boolean(rawSettings.ppt_submission_open),

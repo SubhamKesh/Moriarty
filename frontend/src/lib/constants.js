@@ -13,12 +13,12 @@ export const ROLE_DASHBOARD_ROUTES = {
 };
 
 export const TRACKS = [
-  { id: "HARDWARE", label: "Hardware", defaultFee: 100 },
+  { id: "HARDWARE", label: "Hardware", defaultFee: 99 },
   { id: "SOFTWARE", label: "Software", defaultFee: 49 },
 ];
 
 export const DEFAULT_FEES = {
-  HARDWARE: 100,
+  HARDWARE: 99,
   SOFTWARE: 49,
 };
 

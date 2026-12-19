@@ -24,6 +24,7 @@ export async function handleGetSiteSettings(req, res) {
     brochurePdfUrl: r.brochure_pdf_url,
     sopPdfUrl: r.sop_pdf_url,
     whatsappChannelUrl: r.whatsapp_channel_url,
+    discordServerUrl: r.discord_server_url,
     registrationOpen: Boolean(r.registration_open),
     registrationDeadline: r.registration_deadline,
     pptSubmissionOpen: Boolean(r.ppt_submission_open),
@@ -58,6 +59,7 @@ export async function handleUpdateSiteSettings(req, res) {
   const brochurePdfUrl = assertOptionalCloudinaryUrl(body.brochurePdfUrl, 'brochurePdfUrl');
   const sopPdfUrl = assertOptionalCloudinaryUrl(body.sopPdfUrl, 'sopPdfUrl');
   const whatsappChannelUrl = assertOptionalHttpUrl(body.whatsappChannelUrl, 'whatsappChannelUrl');
+  const discordServerUrl = assertOptionalHttpUrl(body.discordServerUrl, 'discordServerUrl');
 
   const updated = await withTransaction(async (conn) => {
     const [existingRows] = await conn.execute(`SELECT * FROM site_settings WHERE id = 1 FOR UPDATE`);
@@ -77,6 +79,7 @@ export async function handleUpdateSiteSettings(req, res) {
       brochure_pdf_url: body.brochurePdfUrl !== undefined ? brochurePdfUrl : before.brochure_pdf_url,
       sop_pdf_url: body.sopPdfUrl !== undefined ? sopPdfUrl : before.sop_pdf_url,
       whatsapp_channel_url: body.whatsappChannelUrl !== undefined ? whatsappChannelUrl : before.whatsapp_channel_url,
+      discord_server_url: body.discordServerUrl !== undefined ? discordServerUrl : before.discord_server_url,
       registration_open: body.registrationOpen !== undefined ? (body.registrationOpen ? 1 : 0) : before.registration_open,
       registration_deadline: body.registrationDeadline !== undefined ? body.registrationDeadline : before.registration_deadline,
       ppt_submission_open: body.pptSubmissionOpen !== undefined ? (body.pptSubmissionOpen ? 1 : 0) : before.ppt_submission_open,
@@ -97,7 +100,7 @@ export async function handleUpdateSiteSettings(req, res) {
     await conn.execute(
       `UPDATE site_settings
        SET name = ?, tagline = ?, start_date = ?, venue = ?, about_text = ?,
-           brochure_pdf_url = ?, sop_pdf_url = ?, whatsapp_channel_url = ?,
+           brochure_pdf_url = ?, sop_pdf_url = ?, whatsapp_channel_url = ?, discord_server_url = ?,
            registration_open = ?, registration_deadline = ?,
            ppt_submission_open = ?, ppt_submission_deadline = ?,
            min_team_size = ?, max_team_size = ?, contact_email = ?,
@@ -107,7 +110,7 @@ export async function handleUpdateSiteSettings(req, res) {
        WHERE id = 1`,
       [
         next.name, next.tagline, next.start_date, next.venue, next.about_text,
-        next.brochure_pdf_url, next.sop_pdf_url, next.whatsapp_channel_url,
+        next.brochure_pdf_url, next.sop_pdf_url, next.whatsapp_channel_url, next.discord_server_url,
         next.registration_open, next.registration_deadline,
         next.ppt_submission_open, next.ppt_submission_deadline,
         next.min_team_size, next.max_team_size, next.contact_email,

@@ -329,7 +329,7 @@ export default function UserProfilesPanel() {
                     <thead className="border-b border-chalk/10 bg-ink/40 font-display uppercase text-muted">
                       <tr>
                         <th className="px-4 py-2.5">Participant</th>
-                        <th className="px-4 py-2.5">College & Phone</th>
+                        <th className="px-4 py-2.5">College</th>
                         <th className="px-4 py-2.5">WhatsApp</th>
                         {groupBy !== "TEAM" && <th className="px-4 py-2.5">Team & Payment</th>}
                         <th className="px-4 py-2.5 text-right">Profile</th>
@@ -358,7 +358,6 @@ export default function UserProfilesPanel() {
                           </td>
                           <td className="px-4 py-3">
                             <p className="text-chalk/85">{u.college || "—"}</p>
-                            <p className="text-muted">{u.phone || "No phone"}</p>
                           </td>
                           <td className="px-4 py-3">{u.whatsappJoined ? "Joined" : "No"}</td>
                           {groupBy !== "TEAM" && (
@@ -437,7 +436,7 @@ export default function UserProfilesPanel() {
                   </div>
                   <p className="text-xs text-muted">{activeUser.email}</p>
                   <p className="text-xs text-muted">
-                    {activeUser.phone || "No phone"} · {activeUser.college || activeUser.collegeName || "No college"}
+                    {activeUser.college || activeUser.collegeName || "No college"}
                   </p>
                 </div>
               </div>
