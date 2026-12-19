@@ -36,6 +36,12 @@ import {
   handleGetMaintenance,
   handleUpdateMaintenance,
 } from './superAdmin.maintenance.js';
+import {
+  handleDownloadLeaderboardTemplate,
+  handleGetRoundProgression,
+  handleImportLeaderboardCsv,
+  handleUpdateRoundProgression,
+} from './superAdmin.rounds.js';
 
 const sa = requireRole('SUPER_ADMIN');
 
@@ -79,4 +85,10 @@ export function registerSuperAdminModule(router) {
   router.get('/api/v1/superadmin/audit-logs', requireAuth, sa, handleListAuditLogs);
   router.get('/api/v1/superadmin/maintenance', requireAuth, sa, handleGetMaintenance);
   router.put('/api/v1/superadmin/maintenance', requireAuth, requireCsrf, sa, handleUpdateMaintenance);
+
+  // 6. Round Progression Content (Steps 4-6) & Final Leaderboard CSV Import/Export
+  router.get('/api/v1/superadmin/round-progression', requireAuth, sa, handleGetRoundProgression);
+  router.put('/api/v1/superadmin/round-progression', requireAuth, requireCsrf, sa, handleUpdateRoundProgression);
+  router.get('/api/v1/superadmin/leaderboard/template', requireAuth, sa, handleDownloadLeaderboardTemplate);
+  router.post('/api/v1/superadmin/leaderboard/import', requireAuth, requireCsrf, sa, handleImportLeaderboardCsv);
 }

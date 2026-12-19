@@ -19,6 +19,7 @@ import {
   buildUserPortalPayload,
   generateTeamCode,
   getPaymentSettings,
+  getUserRoundStagePayload,
   getSiteLimits,
   hasValidPptExtension,
   markMediaAttached,
@@ -1415,6 +1416,12 @@ export function registerUserPortalModule(router) {
   router.get('/api/v1/payments/checkout-info', ...userGuards, createPaymentQrHandler({ leaderOnly: false }));
   router.post('/api/v1/user/payment', ...userMutateGuards, paymentLimiter, handleSubmitPayment);
   router.post('/api/v1/payments/submit', ...userMutateGuards, paymentLimiter, handleSubmitPayment);
+
+  // Round Progression (Steps 4, 5, 6) & Final Leaderboard
+  router.get('/api/v1/user/round-stage', ...userGuards, async (req, res) => {
+    const payload = await getUserRoundStagePayload(req.user.id);
+    sendOk(res, payload);
+  });
 
   // PPT Submission (contract + SubmitPptPage aliases)
   router.get('/api/v1/user/ppt', ...userGuards, handleGetPpt);

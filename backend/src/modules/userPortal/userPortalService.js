@@ -134,7 +134,7 @@ export async function getPaymentSettings(conn = null) {
     refundPolicyNote: null,
   };
 }
-// export add buildUpiPaymentUri 
+
 // Build an NPCI-compliant UPI payment URI with locked payable amount.
 export function buildUpiPaymentUri({ upiId, payeeName, amountInr, teamCode }) {
   const pa = encodeURIComponent(upiId.trim());
@@ -314,9 +314,25 @@ export async function buildUserPortalPayload(userId) {
   const fixedAmountInr =
     t.amount_expected_inr ?? matchedQr?.fixed_amount_inr ?? feePerPerson * memberCount;
 
-  // Map DB stage_status to frontend stepper compatibility as well
-  const frontendStage =
-    t.stage_status === 'SECOND_ROUND_NOT_SELECTED' ? 'NOT_SELECTED' : t.stage_status;
+  const roundSettings = await getRoundProgressionSettings();
+  let myFinalRank = null;
+  let myFinalScore = null;
+  if (roundSettings.finalResultsPublished) {
+    try {
+      const flRows = await query(
+        'SELECT final_rank, final_score FROM final_leaderboard WHERE team_id = ? LIMIT 1',
+        [t.id]
+      );
+      if (flRows.length) {
+        myFinalRank = Number(flRows[0].final_rank);
+        myFinalScore = Number(flRows[0].final_score);
+      }
+    } catch {
+      // ignore if table not yet migrated
+    }
+  }
+
+  const frontendStage = t.stage_status;
 
   const teamPayload = {
     id: t.id,
@@ -342,6 +358,9 @@ export async function buildUserPortalPayload(userId) {
     pptSubmitted: Boolean(pptSubmission),
     pptSubmission,
     members,
+    finalResultsPublished: roundSettings.finalResultsPublished,
+    myFinalRank,
+    myFinalScore,
   };
 
   return {
@@ -351,5 +370,213 @@ export async function buildUserPortalPayload(userId) {
     paymentStatus: t.payment_status,
     fixedAmountInr,
     pptSubmission,
+  };
+}
+
+/**
+ * Fetch round_progression_settings singleton (Steps 4, 5, 6 editable content & messages).
+ * Falls back cleanly to defaults if migration 010 has not been applied yet.
+ */
+export async function getRoundProgressionSettings(conn = null) {
+  const defaults = {
+    round2SelectedMessage:
+      'Congratulations, Detectives! You have cleared Round 1 and are selected for Round 2 (Online Evaluation). Join your track evaluation session using the link below and review the demo briefing.',
+    round2EvalLinkLabel: 'Join Online Evaluation',
+    round2HardwareEvalLinkUrl: null,
+    round2SoftwareEvalLinkUrl: null,
+    round2DemoVideoTitle: 'Round 2 Evaluation Demo & Briefing',
+    round2DemoVideoUrl: null,
+    round2NotSelectedMessage:
+      'Thank you for competing in Round 1 of MORIARTY 2027. Your team was not shortlisted for Round 2 this time. Better luck next time!',
+    offlineSelectedMessage:
+      'You have officially qualified for the Offline Round at GCETTB! Pack your gear, plan your route using the directions below, and get ready for the Grand Finale.',
+    offlineNotSelectedMessage:
+      'Thank you for participating in Round 2 Online Evaluation. Your team was not selected for the Offline Round this season. Better luck next time!',
+    finalResultsPublished: false,
+    finalRank1CongratsTitle: '1st Place Champion — MORIARTY 2027!',
+    finalRank1CongratsMessage:
+      'Unbelievable detective work! Your team solved the grand case and claimed 1st Place in your track at MORIARTY 2027.',
+    finalRank2CongratsTitle: '2nd Place Runner-Up — MORIARTY 2027!',
+    finalRank2CongratsMessage:
+      'Brilliant execution! Your team secured 2nd Place on the podium in your track at MORIARTY 2027.',
+    finalRank3CongratsTitle: '3rd Place Podium Finisher — MORIARTY 2027!',
+    finalRank3CongratsMessage:
+      'Outstanding effort! Your team earned 3rd Place on the podium in your track at MORIARTY 2027.',
+    finalNotSelectedMessage:
+      'Thank you for competing in MORIARTY 2027! Check your track leaderboard below—and better luck next time!',
+    version: 1,
+    updatedAt: null,
+  };
+
+  try {
+    const sql = 'SELECT * FROM round_progression_settings WHERE id = 1 LIMIT 1';
+    const rows = conn ? (await conn.execute(sql))[0] : await query(sql);
+    if (!rows.length) return defaults;
+    const r = rows[0];
+    return {
+      round2SelectedMessage: r.round2_selected_message,
+      round2EvalLinkLabel: r.round2_eval_link_label || defaults.round2EvalLinkLabel,
+      round2HardwareEvalLinkUrl: r.round2_hardware_eval_link_url || null,
+      round2SoftwareEvalLinkUrl: r.round2_software_eval_link_url || null,
+      round2DemoVideoTitle: r.round2_demo_video_title || defaults.round2DemoVideoTitle,
+      round2DemoVideoUrl: r.round2_demo_video_url || null,
+      round2NotSelectedMessage: r.round2_not_selected_message,
+      offlineSelectedMessage: r.offline_selected_message,
+      offlineNotSelectedMessage: r.offline_not_selected_message,
+      finalResultsPublished: Boolean(r.final_results_published),
+      finalRank1CongratsTitle: r.final_rank1_congrats_title || defaults.finalRank1CongratsTitle,
+      finalRank1CongratsMessage: r.final_rank1_congrats_message || defaults.finalRank1CongratsMessage,
+      finalRank2CongratsTitle: r.final_rank2_congrats_title || defaults.finalRank2CongratsTitle,
+      finalRank2CongratsMessage: r.final_rank2_congrats_message || defaults.finalRank2CongratsMessage,
+      finalRank3CongratsTitle: r.final_rank3_congrats_title || defaults.finalRank3CongratsTitle,
+      finalRank3CongratsMessage: r.final_rank3_congrats_message || defaults.finalRank3CongratsMessage,
+      finalNotSelectedMessage: r.final_not_selected_message,
+      version: Number(r.version || 1),
+      updatedAt: r.updated_at || null,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+/**
+ * Build the Step 4, Step 5, and Step 6 payload for the authenticated participant's team.
+ * - Scopes Round 2 evaluation link strictly to the team's own track (HARDWARE vs SOFTWARE) and only if Round 1 was cleared.
+ * - Scopes Step 6 Top 20 leaderboard strictly to the team's own track.
+ */
+export async function getUserRoundStagePayload(userId) {
+  const settings = await getRoundProgressionSettings();
+  const userRows = await query('SELECT team_id FROM users WHERE id = ? LIMIT 1', [userId]);
+  const teamId = userRows[0]?.team_id || null;
+
+  let team = null;
+  if (teamId) {
+    const tRows = await query(
+      'SELECT id, team_code, team_name, track, stage_status FROM teams WHERE id = ? LIMIT 1',
+      [teamId]
+    );
+    if (tRows.length) {
+      team = {
+        id: tRows[0].id,
+        code: tRows[0].team_code,
+        name: tRows[0].team_name,
+        track: tRows[0].track,
+        stageStatus: tRows[0].stage_status,
+      };
+    }
+  }
+
+  const stage = team?.stageStatus || 'ONBOARDING';
+  const clearedRound1 =
+    stage === 'SECOND_ROUND_SELECTED' ||
+    stage === 'OFFLINE_ROUND_SELECTED' ||
+    stage === 'OFFLINE_ROUND_NOT_SELECTED';
+  const clearedRound2 = stage === 'OFFLINE_ROUND_SELECTED';
+
+  const trackEvalLinkUrl =
+    team?.track === 'HARDWARE'
+      ? settings.round2HardwareEvalLinkUrl
+      : team?.track === 'SOFTWARE'
+        ? settings.round2SoftwareEvalLinkUrl
+        : null;
+
+  let top20 = [];
+  let myEntry = null;
+
+  if (settings.finalResultsPublished && team?.track) {
+    try {
+      const lbRows = await query(
+        `SELECT fl.team_id, fl.track, fl.final_rank, fl.final_score, fl.remarks,
+                t.team_code, t.team_name
+         FROM final_leaderboard fl
+         INNER JOIN teams t ON t.id = fl.team_id
+         WHERE fl.track = ?
+         ORDER BY fl.final_rank ASC, fl.final_score DESC, t.id ASC
+         LIMIT 20`,
+        [team.track]
+      );
+      top20 = lbRows.map((r) => ({
+        teamId: r.team_id,
+        teamCode: r.team_code,
+        teamName: r.team_name,
+        track: r.track,
+        rank: Number(r.final_rank),
+        score: Number(r.final_score),
+        remarks: r.remarks || null,
+        isMyTeam: Number(r.team_id) === Number(team.id),
+      }));
+
+      const myRows = await query(
+        `SELECT fl.final_rank, fl.final_score, fl.remarks
+         FROM final_leaderboard fl
+         WHERE fl.team_id = ? AND fl.track = ?
+         LIMIT 1`,
+        [team.id, team.track]
+      );
+      if (myRows.length) {
+        myEntry = {
+          teamId: team.id,
+          teamCode: team.code,
+          teamName: team.name,
+          track: team.track,
+          rank: Number(myRows[0].final_rank),
+          score: Number(myRows[0].final_score),
+          remarks: myRows[0].remarks || null,
+        };
+      }
+    } catch {
+      // Table not migrated yet
+    }
+  }
+
+  let podiumTitle = null;
+  let podiumMessage = null;
+  if (myEntry?.rank === 1) {
+    podiumTitle = settings.finalRank1CongratsTitle;
+    podiumMessage = settings.finalRank1CongratsMessage;
+  } else if (myEntry?.rank === 2) {
+    podiumTitle = settings.finalRank2CongratsTitle;
+    podiumMessage = settings.finalRank2CongratsMessage;
+  } else if (myEntry?.rank === 3) {
+    podiumTitle = settings.finalRank3CongratsTitle;
+    podiumMessage = settings.finalRank3CongratsMessage;
+  }
+
+  return {
+    team,
+    stageStatus: stage,
+    step4: {
+      status: clearedRound1
+        ? 'SELECTED'
+        : stage === 'SECOND_ROUND_NOT_SELECTED'
+          ? 'NOT_SELECTED'
+          : 'PENDING',
+      track: team?.track || null,
+      selectedMessage: clearedRound1 ? settings.round2SelectedMessage : null,
+      evalLinkLabel: clearedRound1 ? settings.round2EvalLinkLabel : null,
+      evalLinkUrl: clearedRound1 ? trackEvalLinkUrl : null,
+      demoVideoTitle: clearedRound1 ? settings.round2DemoVideoTitle : null,
+      demoVideoUrl: clearedRound1 ? settings.round2DemoVideoUrl : null,
+      notSelectedMessage: settings.round2NotSelectedMessage,
+    },
+    step5: {
+      status: clearedRound2
+        ? 'SELECTED'
+        : stage === 'OFFLINE_ROUND_NOT_SELECTED' || stage === 'SECOND_ROUND_NOT_SELECTED'
+          ? 'NOT_SELECTED'
+          : 'PENDING',
+      selectedMessage: clearedRound2 ? settings.offlineSelectedMessage : null,
+      notSelectedMessage: settings.offlineNotSelectedMessage,
+    },
+    step6: {
+      published: settings.finalResultsPublished,
+      track: team?.track || null,
+      isTopThree: Boolean(myEntry && myEntry.rank >= 1 && myEntry.rank <= 3),
+      myEntry,
+      top20,
+      podiumTitle,
+      podiumMessage,
+      notSelectedMessage: settings.finalNotSelectedMessage,
+    },
   };
 }
