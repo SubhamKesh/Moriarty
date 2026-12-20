@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, Upload, Save, Trophy, Video, MapPin, CheckCircle2, Mail } from "lucide-react";
+import { Download, Upload, Save, Trophy, Video, MapPin, CheckCircle2, Mail, Trash2 } from "lucide-react";
 import { api, buildUrl } from "@/lib/apiClient";
+import Modal from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
+import RichContentEditor from "@/components/ui/RichContentEditor";
 
 const EMPTY_SETTINGS = {
   round2SelectedMessage: "",
@@ -29,6 +31,7 @@ export default function RoundResultsControlPanel() {
   const [tab, setTab] = useState("step4"); // step4 | step5 | step6
   const [lbTrackTab, setLbTrackTab] = useState("SOFTWARE"); // SOFTWARE | HARDWARE
   const [settings, setSettings] = useState(EMPTY_SETTINGS);
+  const [savedSnapshot, setSavedSnapshot] = useState(JSON.stringify(EMPTY_SETTINGS));
   const [leaderboard, setLeaderboard] = useState([]);
   const [roundTeams, setRoundTeams] = useState([]);
   const [selectedTeamIds, setSelectedTeamIds] = useState([]);
@@ -37,19 +40,23 @@ export default function RoundResultsControlPanel() {
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [advancing, setAdvancing] = useState(false);
+  const [deleteLbTarget, setDeleteLbTarget] = useState(null); // null | { mode: "single", entry } | { mode: "all" }
+  const [deletingLb, setDeletingLb] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get("/superadmin/round-progression");
       if (res?.settings) {
-        setSettings({
+        const hydrated = {
           ...EMPTY_SETTINGS,
           ...res.settings,
           round2HardwareEvalLinkUrl: res.settings.round2HardwareEvalLinkUrl || "",
           round2SoftwareEvalLinkUrl: res.settings.round2SoftwareEvalLinkUrl || "",
           round2DemoVideoUrl: res.settings.round2DemoVideoUrl || "",
-        });
+        };
+        setSettings(hydrated);
+        setSavedSnapshot(JSON.stringify(hydrated));
       }
       setLeaderboard(res?.leaderboard || []);
       setRoundTeams(res?.roundTeams || []);
@@ -136,6 +143,27 @@ export default function RoundResultsControlPanel() {
     }
   };
 
+  const confirmDeleteLeaderboard = async () => {
+    if (!deleteLbTarget || deletingLb) return;
+    setDeletingLb(true);
+    try {
+      if (deleteLbTarget.mode === "all") {
+        await api.delete("/superadmin/leaderboard");
+        toast.success("Final leaderboard cleared from database.");
+      } else {
+        const entry = deleteLbTarget.entry;
+        await api.delete(`/superadmin/leaderboard/${entry.teamId}`);
+        toast.success(`Removed ${entry.teamName} from final leaderboard.`);
+      }
+      setDeleteLbTarget(null);
+      await load();
+    } catch (err) {
+      toast.error(err.message || "Could not delete leaderboard entry.");
+    } finally {
+      setDeletingLb(false);
+    }
+  };
+
   const toggleTeam = (id) => {
     setSelectedTeamIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -143,6 +171,7 @@ export default function RoundResultsControlPanel() {
   };
 
   const filteredLeaderboard = leaderboard.filter((r) => r.track === lbTrackTab);
+  const hasUnsavedChanges = !loading && JSON.stringify(settings) !== savedSnapshot;
 
   return (
     <div className="space-y-6">
@@ -159,14 +188,22 @@ export default function RoundResultsControlPanel() {
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={saving || loading}
-          onClick={(e) => handleSaveSettings(e)}
-          className={buttonClasses("primary", "gap-2 text-xs disabled:opacity-60")}
-        >
-          <Save className="size-4" /> {saving ? "Saving..." : "Save All Changes"}
-        </button>
+        <div className="flex items-center gap-3">
+          {hasUnsavedChanges && (
+            <span className="inline-flex items-center gap-1.5 rounded-sm border border-amber-500/50 bg-amber-950/40 px-2.5 py-1 font-display text-[11px] uppercase text-tape">
+              <span className="size-1.5 rounded-full bg-tape animate-pulse" />
+              Unsaved changes
+            </span>
+          )}
+          <button
+            type="button"
+            disabled={saving || loading}
+            onClick={(e) => handleSaveSettings(e)}
+            className={buttonClasses("primary", "gap-2 text-xs disabled:opacity-60")}
+          >
+            <Save className="size-4" /> {saving ? "Saving..." : "Save All Changes"}
+          </button>
+        </div>
       </div>
 
       {/* Sub-navigation Tabs */}
@@ -204,11 +241,13 @@ export default function RoundResultsControlPanel() {
             <label className="mb-1.5 block font-display text-xs uppercase text-tape">
               Selected Team Congratulations Text Box
             </label>
-            <textarea
-              rows={4}
+            <RichContentEditor
               value={settings.round2SelectedMessage}
-              onChange={(e) => setSettings({ ...settings, round2SelectedMessage: e.target.value })}
-              className="w-full rounded-sm border border-chalk/20 bg-ink p-3 text-sm text-chalk focus:border-tape focus:outline-none"
+              onChange={(val) => setSettings((prev) => ({ ...prev, round2SelectedMessage: val }))}
+              placeholder="Write congratulations message or toggle Raw HTML..."
+              minHeight={100}
+              defaultPreview
+              previewTitle="Live Round 2 Selected Preview"
             />
           </div>
 
@@ -285,11 +324,12 @@ export default function RoundResultsControlPanel() {
             <label className="mb-1.5 block font-display text-xs uppercase text-evidence-glow">
               Step 4 Not-Selected ("Better Luck Next Time") Message
             </label>
-            <textarea
-              rows={3}
+            <RichContentEditor
               value={settings.round2NotSelectedMessage}
-              onChange={(e) => setSettings({ ...settings, round2NotSelectedMessage: e.target.value })}
-              className="w-full rounded-sm border border-evidence/35 bg-ink p-3 text-sm text-chalk focus:border-evidence focus:outline-none"
+              onChange={(val) => setSettings((prev) => ({ ...prev, round2NotSelectedMessage: val }))}
+              placeholder="Write not-selected announcement or toggle Raw HTML..."
+              minHeight={90}
+              defaultPreview={false}
             />
           </div>
         </form>
@@ -302,11 +342,12 @@ export default function RoundResultsControlPanel() {
               <label className="mb-1.5 block font-display text-xs uppercase text-tape">
                 Offline Round Selection Message (Shown Below "Congratulations!")
               </label>
-              <textarea
-                rows={4}
+              <RichContentEditor
                 value={settings.offlineSelectedMessage}
-                onChange={(e) => setSettings({ ...settings, offlineSelectedMessage: e.target.value })}
-                className="w-full rounded-sm border border-chalk/20 bg-ink p-3 text-sm text-chalk focus:border-tape focus:outline-none"
+                onChange={(val) => setSettings((prev) => ({ ...prev, offlineSelectedMessage: val }))}
+                placeholder="Write offline round selection message or toggle Raw HTML..."
+                minHeight={100}
+                defaultPreview={false}
               />
               <p className="mt-1 text-[11px] text-muted">
                 Selected teams automatically see the confetti screen plus a "How to Reach College" button redirecting to /#how-to-reach.
@@ -317,11 +358,12 @@ export default function RoundResultsControlPanel() {
               <label className="mb-1.5 block font-display text-xs uppercase text-evidence-glow">
                 Step 5 Not-Selected ("Better Luck Next Time") Message
               </label>
-              <textarea
-                rows={3}
+              <RichContentEditor
                 value={settings.offlineNotSelectedMessage}
-                onChange={(e) => setSettings({ ...settings, offlineNotSelectedMessage: e.target.value })}
-                className="w-full rounded-sm border border-evidence/35 bg-ink p-3 text-sm text-chalk focus:border-evidence focus:outline-none"
+                onChange={(val) => setSettings((prev) => ({ ...prev, offlineNotSelectedMessage: val }))}
+                placeholder="Write offline not-selected message or toggle Raw HTML..."
+                minHeight={90}
+                defaultPreview={false}
               />
             </div>
           </form>
@@ -442,13 +484,12 @@ export default function RoundResultsControlPanel() {
                 placeholder="1st Place Headline"
                 className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk focus:border-tape focus:outline-none"
               />
-              <textarea
-                rows={3}
+              <RichContentEditor
                 value={settings.finalRank1CongratsMessage}
-                onChange={(e) =>
-                  setSettings({ ...settings, finalRank1CongratsMessage: e.target.value })
-                }
-                className="w-full rounded-sm border border-chalk/20 bg-ink p-3 text-sm text-chalk focus:border-tape focus:outline-none"
+                onChange={(val) => setSettings((prev) => ({ ...prev, finalRank1CongratsMessage: val }))}
+                placeholder="1st place announcement..."
+                minHeight={85}
+                defaultPreview={false}
               />
             </div>
 
@@ -464,13 +505,12 @@ export default function RoundResultsControlPanel() {
                 placeholder="2nd Place Headline"
                 className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk focus:border-tape focus:outline-none"
               />
-              <textarea
-                rows={3}
+              <RichContentEditor
                 value={settings.finalRank2CongratsMessage}
-                onChange={(e) =>
-                  setSettings({ ...settings, finalRank2CongratsMessage: e.target.value })
-                }
-                className="w-full rounded-sm border border-chalk/20 bg-ink p-3 text-sm text-chalk focus:border-tape focus:outline-none"
+                onChange={(val) => setSettings((prev) => ({ ...prev, finalRank2CongratsMessage: val }))}
+                placeholder="2nd place announcement..."
+                minHeight={85}
+                defaultPreview={false}
               />
             </div>
 
@@ -486,13 +526,12 @@ export default function RoundResultsControlPanel() {
                 placeholder="3rd Place Headline"
                 className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk focus:border-tape focus:outline-none"
               />
-              <textarea
-                rows={3}
+              <RichContentEditor
                 value={settings.finalRank3CongratsMessage}
-                onChange={(e) =>
-                  setSettings({ ...settings, finalRank3CongratsMessage: e.target.value })
-                }
-                className="w-full rounded-sm border border-chalk/20 bg-ink p-3 text-sm text-chalk focus:border-tape focus:outline-none"
+                onChange={(val) => setSettings((prev) => ({ ...prev, finalRank3CongratsMessage: val }))}
+                placeholder="3rd place announcement..."
+                minHeight={85}
+                defaultPreview={false}
               />
             </div>
 
@@ -501,11 +540,12 @@ export default function RoundResultsControlPanel() {
               <label className="mb-1.5 block font-display text-xs uppercase text-evidence-glow">
                 Step 6 Non-Podium / Better-Luck-Next-Time Message
               </label>
-              <textarea
-                rows={3}
+              <RichContentEditor
                 value={settings.finalNotSelectedMessage}
-                onChange={(e) => setSettings({ ...settings, finalNotSelectedMessage: e.target.value })}
-                className="w-full rounded-sm border border-evidence/35 bg-ink p-3 text-sm text-chalk focus:border-evidence focus:outline-none"
+                onChange={(val) => setSettings((prev) => ({ ...prev, finalNotSelectedMessage: val }))}
+                placeholder="Final non-podium message..."
+                minHeight={85}
+                defaultPreview={false}
               />
             </div>
 
@@ -553,6 +593,15 @@ export default function RoundResultsControlPanel() {
                     className="hidden"
                   />
                 </label>
+                {leaderboard.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteLbTarget({ mode: "all" })}
+                    className="inline-flex items-center gap-1.5 rounded-sm border border-evidence/50 bg-evidence/10 px-3 py-2 font-display text-xs text-evidence-glow transition hover:border-evidence hover:bg-evidence/20"
+                  >
+                    <Trash2 className="size-3.5" /> Clear Leaderboard
+                  </button>
+                )}
               </div>
             </div>
 
@@ -583,7 +632,8 @@ export default function RoundResultsControlPanel() {
                         <th className="py-2 pr-3">Team Code</th>
                         <th className="py-2 pr-3">Team Name</th>
                         <th className="py-2 pr-3 text-right">Final Score</th>
-                        <th className="py-2">Remarks</th>
+                        <th className="py-2 pr-3">Remarks</th>
+                        <th className="py-2 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-chalk/10">
@@ -598,7 +648,17 @@ export default function RoundResultsControlPanel() {
                           <td className="py-2 pr-3 font-display text-muted">{r.teamCode}</td>
                           <td className="py-2 pr-3 font-medium text-chalk">{r.teamName}</td>
                           <td className="py-2 pr-3 text-right font-display text-chalk">{r.finalScore}</td>
-                          <td className="py-2 text-muted">{r.remarks || "—"}</td>
+                          <td className="py-2 pr-3 text-muted">{r.remarks || "—"}</td>
+                          <td className="py-2 text-right">
+                            <button
+                              type="button"
+                              title="Delete entry from final leaderboard"
+                              onClick={() => setDeleteLbTarget({ mode: "single", entry: r })}
+                              className="inline-flex items-center gap-1 rounded-sm border border-evidence/40 bg-evidence/10 px-2 py-1 text-[11px] text-evidence-glow transition hover:border-evidence hover:bg-evidence/20"
+                            >
+                              <Trash2 className="size-3" />
+                            </button>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -609,6 +669,45 @@ export default function RoundResultsControlPanel() {
           </div>
         </div>
       )}
+
+      <Modal
+        open={Boolean(deleteLbTarget)}
+        onClose={() => !deletingLb && setDeleteLbTarget(null)}
+        title={deleteLbTarget?.mode === "all" ? "Clear Final Leaderboard" : "Delete Leaderboard Entry"}
+      >
+        {deleteLbTarget && (
+          <div className="space-y-4 text-sm">
+            {deleteLbTarget.mode === "all" ? (
+              <p className="text-chalk/90">
+                Permanently delete all <strong className="text-chalk">{leaderboard.length}</strong> ranked team entries from the final leaderboard table?
+              </p>
+            ) : (
+              <p className="text-chalk/90">
+                Permanently remove <strong className="text-chalk">{deleteLbTarget.entry.teamName}</strong>{" "}
+                (<span className="font-mono text-xs text-tape">{deleteLbTarget.entry.teamCode}</span>) from the final leaderboard?
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingLb}
+                onClick={() => setDeleteLbTarget(null)}
+                className={buttonClasses("ghost", "text-xs disabled:opacity-50")}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingLb}
+                onClick={confirmDeleteLeaderboard}
+                className={buttonClasses("primary", "gap-1.5 text-xs disabled:opacity-50")}
+              >
+                <Trash2 className="size-3.5" /> {deletingLb ? "Deleting..." : "Delete Permanently"}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

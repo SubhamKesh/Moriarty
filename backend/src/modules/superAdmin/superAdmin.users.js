@@ -1,6 +1,6 @@
-import { query } from '../../core/db.js';
+import { query, withTransaction } from '../../core/db.js';
 import { AppError, sendOk } from '../../core/http.js';
-import { parseJsonField, parsePagination, parsePositiveInt } from '../adminCms/adminCms.helpers.js';
+import { logAdminAudit, parseJsonField, parsePagination, parsePositiveInt } from '../adminCms/adminCms.helpers.js';
 
 function mapUserRow(u) {
   return {
@@ -167,4 +167,126 @@ export async function handleGetUserDetail(req, res) {
     },
     team,
   });
+}
+
+export async function handleDeleteUser(req, res) {
+  const userId = parsePositiveInt(req.params.id, 'id');
+
+  const deletedMeta = await withTransaction(async (conn) => {
+    const [rows] = await conn.execute(
+      `SELECT id, email, full_name, team_id, is_leader FROM users WHERE id = ? AND role = 'USER' LIMIT 1 FOR UPDATE`,
+      [userId]
+    );
+    if (!rows.length) {
+      throw new AppError('NOT_FOUND', 'Participant not found.', 404);
+    }
+    const target = rows[0];
+
+    // Handle teams led by this user (fk_teams_leader is ON DELETE RESTRICT)
+    const [ledTeams] = await conn.execute(
+      `SELECT id, team_code, team_name FROM teams WHERE leader_user_id = ? FOR UPDATE`,
+      [userId]
+    );
+
+    const deletedTeams = [];
+    const reassignedTeams = [];
+
+    for (const team of ledTeams) {
+      const [otherMembers] = await conn.execute(
+        `SELECT id FROM users WHERE team_id = ? AND id <> ? ORDER BY id ASC`,
+        [team.id, userId]
+      );
+
+      if (otherMembers.length > 0) {
+        const nextLeaderId = otherMembers[0].id;
+        await conn.execute(`UPDATE teams SET leader_user_id = ? WHERE id = ?`, [nextLeaderId, team.id]);
+        await conn.execute(`UPDATE users SET is_leader = 1 WHERE id = ?`, [nextLeaderId]);
+        await conn.execute(
+          `UPDATE ppt_submissions SET submitted_by = ? WHERE team_id = ? AND submitted_by = ?`,
+          [nextLeaderId, team.id, userId]
+        );
+        reassignedTeams.push({ teamId: team.id, teamCode: team.team_code, newLeaderId: nextLeaderId });
+      } else {
+        await conn.execute(`UPDATE users SET team_id = NULL, is_leader = 0 WHERE id = ?`, [userId]);
+        await conn.execute(`DELETE FROM teams WHERE id = ?`, [team.id]);
+        deletedTeams.push({ teamId: team.id, teamCode: team.team_code, teamName: team.team_name });
+      }
+    }
+
+    // Reassign any remaining ppt_submissions where this user was submitter (fk_ppt_submitter is ON DELETE RESTRICT)
+    await conn.execute(
+      `UPDATE ppt_submissions p
+       INNER JOIN teams t ON t.id = p.team_id
+       SET p.submitted_by = t.leader_user_id
+       WHERE p.submitted_by = ?`,
+      [userId]
+    );
+
+    await conn.execute(`DELETE FROM users WHERE id = ?`, [userId]);
+
+    await logAdminAudit(conn, req, {
+      sectionKey: 'registrations',
+      action: 'DELETE_USER',
+      entityId: userId,
+      beforeSnapshot: {
+        email: target.email,
+        fullName: target.full_name,
+        teamId: target.team_id,
+      },
+      afterSnapshot: { deletedTeams, reassignedTeams },
+    });
+
+    return {
+      deletedId: userId,
+      email: target.email,
+      deletedTeamsCount: deletedTeams.length,
+      reassignedTeamsCount: reassignedTeams.length,
+    };
+  });
+
+  return sendOk(res, deletedMeta);
+}
+
+export async function handleDeleteRegistration(req, res) {
+  const teamId = parsePositiveInt(req.params.teamId, 'teamId');
+
+  const deletedMeta = await withTransaction(async (conn) => {
+    const [rows] = await conn.execute(
+      `SELECT id, team_code, team_name, track, payment_status FROM teams WHERE id = ? LIMIT 1 FOR UPDATE`,
+      [teamId]
+    );
+    if (!rows.length) {
+      throw new AppError('NOT_FOUND', 'Team registration not found.', 404);
+    }
+    const team = rows[0];
+
+    const [members] = await conn.execute(`SELECT id FROM users WHERE team_id = ?`, [teamId]);
+    await conn.execute(
+      `UPDATE users SET team_id = NULL, is_leader = 0, onboarding_step = 'PROFILE_AND_TEAM' WHERE team_id = ?`,
+      [teamId]
+    );
+    await conn.execute(`DELETE FROM teams WHERE id = ?`, [teamId]);
+
+    await logAdminAudit(conn, req, {
+      sectionKey: 'registrations',
+      action: 'DELETE_TEAM_REGISTRATION',
+      entityId: teamId,
+      beforeSnapshot: {
+        teamCode: team.team_code,
+        teamName: team.team_name,
+        track: team.track,
+        paymentStatus: team.payment_status,
+        memberCount: members.length,
+      },
+    });
+
+    return {
+      deletedTeamId: teamId,
+      teamCode: team.team_code,
+      teamName: team.team_name,
+      unlinkedMembers: members.length,
+    };
+  });
+
+  return sendOk(res, deletedMeta);
 }

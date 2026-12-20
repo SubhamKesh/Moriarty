@@ -3,7 +3,7 @@ import { api, setMaintenanceHandler } from "@/lib/apiClient";
 import { site as fallbackSite } from "@/data/site";
 import { DEFAULT_THEMES } from "@/sections/Theme/themeData";
 import { prizes as fallbackPrizes } from "@/data/prizes";
-import { sponsors as fallbackSponsors } from "@/data/sponsors";
+import { SPONSOR_TIERS } from "@/lib/constants";
 import { organisers as fallbackOrganisers } from "@/data/organisers";
 import { timeline as fallbackTimeline } from "@/data/timeline";
 import { faqs as fallbackFaqs } from "@/data/faqs";
@@ -15,8 +15,10 @@ const DEFAULT_SECTIONS = [
   { key: "notices", label: "Notices", visible: true, order: 4 },
   { key: "timeline", label: "Timeline", visible: true, order: 5 },
   { key: "prizes", label: "Prize Pool", visible: true, order: 6 },
+  { key: "swags", label: "Swags", visible: true, order: 6.5 },
   { key: "registration", label: "Registration CTA", visible: true, order: 7 },
   { key: "sponsors", label: "Sponsors", visible: true, order: 8 },
+  { key: "collaborators", label: "Collaborators", visible: true, order: 8.5 },
   { key: "gallery", label: "Gallery", visible: true, order: 9 },
   { key: "organisers", label: "Organisers", visible: true, order: 10 },
   { key: "how_to_reach", label: "How to Reach", visible: true, order: 11 },
@@ -80,12 +82,11 @@ const DEFAULT_BOOTSTRAP = {
   ],
   timeline: fallbackTimeline,
   prizes: fallbackPrizes,
-  sponsors: fallbackSponsors.map((s, idx) => ({
-    ...s,
-    tier: ["GOLD", "SILVER", "BRONZE", "COMMUNITY_PARTNER"][idx % 4],
-    websiteUrl: s.websiteUrl || s.url || "",
-  })),
+  sponsors: [],
+  sponsorTiers: SPONSOR_TIERS,
   gallery: [],
+  swags: [],
+  collaborators: [],
   organisers: fallbackOrganisers.map((o) => ({
     ...o,
     bio: o.bio || "Core member of the Moriarty organising committee.",
@@ -133,29 +134,43 @@ function adaptBootstrap(res) {
   // which always stay visible. CMS-managed sections that are missing from the list are hidden, and the visible
   // ones are ordered by the backend sortOrder inside the slots the CMS sections occupy in the default layout.
   if (Array.isArray(res.sections)) {
-    const FIXED = new Set(["hero", "about", "registration", "contact"]);
-    const backend = res.sections
-      .map((s) => ({
-        key: s.sectionKey ?? s.key,
+    const byKey = new Map();
+    res.sections.forEach((s) => {
+      const k = s.sectionKey ?? s.key;
+      if (!k) return;
+      byKey.set(k, {
+        key: k,
         label: s.displayName ?? s.label,
-        order: s.sortOrder ?? s.order ?? 0,
+        order: Number.isFinite(Number(s.sortOrder ?? s.order)) ? Number(s.sortOrder ?? s.order) : 999,
         visible: s.isVisible ?? s.visible ?? true,
-      }))
-      .filter((s) => s.visible);
-    const visibleCms = backend
-      .filter((s) => DEFAULT_SECTIONS.some((d) => d.key === s.key && !FIXED.has(d.key)))
-      .sort((x, y) => x.order - y.order);
-    let next = 0;
-    const merged = [];
-    DEFAULT_SECTIONS.forEach((d) => {
-      if (FIXED.has(d.key)) {
-        merged.push({ ...d });
-      } else if (next < visibleCms.length) {
-        const pick = visibleCms[next++];
-        const base = DEFAULT_SECTIONS.find((x) => x.key === pick.key);
-        merged.push({ ...base, label: pick.label || base.label, visible: true });
-      }
+      });
     });
+
+    const hasExplicitVisibility = res.sections.some(
+      (s) => s.isVisible !== undefined || s.visible !== undefined
+    );
+
+    const merged = DEFAULT_SECTIONS.map((d, idx) => {
+      const remote = byKey.get(d.key);
+      if (remote) {
+        return {
+          ...d,
+          label: remote.label || d.label,
+          visible: Boolean(remote.visible),
+          order: remote.order,
+        };
+      }
+      // Backward compatibility if backend only returns visible CMS rows without hero/about/registration/contact
+      const isCoreUnseeded = ["hero", "about", "registration", "contact", "swags", "collaborators"].includes(d.key);
+      return {
+        ...d,
+        visible: hasExplicitVisibility ? true : isCoreUnseeded,
+        order: idx + 1,
+      };
+    })
+      .filter((s) => s.visible)
+      .sort((a, b) => a.order - b.order);
+
     out.siteSections = merged.map((m, i) => ({ ...m, order: i + 1 }));
   }
 
@@ -203,8 +218,15 @@ function adaptBootstrap(res) {
 
   // sponsors come grouped by tier: { GOLD: [], SILVER: [], ... } -> flat list with `tier`
   if (res.sponsors && !Array.isArray(res.sponsors) && typeof res.sponsors === "object") {
-    out.sponsors = SPONSOR_TIER_ORDER.flatMap((tier) =>
-      (res.sponsors[tier] || []).map((s) => ({ ...s, tier, logo: s.logo ?? s.logoUrl, url: s.url ?? s.websiteUrl }))
+    const extraTiers = Object.keys(res.sponsors).filter((k) => !SPONSOR_TIER_ORDER.includes(k));
+    const orderedTiers = [...SPONSOR_TIER_ORDER, ...extraTiers];
+    out.sponsors = orderedTiers.flatMap((tier) =>
+      (Array.isArray(res.sponsors[tier]) ? res.sponsors[tier] : []).map((s) => ({
+        ...s,
+        tier,
+        logo: s.logo ?? s.logoUrl,
+        url: s.url ?? s.websiteUrl,
+      }))
     );
   } else if (Array.isArray(res.sponsors)) {
     out.sponsors = res.sponsors.map((s) => ({ ...s, logo: s.logo ?? s.logoUrl, url: s.url ?? s.websiteUrl }));
@@ -255,8 +277,11 @@ export function BootstrapProvider({ children }) {
           timeline: Array.isArray(res.timeline) && res.timeline.length > 0 ? res.timeline : prev.timeline,
           prizes: Array.isArray(res.prizes) && res.prizes.length > 0 ? res.prizes : prev.prizes,
           sponsors: Array.isArray(res.sponsors) ? res.sponsors : prev.sponsors,
+          sponsorTiers: Array.isArray(res.sponsorTiers) ? res.sponsorTiers : prev.sponsorTiers,
           gallery: Array.isArray(res.gallery) ? res.gallery : prev.gallery,
           organisers: Array.isArray(res.organisers) && res.organisers.length > 0 ? res.organisers : prev.organisers,
+          swags: Array.isArray(res.swags) ? res.swags : prev.swags,
+          collaborators: Array.isArray(res.collaborators) ? res.collaborators : prev.collaborators,
           howToReach: res.howToReach || res.how_to_reach || prev.howToReach,
         }));
         setIsFallback(false);

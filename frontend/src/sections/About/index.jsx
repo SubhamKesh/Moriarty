@@ -10,6 +10,11 @@ import { Piece } from "./assets/pieces";
 import { ABOUT_CONFIG, ABOUT_TEXT, FLOATERS, aboutCssVars, detectLite } from "./config";
 import { createTypewriter } from "./typewriter";
 import "./about.css";
+
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+// Gentle ease-out that keeps growth visibly progressing across the full scroll travel
+const easeBloom = (t) => 1 - Math.pow(1 - t, 1.35);
+
 function About() {
   const reduce = Boolean(useReducedMotion());
   const lite = useMemo(() => detectLite(), []);
@@ -19,6 +24,10 @@ function About() {
   const typedRef = useRef(null);
   const restRef = useRef(null);
   const caretRef = useRef(null);
+  const coreSplatRef = useRef(null);
+  const spraySplatRef = useRef(null);
+
+  // One-shot entrance for Moriarty, chess floaters, and typewriter
   useEffect(() => {
     const section = sectionRef.current;
     const typed = typedRef.current;
@@ -51,6 +60,60 @@ function About() {
       section.classList.remove("is-in", "is-visible");
     };
   }, [reduce]);
+
+  // Lightweight GPU-only scroll-scrubbed blood bloom behind Moriarty (extended smooth travel)
+  useEffect(() => {
+    const section = sectionRef.current;
+    const core = coreSplatRef.current;
+    const spray = spraySplatRef.current;
+    if (!section || !core || reduce) return;
+
+    const { startScale, startRotateDeg, opacity: targetOp, sprayStartScale } = ABOUT_CONFIG.bloom;
+    let rafId = 0;
+
+    const updateBloom = () => {
+      rafId = 0;
+      const rect = section.getBoundingClientRect();
+      const vh = window.innerHeight || 1;
+      // Extended travel: starts as #about enters the bottom of the viewport
+      // and keeps blooming smoothly until well past the top of #about.
+      const startY = vh * 0.98;
+      const endY = -Math.min(rect.height * 0.38, vh * 0.48);
+      const raw = clamp01((startY - rect.top) / Math.max(1, startY - endY));
+      const pCore = easeBloom(raw);
+
+      const coreScale = startScale + (1 - startScale) * pCore;
+      const coreRot = startRotateDeg * (1 - pCore);
+      const coreOp = targetOp * clamp01(raw * 1.85);
+      core.style.transform = `scale3d(${coreScale.toFixed(4)}, ${coreScale.toFixed(4)}, 1) rotate(${coreRot.toFixed(2)}deg)`;
+      core.style.opacity = coreOp.toFixed(3);
+
+      if (spray) {
+        const rawSpray = clamp01((raw - 0.16) / 0.84);
+        const pSpray = easeBloom(rawSpray);
+        const sprayScale = sprayStartScale + (1 - sprayStartScale) * pSpray;
+        const sprayRot = startRotateDeg * (1 - pSpray);
+        const sprayOp = targetOp * clamp01(rawSpray * 1.75);
+        spray.style.transform = `scale3d(${sprayScale.toFixed(4)}, ${sprayScale.toFixed(4)}, 1) rotate(${sprayRot.toFixed(2)}deg)`;
+        spray.style.opacity = sprayOp.toFixed(3);
+      }
+    };
+
+    const schedule = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(updateBloom);
+    };
+
+    updateBloom();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [reduce, lite]);
+
   const classes = ["ab-section", "bg-board", reduce ? "is-reduced" : "", lite ? "is-lite" : ""].join(" ").trim();
   return <section id="about" ref={sectionRef} className={classes} style={vars}>
       {
@@ -83,11 +146,11 @@ function About() {
       </div>
 
       {
-    /* Blood: sits under the paper, anchored to the figure's position. */
+    /* Blood: sits under the paper, anchored to the figure's position, scrubbed with scroll. */
   }
       <div className="ab-anchor ab-anchor--bloom" aria-hidden="true">
-        {!(lite && !ABOUT_CONFIG.lite.spray) && <img className="ab-splat ab-splat--spray" src={splatSprayUrl} alt="" loading="lazy" decoding="async" />}
-        <img className="ab-splat ab-splat--core" src={splatCoreUrl} alt="" loading="lazy" decoding="async" />
+        {!(lite && !ABOUT_CONFIG.lite.spray) && <img ref={spraySplatRef} className="ab-splat ab-splat--spray" src={splatSprayUrl} alt="" loading="lazy" decoding="async" />}
+        <img ref={coreSplatRef} className="ab-splat ab-splat--core" src={splatCoreUrl} alt="" loading="lazy" decoding="async" />
       </div>
 
       <Container>
@@ -108,15 +171,15 @@ function About() {
       </Container>
 
       {
-    /* Moriarty, in front of the paper. */
+    /* Moriarty, in front of the paper (rises once). */
   }
       <div className="ab-anchor ab-anchor--figure" aria-hidden="true">
         <img
     className="ab-figure"
     src={moriartyUrl}
     alt=""
-    width={277}
-    height={756}
+    width={382}
+    height={1214}
     loading="lazy"
     decoding="async"
   />

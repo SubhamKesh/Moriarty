@@ -1,6 +1,32 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Crown, LogOut } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import {
+  Crown,
+  LogOut,
+  Users,
+  CreditCard,
+  UserCheck,
+  Gavel,
+  Trophy,
+  LayoutList,
+  Wrench,
+  ClipboardCheck,
+  MessageSquare,
+  Building2,
+  Bell,
+  Layers,
+  Award,
+  CalendarClock,
+  Images,
+  Handshake,
+  HelpCircle,
+  FileText,
+  MapPin,
+  Settings,
+  Gift,
+  Share2,
+  Code2,
+  ArrowUpDown,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { MODULAR_ADMIN_SECTIONS, SUPER_ADMIN_SECTIONS } from "@/lib/constants";
@@ -13,21 +39,65 @@ import SectionsAuditPanel from "./panels/SectionsAuditPanel";
 import MaintenancePanel from "./panels/MaintenancePanel";
 import RoundResultsControlPanel from "./panels/RoundResultsControlPanel";
 
+import SwagsPanel from "./panels/SwagsPanel";
+import CollaboratorsPanel from "./panels/CollaboratorsPanel";
+import LandingSectionOrderPanel from "./panels/LandingSectionOrderPanel";
+
 const SUPER_PANEL_MAP = {
+  swags: SwagsPanel,
+  collaborators: CollaboratorsPanel,
   staff_management: StaffManagementPanel,
   payment_settings: PaymentSettingsPanel,
   user_profiles: UserProfilesPanel,
   judge_control: JudgeControlPanel,
+  landing_order: LandingSectionOrderPanel,
   sections_audit: SectionsAuditPanel,
   maintenance_mode: MaintenancePanel,
   round_results_control: RoundResultsControlPanel,
+};
+
+const SECTION_ICONS = {
+  staff_management: Users,
+  payment_settings: CreditCard,
+  user_profiles: UserCheck,
+  judge_control: Gavel,
+  swags: Gift,
+  collaborators: Share2,
+  round_results_control: Trophy,
+  landing_order: ArrowUpDown,
+  sections_audit: LayoutList,
+  maintenance_mode: Wrench,
+  registrations: ClipboardCheck,
+  inquiries: MessageSquare,
+  organisers: Building2,
+  notices: Bell,
+  themes: Layers,
+  prizes: Award,
+  timeline: CalendarClock,
+  gallery: Images,
+  sponsors: Handshake,
+  faqs: HelpCircle,
+  terms: FileText,
+  how_to_reach: MapPin,
+  developers: Code2,
+  site_settings: Settings,
 };
 
 export default function SuperAdminShell() {
   const { user, logout } = useAuth();
   const { maintenance } = useBootstrap();
   const navigate = useNavigate();
-  const [activeKey, setActiveKey] = useState("staff_management");
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const requestedTab = searchParams.get("tab") || "staff_management";
+  const activeKey =
+    SUPER_PANEL_MAP[requestedTab] || ADMIN_PANEL_MAP[requestedTab]
+      ? requestedTab
+      : "staff_management";
+
+  const setActiveKey = (key) => {
+    setSearchParams({ tab: key }, { replace: true });
+  };
 
   const ActivePanel = SUPER_PANEL_MAP[activeKey] || ADMIN_PANEL_MAP[activeKey] || null;
 
@@ -73,42 +143,50 @@ export default function SuperAdminShell() {
             Super Admin Exclusive
           </p>
           <nav className="flex flex-wrap gap-1 lg:flex-col">
-            {SUPER_ADMIN_SECTIONS.map((sec) => (
-              <button
-                key={sec.key}
-                type="button"
-                onClick={() => setActiveKey(sec.key)}
-                className={`rounded-sm px-3 py-2 text-left text-xs transition ${
-                  activeKey === sec.key
-                    ? "bg-evidence font-display text-chalk"
-                    : "text-muted hover:bg-ink hover:text-chalk"
-                }`}
-              >
-                {sec.label}
-              </button>
-            ))}
+            {SUPER_ADMIN_SECTIONS.map((sec) => {
+              const Icon = SECTION_ICONS[sec.key];
+              return (
+                <button
+                  key={sec.key}
+                  type="button"
+                  onClick={() => setActiveKey(sec.key)}
+                  className={`inline-flex items-center gap-2 rounded-sm px-3 py-2 text-left text-xs transition ${
+                    activeKey === sec.key
+                      ? "bg-evidence font-display text-chalk"
+                      : "text-muted hover:bg-ink hover:text-chalk"
+                  }`}
+                >
+                  {Icon && <Icon className="size-3.5 shrink-0 opacity-80" />}
+                  <span>{sec.label}</span>
+                </button>
+              );
+            })}
           </nav>
         </div>
 
         <div className="mt-6 border-t border-chalk/10 pt-4">
           <p className="mb-2 font-display text-[10px] uppercase tracking-widest text-muted">
-            13 Modular Admin Panels
+            14 Modular Admin Panels
           </p>
           <nav className="flex flex-wrap gap-1 lg:flex-col">
-            {MODULAR_ADMIN_SECTIONS.map((sec) => (
-              <button
-                key={sec.key}
-                type="button"
-                onClick={() => setActiveKey(sec.key)}
-                className={`rounded-sm px-3 py-1.5 text-left text-xs transition ${
-                  activeKey === sec.key
-                    ? "bg-evidence font-display text-chalk"
-                    : "text-muted hover:bg-ink hover:text-chalk"
-                }`}
-              >
-                {sec.label}
-              </button>
-            ))}
+            {MODULAR_ADMIN_SECTIONS.map((sec) => {
+              const Icon = SECTION_ICONS[sec.key];
+              return (
+                <button
+                  key={sec.key}
+                  type="button"
+                  onClick={() => setActiveKey(sec.key)}
+                  className={`inline-flex items-center gap-2 rounded-sm px-3 py-1.5 text-left text-xs transition ${
+                    activeKey === sec.key
+                      ? "bg-evidence font-display text-chalk"
+                      : "text-muted hover:bg-ink hover:text-chalk"
+                  }`}
+                >
+                  {Icon && <Icon className="size-3.5 shrink-0 opacity-75" />}
+                  <span>{sec.label}</span>
+                </button>
+              );
+            })}
           </nav>
         </div>
       </aside>

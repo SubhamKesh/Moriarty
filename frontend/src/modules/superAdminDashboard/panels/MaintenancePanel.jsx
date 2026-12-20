@@ -20,6 +20,7 @@ import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { FormattedMarkdown } from "@/lib/textFormat";
+import RichContentEditor from "@/components/ui/RichContentEditor";
 
 function toLocalDatetimeValue(isoString) {
   if (!isoString) return "";
@@ -289,62 +290,15 @@ export default function MaintenancePanel() {
             />
           </div>
 
-          <div>
-            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs text-muted">Formatted Message (Markdown)</label>
-              <div className="flex flex-wrap gap-1">
-                <button
-                  type="button"
-                  title="Heading"
-                  onClick={() => insertFormat("\n## ", "\n", "Update Details")}
-                  className="rounded-sm border border-chalk/15 bg-ink p-1.5 text-muted hover:text-chalk"
-                >
-                  <Heading2 className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  title="Bold"
-                  onClick={() => insertFormat("**", "**", "important notice")}
-                  className="rounded-sm border border-chalk/15 bg-ink p-1.5 text-muted hover:text-chalk"
-                >
-                  <Bold className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  title="Italic"
-                  onClick={() => insertFormat("*", "*", "emphasis")}
-                  className="rounded-sm border border-chalk/15 bg-ink p-1.5 text-muted hover:text-chalk"
-                >
-                  <Italic className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  title="Bullet list"
-                  onClick={() => insertFormat("\n- ", "", "List item")}
-                  className="rounded-sm border border-chalk/15 bg-ink p-1.5 text-muted hover:text-chalk"
-                >
-                  <List className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  title="Link"
-                  onClick={() => insertFormat("[", "](https://moriarty.gcettb.in)", "link text")}
-                  className="rounded-sm border border-chalk/15 bg-ink p-1.5 text-muted hover:text-chalk"
-                >
-                  <Link2 className="size-3.5" />
-                </button>
-              </div>
-            </div>
-            <textarea
-              ref={textareaRef}
-              rows={8}
-              value={form.messageMd}
-              onChange={(e) => setForm((prev) => ({ ...prev, messageMd: e.target.value }))}
-              required
-              className="w-full rounded-sm border border-chalk/20 bg-ink p-3 font-mono text-xs leading-relaxed text-chalk focus:border-tape focus:outline-none"
-              placeholder="Write your maintenance message using **bold**, *italic*, headings (##), bullet lists (- item), and [links](https://...)."
-            />
-          </div>
+          <RichContentEditor
+            label="Maintenance Display Message"
+            required
+            value={form.messageMd}
+            onChange={(val) => setForm((prev) => ({ ...prev, messageMd: val }))}
+            placeholder="Write your maintenance announcement visually or toggle Raw HTML..."
+            minHeight={200}
+            defaultPreview={false}
+          />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>

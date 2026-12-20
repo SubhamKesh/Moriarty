@@ -10,6 +10,7 @@ import SponsorsPanel from "./SponsorsPanel";
 import FaqsPanel from "./FaqsPanel";
 import TermsPanel from "./TermsPanel";
 import HowToReachPanel from "./HowToReachPanel";
+import DevelopersPanel from "./DevelopersPanel";
 import SiteSettingsPanel from "./SiteSettingsPanel";
 
 export const ADMIN_PANEL_MAP = {
@@ -25,5 +26,6 @@ export const ADMIN_PANEL_MAP = {
   faqs: FaqsPanel,
   terms: TermsPanel,
   how_to_reach: HowToReachPanel,
+  developers: DevelopersPanel,
   site_settings: SiteSettingsPanel,
 };

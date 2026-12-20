@@ -312,3 +312,47 @@ export async function handleBulkAdvanceRounds(req, res) {
     emailsQueued: notifyByEmail ? emailBatch.filter((c) => c.recipients.length > 0).length : 0,
   });
 }
+
+export async function handleDeletePptSubmission(req, res) {
+  const teamId = parsePositiveInt(req.params.teamId, 'teamId');
+
+  const deleted = await withTransaction(async (conn) => {
+    const [rows] = await conn.execute(
+      `SELECT p.id, p.team_id, p.original_filename, t.team_code, t.team_name, t.stage_status
+       FROM ppt_submissions p
+       INNER JOIN teams t ON t.id = p.team_id
+       WHERE p.team_id = ?
+       LIMIT 1 FOR UPDATE`,
+      [teamId]
+    );
+    if (!rows.length) {
+      throw new AppError('NOT_FOUND', 'PPT submission not found for this team.', 404);
+    }
+    const sub = rows[0];
+
+    await conn.execute(`DELETE FROM ppt_submissions WHERE id = ?`, [sub.id]);
+    await conn.execute(
+      `UPDATE teams
+       SET stage_status = 'REGISTERED'
+       WHERE id = ? AND stage_status IN ('FIRST_ROUND', 'SECOND_ROUND_SELECTED', 'SECOND_ROUND_NOT_SELECTED')`,
+      [teamId]
+    );
+
+    await logAdminAudit(conn, req, {
+      sectionKey: 'site_settings',
+      action: 'DELETE_PPT_SUBMISSION',
+      entityId: sub.id,
+      beforeSnapshot: {
+        teamId: sub.team_id,
+        teamCode: sub.team_code,
+        teamName: sub.team_name,
+        filename: sub.original_filename,
+        previousStage: sub.stage_status,
+      },
+    });
+
+    return { deletedSubmissionId: sub.id, teamId: sub.team_id, teamCode: sub.team_code };
+  });
+
+  return sendOk(res, deleted);
+}

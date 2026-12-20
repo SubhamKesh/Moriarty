@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { query } from './db.js';
+import { getOrSetCache } from './cache.js';
 import {
   AppError,
   CSRF_COMPAT_COOKIE_NAME,
@@ -294,15 +295,19 @@ export function requireSection(sectionKey) {
       );
     }
 
-    const rows = await query(
-      `SELECT 1 AS allowed
-       FROM admin_permissions
-       WHERE admin_id = ? AND section_key = ?
-       LIMIT 1`,
-      [req.user.id, sectionKey]
+    const allowedSections = await getOrSetCache(
+      `auth:admin_perms:${req.user.id}`,
+      60_000,
+      async () => {
+        const rows = await query(
+          `SELECT section_key FROM admin_permissions WHERE admin_id = ?`,
+          [req.user.id]
+        );
+        return new Set(rows.map((r) => r.section_key));
+      }
     );
 
-    if (!rows.length) {
+    if (!allowedSections.has(sectionKey)) {
       throw new AppError(
         'SECTION_FORBIDDEN',
         `Access to section "${sectionKey}" has not been granted.`,

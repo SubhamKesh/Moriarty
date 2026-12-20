@@ -6,6 +6,8 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import Modal from "@/components/ui/Modal";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { parseYouTubeUrl } from "@/lib/youtube";
+import { RichContent } from "@/lib/textFormat";
+import { stripHtmlToText } from "@/lib/richContent";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
 export default function GallerySection() {
@@ -66,7 +68,7 @@ export default function GallerySection() {
                 {(item.title || item.caption) && (
                   <div className="bg-ink/90 px-4 py-3">
                     {item.title && <p className="font-display text-sm text-chalk">{item.title}</p>}
-                    {item.caption && <p className="mt-0.5 line-clamp-2 text-xs text-muted">{item.caption}</p>}
+                    {item.caption && <p className="mt-0.5 line-clamp-2 text-xs text-muted">{stripHtmlToText(item.caption)}</p>}
                   </div>
                 )}
               </button>
@@ -106,7 +108,7 @@ export default function GallerySection() {
                 className="max-h-[70vh] w-full rounded-sm object-contain"
               />
             )}
-            {selected.caption && <p className="text-sm text-muted">{selected.caption}</p>}
+            {selected.caption && <RichContent text={selected.caption} className="text-sm text-muted" />}
           </div>
         )}
       </Modal>

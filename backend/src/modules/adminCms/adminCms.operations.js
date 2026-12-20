@@ -470,3 +470,35 @@ export async function handleExportRegistrationsCsv(req, res) {
   });
   res.end(csvLines.join('\n'));
 }
+
+export async function handleDeleteInquiry(req, res) {
+  const id = parsePositiveInt(req.params.id, 'id');
+
+  const deleted = await withTransaction(async (conn) => {
+    const [rows] = await conn.execute(
+      `SELECT id, sender_name, sender_email, subject, status FROM contact_inquiries WHERE id = ? LIMIT 1 FOR UPDATE`,
+      [id]
+    );
+    if (!rows.length) {
+      throw new AppError('NOT_FOUND', 'Inquiry not found.', 404);
+    }
+    const prev = rows[0];
+    await conn.execute(`DELETE FROM contact_inquiries WHERE id = ?`, [id]);
+
+    await logAdminAudit(conn, req, {
+      sectionKey: 'inquiries',
+      action: 'DELETE_INQUIRY',
+      entityId: id,
+      beforeSnapshot: {
+        senderName: prev.sender_name,
+        senderEmail: prev.sender_email,
+        subject: prev.subject,
+        status: prev.status,
+      },
+    });
+
+    return { deletedId: id };
+  });
+
+  return sendOk(res, deleted);
+}

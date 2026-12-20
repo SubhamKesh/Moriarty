@@ -1,0 +1,28 @@
+Moriarty 2K27 — Incremental Update Package v2
+=============================================
+Includes:
+1. Polished Site Settings, PDFs & Developer Credits panel
+2. User Profiles & Profile Dossier: Phone removed, Discord Joined added beside WhatsApp
+3. Modular Custom Notice Types & Custom Sponsor Types with live typing suggestions (24 + 26 presets)
+
+HOW TO APPLY
+------------
+1. Unzip into your repository root (exact relative paths: frontend/... and backend/...).
+2. Run migration 013 on your MySQL database:
+     mysql -u <user> -p <database> < backend/migrations/013_custom_notice_and_sponsor_types.sql
+3. Restart your backend server and rebuild/restart your frontend (`npm --prefix frontend run build`).
+
+INCLUDED FILES (12)
+-----------------
+  - backend/migrations/013_custom_notice_and_sponsor_types.sql
+  - backend/src/modules/adminCms/adminCms.collections.js
+  - backend/src/modules/publicCms/publicCms.controller.js
+  - backend/src/modules/publicCms/publicCms.service.js
+  - frontend/src/context/BootstrapContext.jsx
+  - frontend/src/modules/adminDashboard/panels/NoticesPanel.jsx
+  - frontend/src/modules/adminDashboard/panels/SiteSettingsPanel.jsx
+  - frontend/src/modules/adminDashboard/panels/SponsorsPanel.jsx
+  - frontend/src/modules/superAdminDashboard/panels/UserProfilesPanel.jsx
+  - frontend/src/modules/userPortal/OnboardingWizard.jsx
+  - frontend/src/sections/Notices/index.jsx
+  - frontend/src/sections/Sponsors/index.jsx

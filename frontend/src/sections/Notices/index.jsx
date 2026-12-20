@@ -4,6 +4,7 @@ import Container from "@/components/ui/Container";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { NOTICE_TYPES } from "@/lib/constants";
+import { RichContent } from "@/lib/textFormat";
 
 const TYPE_META = {
   GENERAL: { label: "General", icon: Megaphone, badge: "bg-chalk/10 text-chalk" },
@@ -11,10 +12,31 @@ const TYPE_META = {
   RESULT: { label: "Result", icon: Trophy, badge: "bg-tape/20 text-tape" },
 };
 
+function formatNoticeTypeLabel(key) {
+  if (TYPE_META[key]?.label) return TYPE_META[key].label;
+  return String(key || "GENERAL")
+    .replace(/_/g, " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export default function NoticesSection({ standalone = false }) {
   const { notices, themes } = useBootstrap();
   const [activeType, setActiveType] = useState("ALL");
   const [selectedTheme, setSelectedTheme] = useState("ALL");
+
+  const dynamicNoticeTypes = useMemo(() => {
+    const known = new Set(NOTICE_TYPES.map((t) => t.key));
+    const extras = [];
+    for (const n of notices || []) {
+      const k = String(n.type || n.noticeType || "GENERAL").toUpperCase();
+      if (k && !known.has(k)) {
+        known.add(k);
+        extras.push({ key: k, label: formatNoticeTypeLabel(k) });
+      }
+    }
+    return [...NOTICE_TYPES, ...extras];
+  }, [notices]);
 
   const filtered = useMemo(() => {
     return (notices || []).filter((n) => {
@@ -40,7 +62,7 @@ export default function NoticesSection({ standalone = false }) {
 
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap gap-2">
-            {NOTICE_TYPES.map((t) => (
+            {dynamicNoticeTypes.map((t) => (
               <button
                 key={t.key}
                 type="button"
@@ -60,7 +82,7 @@ export default function NoticesSection({ standalone = false }) {
             aria-label="Filter notices by theme"
             value={selectedTheme}
             onChange={(e) => setSelectedTheme(e.target.value)}
-            className="rounded-sm border border-chalk/20 bg-ink px-3 py-1.5 text-sm text-chalk focus:border-tape focus:outline-none"
+            className="w-full min-w-0 max-w-full rounded-sm border border-chalk/20 bg-ink px-3 py-1.5 text-sm text-chalk focus:border-tape focus:outline-none sm:w-auto sm:max-w-xs"
           >
             <option value="ALL">All Themes</option>
             {(themes || []).map((th) => (
@@ -90,7 +112,7 @@ export default function NoticesSection({ standalone = false }) {
               return (
                 <article
                   key={n.id}
-                  className="flex flex-col justify-between rounded-sm border border-[#c8b183]/20 bg-ink/80 p-6 transition hover:border-[#c8b183]/50"
+                  className="flex min-w-0 flex-col justify-between rounded-sm border border-[#c8b183]/20 bg-ink/80 p-5 transition hover:border-[#c8b183]/50 sm:p-6"
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -111,9 +133,10 @@ export default function NoticesSection({ standalone = false }) {
                     </div>
                     <h3 className="mt-3 font-display text-xl text-chalk">{n.title}</h3>
                     {(n.summary || n.body || n.description) && (
-                      <p className="mt-2 text-sm leading-relaxed text-muted">
-                        {n.summary || n.body || n.description}
-                      </p>
+                      <RichContent
+                        text={n.summary || n.body || n.description}
+                        className="mt-2 text-sm leading-relaxed text-muted"
+                      />
                     )}
                   </div>
 

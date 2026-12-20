@@ -1,13 +1,26 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "motion/react";
-import { FileDown, Code } from "lucide-react";
+import { FileDown } from "lucide-react";
 import { SocialPlatformIcon } from "@/components/ui/SocialIcons";
 import Container from "@/components/ui/Container";
-import Modal from "@/components/ui/Modal";
+import DeveloperShowcase from "./DeveloperShowcase";
+import { LOCAL_DEVELOPERS } from "./developers";
 import { useBootstrap } from "@/context/BootstrapContext";
 
 const YEAR = new Date().getFullYear();
+
+// Local developers always show first; developers added in the admin panel are
+// appended. If an admin entry has the same name as a local one, the admin
+// version replaces it (same position), so details can be corrected from the panel.
+function mergeDevelopers(local, remote) {
+  const key = (d) => String(d?.name || "").trim().toLowerCase();
+  const remoteByName = new Map(remote.map((d) => [key(d), d]));
+  const localKeys = new Set(local.map(key));
+  const merged = local.map((d) => remoteByName.get(key(d)) ?? d);
+  remote.forEach((d) => {
+    if (!localKeys.has(key(d))) merged.push(d);
+  });
+  return merged;
+}
 
 const GCETTB_SOCIALS = [
   {
@@ -34,11 +47,10 @@ const GCETTB_SOCIALS = [
 
 export default function Footer() {
   const { siteSettings } = useBootstrap();
-  const [devOpen, setDevOpen] = useState(false);
 
   const brochureUrl = siteSettings?.brochurePdfUrl || siteSettings?.brochure_pdf_url || "";
   const sopUrl = siteSettings?.sopPdfUrl || siteSettings?.sop_pdf_url || "";
-  const developers = siteSettings?.developers || [];
+  const developers = mergeDevelopers(LOCAL_DEVELOPERS, siteSettings?.developers || []);
 
   return (
     <footer className="relative border-t border-chalk/10 bg-ink py-14">
@@ -96,11 +108,12 @@ export default function Footer() {
           {/* Right: Quick Links, PDFs & Meet the Developer */}
           <div className="flex flex-col items-start gap-6 md:items-end">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs text-muted md:justify-end">
-              <Link to="/faq" className="transition hover:text-chalk">FAQ</Link>
-              <Link to="/notices" className="transition hover:text-chalk">Notices</Link>
-              <Link to="/terms" className="transition hover:text-chalk">Terms &amp; Conditions</Link>
-              <Link to="/how-to-reach" className="transition hover:text-chalk">How to Reach</Link>
               <Link to="/gallery" className="transition hover:text-chalk">Gallery</Link>
+              <Link to="/faq" className="transition hover:text-chalk">FAQ</Link>
+              <Link to="/terms" className="transition hover:text-chalk">Terms &amp; Conditions</Link>
+              <Link to="/notices" className="transition hover:text-chalk">Notices</Link>
+              <Link to="/how-to-reach" className="transition hover:text-chalk">How to Reach</Link>
+              <Link to="/#contact" className="transition hover:text-chalk">Contact</Link>
               {brochureUrl && (
                 <a
                   href={brochureUrl}
@@ -123,16 +136,7 @@ export default function Footer() {
               )}
             </div>
 
-            <motion.button
-              type="button"
-              onClick={() => setDevOpen(true)}
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.97 }}
-              className="inline-flex items-center gap-2 rounded-sm border border-tape/35 bg-board px-3 py-1.5 font-display text-[11px] text-tape shadow-sm transition hover:border-tape"
-            >
-              <Code className="size-3.5" aria-hidden="true" />
-              Meet the Developer
-            </motion.button>
+            <DeveloperShowcase developers={developers} />
           </div>
         </div>
 
@@ -140,36 +144,6 @@ export default function Footer() {
           © {YEAR} {siteSettings?.name || "Moriarty Hackathon"}. All rights reserved.
         </p>
       </Container>
-
-      <Modal open={devOpen} onClose={() => setDevOpen(false)} title="Meet the Developers">
-        <div className="space-y-3">
-          {developers.length === 0 ? (
-            <p className="text-sm text-muted">Crafted by the Moriarty Web Engineering Team.</p>
-          ) : (
-            developers.map((dev, idx) => (
-              <div
-                key={dev.name || idx}
-                className="flex items-center justify-between rounded-sm border border-chalk/10 bg-ink/70 px-4 py-3"
-              >
-                <div>
-                  <p className="font-display text-sm text-chalk">{dev.name}</p>
-                  {dev.role && <p className="text-xs text-muted">{dev.role}</p>}
-                </div>
-                {dev.link && (
-                  <a
-                    href={dev.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-tape hover:underline"
-                  >
-                    Profile
-                  </a>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-      </Modal>
     </footer>
   );
 }

@@ -52,6 +52,16 @@ export const UPLOAD_RULES = Object.freeze({
       format: 'png', // Never WebP-compress payment QR codes
     }),
   },
+  developer_photo: {
+    folder: 'moriarty/developers',
+    allowedMimes: STANDARD_IMAGE_MIMES,
+    maxBytes: 2 * MB,
+    getResourceType: () => 'image',
+    getTransformParams: () => ({
+      format: 'webp',
+      transformation: 'c_limit,w_600,h_600,q_auto',
+    }),
+  },
   organiser_photo: {
     folder: 'moriarty/organisers',
     allowedMimes: STANDARD_IMAGE_MIMES,
@@ -91,6 +101,24 @@ export const UPLOAD_RULES = Object.freeze({
       format: 'webp',
       transformation: 'q_auto',
     }),
+  },
+  swag_image: {
+    folder: 'moriarty/swags',
+    allowedMimes: STANDARD_IMAGE_MIMES,
+    maxBytes: 3 * MB,
+    getResourceType: () => 'image',
+    getTransformParams: () => ({
+      format: 'webp',
+      transformation: 'c_limit,w_1200,h_1200,q_auto',
+    }),
+  },
+  collaborator_logo: {
+    folder: 'moriarty/collaborators',
+    allowedMimes: ['image/png', 'image/webp', 'image/svg+xml', 'image/jpeg'],
+    maxBytes: 2 * MB,
+    getResourceType: () => 'image',
+    getTransformParams: (mimeType) =>
+      mimeType === 'image/svg+xml' ? {} : { transformation: 'q_auto' },
   },
   sponsor_logo: {
     folder: 'moriarty/sponsors',

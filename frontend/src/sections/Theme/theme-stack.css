@@ -200,6 +200,9 @@
   pointer-events: none; user-select: none;
 }
 @media (max-width: 719px) {
+  .ts-sticky { height: 100svh; padding-top: 4.75rem; }
+  .ts-card { height: min(34rem, calc(100svh - 6.5rem)); grid-template-rows: minmax(9.5rem, 34%) 1fr; }
+  .ts-panel { overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .ts-copy { font-size: 0.84rem; line-height: 1.6; }
   .ts-num { font-size: 4.5rem; bottom: 2.2rem; }
   .ts-title { margin-top: 0.7rem; }
@@ -213,7 +216,7 @@
   grid-template-columns: 1fr;
   gap: 0.9rem;
   margin-bottom: clamp(1.25rem, 3vw, 2rem);
-  scroll-margin-top: 1.5rem;
+  scroll-margin-top: 5.25rem;
 }
 @media (min-width: 720px) { .ts-picker { grid-template-columns: 1fr 1fr; gap: 1.25rem; } }
 

@@ -5,6 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
 import ConfettiBackdrop from "@/components/ui/ConfettiBackdrop";
 import { api } from "@/lib/apiClient";
+import { RichContent } from "@/lib/textFormat";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
 function getPodiumLabel(rank, track) {
@@ -135,7 +136,7 @@ export default function FinalResultsPage() {
                   </div>
                   <div className="mt-5 rounded-sm border border-chalk/15 bg-ink p-5">
                     <p className="whitespace-pre-line text-sm leading-relaxed text-chalk/90">
-                      {step6.notSelectedMessage}
+                      <RichContent text={step6.notSelectedMessage} />
                     </p>
                   </div>
                 </div>

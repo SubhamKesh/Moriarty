@@ -56,12 +56,8 @@ export async function handleGetNotices(req, res) {
   const rawType = typeof req.query.type === 'string' ? req.query.type.trim().toUpperCase() : '';
   const rawThemeId = typeof req.query.themeId === 'string' ? req.query.themeId.trim() : '';
 
-  if (rawType && !VALID_NOTICE_TYPES.has(rawType)) {
-    throw new AppError(
-      'VALIDATION_ERROR',
-      'Invalid notice type. Allowed values: GENERAL, PROBLEM_STATEMENT, RESULT.',
-      400
-    );
+  if (rawType && !/^[A-Z0-9_]{1,64}$/.test(rawType)) {
+    throw new AppError('VALIDATION_ERROR', 'Invalid notice type.', 400);
   }
 
   let themeId = null;

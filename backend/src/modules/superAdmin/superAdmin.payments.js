@@ -9,7 +9,7 @@ import {
 } from '../adminCms/adminCms.helpers.js';
 
 const VALID_TRACKS = new Set(['HARDWARE', 'SOFTWARE']);
-const SUPERADMIN_UPLOAD_PURPOSES = new Set(['payment_qr', 'judge_reference']);
+const SUPERADMIN_UPLOAD_PURPOSES = new Set(['payment_qr', 'judge_reference', 'swag_image', 'collaborator_logo']);
 
 export async function handleSuperAdminUploadSign(req, res) {
   const { purpose, mimeType, fileSizeBytes } = await readJsonBody(req);

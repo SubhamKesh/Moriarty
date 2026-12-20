@@ -5,6 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
 import ConfettiBackdrop from "@/components/ui/ConfettiBackdrop";
 import { api } from "@/lib/apiClient";
+import { RichContent } from "@/lib/textFormat";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
 export default function OfflineRoundPage() {
@@ -80,7 +81,7 @@ export default function OfflineRoundPage() {
                     Offline Round Summons — GCETTB Campus
                   </p>
                   <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-chalk/90">
-                    {step5.selectedMessage}
+                    <RichContent text={step5.selectedMessage} />
                   </p>
                 </div>
 
@@ -109,7 +110,7 @@ export default function OfflineRoundPage() {
               </h1>
               <div className="mx-auto mt-6 max-w-2xl rounded-sm border border-[#c8b183]/30 bg-ink p-6 text-left">
                 <p className="whitespace-pre-line text-sm leading-relaxed text-chalk/90">
-                  {step5.notSelectedMessage}
+                  <RichContent text={step5.notSelectedMessage} />
                 </p>
               </div>
               <div className="mt-6">

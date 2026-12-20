@@ -6,6 +6,8 @@ import Container from "@/components/ui/Container";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { api } from "@/lib/apiClient";
 import { useBootstrap } from "@/context/BootstrapContext";
+import { RichContent } from "@/lib/textFormat";
+import { stripHtmlToText } from "@/lib/richContent";
 
 const PAGE_SIZE = 8;
 const ALL_CATEGORY = { id: "ALL", label: "All" };
@@ -100,7 +102,7 @@ export default function FaqPage() {
             const q = search.toLowerCase();
             return (
               String(f.question || "").toLowerCase().includes(q) ||
-              String(f.answer || "").toLowerCase().includes(q)
+              stripHtmlToText(f.answer || "").toLowerCase().includes(q)
             );
           }
           return true;
@@ -205,7 +207,7 @@ export default function FaqPage() {
                     </button>
                     {isOpen && (
                       <div className="border-t border-chalk/10 px-5 py-4 text-sm leading-relaxed text-muted">
-                        {item.answer}
+                        <RichContent text={item.answer} className="text-sm text-chalk/85" />
                       </div>
                     )}
                   </div>

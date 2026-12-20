@@ -1,5 +1,9 @@
 import crypto from 'node:crypto';
 import { query } from '../../core/db.js';
+import { getOrSetCache } from '../../core/cache.js';
+
+const SETTINGS_CACHE_TTL_MS = 60_000;
+const LEADERBOARD_CACHE_TTL_MS = 60_000;
 
 // Excludes confusing characters 0/O/1/I per Phase 3 specification
 const TEAM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -61,6 +65,13 @@ export function hasValidPptExtension(filename) {
  * @param {import('mysql2/promise').PoolConnection | null} [conn]
  */
 export async function getSiteLimits(conn = null) {
+  if (!conn) {
+    return getOrSetCache('settings:site_limits', SETTINGS_CACHE_TTL_MS, () => loadSiteLimits(null));
+  }
+  return loadSiteLimits(conn);
+}
+
+async function loadSiteLimits(conn = null) {
   const sql = `
     SELECT min_team_size, max_team_size, registration_open, registration_deadline,
            ppt_submission_open, ppt_submission_deadline
@@ -100,6 +111,13 @@ export async function getSiteLimits(conn = null) {
  * @param {import('mysql2/promise').PoolConnection | null} [conn]
  */
 export async function getPaymentSettings(conn = null) {
+  if (!conn) {
+    return getOrSetCache('settings:payment', SETTINGS_CACHE_TTL_MS, () => loadPaymentSettings(null));
+  }
+  return loadPaymentSettings(conn);
+}
+
+async function loadPaymentSettings(conn = null) {
   const sql = `
     SELECT is_payment_required, hardware_fee_per_person_inr, software_fee_per_person_inr,
            upi_id, payee_name,
@@ -378,6 +396,13 @@ export async function buildUserPortalPayload(userId) {
  * Falls back cleanly to defaults if migration 010 has not been applied yet.
  */
 export async function getRoundProgressionSettings(conn = null) {
+  if (!conn) {
+    return getOrSetCache('settings:round_progression', SETTINGS_CACHE_TTL_MS, () => loadRoundProgressionSettings(null));
+  }
+  return loadRoundProgressionSettings(conn);
+}
+
+async function loadRoundProgressionSettings(conn = null) {
   const defaults = {
     round2SelectedMessage:
       'Congratulations, Detectives! You have cleared Round 1 and are selected for Round 2 (Online Evaluation). Join your track evaluation session using the link below and review the demo briefing.',
@@ -485,15 +510,20 @@ export async function getUserRoundStagePayload(userId) {
 
   if (settings.finalResultsPublished && team?.track) {
     try {
-      const lbRows = await query(
-        `SELECT fl.team_id, fl.track, fl.final_rank, fl.final_score, fl.remarks,
-                t.team_code, t.team_name
-         FROM final_leaderboard fl
-         INNER JOIN teams t ON t.id = fl.team_id
-         WHERE fl.track = ?
-         ORDER BY fl.final_rank ASC, fl.final_score DESC, t.id ASC
-         LIMIT 20`,
-        [team.track]
+      const lbRows = await getOrSetCache(
+        `leaderboard:top20:${team.track}`,
+        LEADERBOARD_CACHE_TTL_MS,
+        () =>
+          query(
+            `SELECT fl.team_id, fl.track, fl.final_rank, fl.final_score, fl.remarks,
+                    t.team_code, t.team_name
+             FROM final_leaderboard fl
+             INNER JOIN teams t ON t.id = fl.team_id
+             WHERE fl.track = ?
+             ORDER BY fl.final_rank ASC, fl.final_score DESC, t.id ASC
+             LIMIT 20`,
+            [team.track]
+          )
       );
       top20 = lbRows.map((r) => ({
         teamId: r.team_id,
