@@ -19,6 +19,10 @@ const FALLBACK_TAGLINES = [
   "A promising inquiry, and a name worth watching.",
 ];
 
+// Date printed on the newspaper: the last day of the hackathon. Hardcoded on purpose, so it stays
+// independent of site.startDate (the registration start, which other sections use). Edit it here to change it.
+const NEWSPAPER_DATE = "2027-03-17T18:00:00+05:30";
+
 function formatEditionDate(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
@@ -63,7 +67,7 @@ export default function Prizes() {
   const centre = Math.max(0, podium.findIndex((x) => x.rank === 0));
   const [active, setActive] = useState(centre);
   const last = Math.max(0, podium.length - 1);
-  const dateLabel = formatEditionDate(site.startDate);
+  const dateLabel = formatEditionDate(NEWSPAPER_DATE);
 
   const go = useCallback(
     (pos, smooth = true) => {

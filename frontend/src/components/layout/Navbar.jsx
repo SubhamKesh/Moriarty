@@ -173,9 +173,14 @@ export default function Navbar() {
           <Link
             to="/"
             onClick={handleBrandClick}
-            className="min-w-0 truncate font-display text-base leading-tight text-chalk sm:text-lg"
+            aria-label={siteSettings?.name || "Moriarty 2K27"}
+            className="flex min-w-0 shrink-0 items-center"
           >
-            {siteSettings?.name || "Moriarty 2K27"}
+            <img
+              src="/assets/logo.png"
+              alt={siteSettings?.name || "Moriarty 2K27"}
+              className="h-10 w-auto object-contain sm:h-12"
+            />
           </Link>
 
           <ul className="hidden items-center gap-5 text-sm text-muted xl:flex">
