@@ -54,7 +54,9 @@ async function requestSignature({ scope = "user", purpose, fileName, contentType
     fileSizeBytes: sizeBytes,
   };
   const primary =
-    scope === "superadmin"
+    scope === "auth"
+      ? "/auth/me/profile-photo/sign"
+      : scope === "superadmin"
       ? "/superadmin/uploads/sign"
       : scope === "admin"
       ? "/admin/uploads/sign"

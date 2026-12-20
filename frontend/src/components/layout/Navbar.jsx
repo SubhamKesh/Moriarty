@@ -12,13 +12,18 @@ import {
   Hash,
   Layers,
   Phone,
+  Camera,
+  Loader2,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useBootstrap } from "@/context/BootstrapContext";
+import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import MaintenanceBanner from "@/components/MaintenanceBanner";
 import Modal from "@/components/ui/Modal";
-import { getHeaderOffset } from "@/lib/headerOffset";
+import { api } from "@/lib/apiClient";
+import { uploadImageWebP } from "@/lib/cloudinaryUpload";
+import { instantJump } from "@/lib/instantJump";
 
 const NAV_LINKS = [
   { to: "/#about", label: "About", anchor: "#about" },
@@ -61,10 +66,14 @@ export default function Navbar() {
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState("");
   const profileRef = useRef(null);
+  const photoInputRef = useRef(null);
 
-  const { user, isAuthenticated, logout, getDashboardRoute } = useAuth();
+  const { user, isAuthenticated, logout, getDashboardRoute, setUser, refreshAuth } = useAuth();
   const { siteSettings } = useBootstrap();
+  const toast = useToast();
   const location = useLocation();
   const navigate = useNavigate();
   const isHome = location.pathname === "/";
@@ -84,7 +93,10 @@ export default function Navbar() {
   }, [location.pathname, location.hash]);
 
   useEffect(() => {
-    if (!profileOpen) return;
+    if (!profileOpen) {
+      setPhotoError("");
+      return;
+    }
     const handleOutside = (e) => {
       if (profileRef.current && !profileRef.current.contains(e.target)) {
         setProfileOpen(false);
@@ -125,25 +137,60 @@ export default function Navbar() {
     window.setTimeout(() => setCopiedCode(false), 1800);
   };
 
+  const triggerPhotoPicker = () => {
+    if (uploadingPhoto) return;
+    setPhotoError("");
+    photoInputRef.current?.click();
+  };
+
+  const handlePhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("Please select an image file (JPG, PNG, or WebP).");
+      return;
+    }
+
+    setUploadingPhoto(true);
+    setPhotoError("");
+    try {
+      const uploaded = await uploadImageWebP(file, {
+        scope: "auth",
+        purpose: "profile_image",
+      });
+      const res = await api.put("/auth/me/profile-photo", {
+        profilePhotoUrl: uploaded.url,
+        profileImageAssetId: uploaded.assetId || null,
+      });
+      if (res?.user) {
+        setUser((prev) => ({
+          ...(prev || {}),
+          ...res.user,
+          profilePhotoUrl: res.user.profilePhotoUrl || uploaded.url,
+        }));
+      } else {
+        await refreshAuth();
+      }
+      toast?.success?.("Profile photo updated.");
+    } catch (err) {
+      setPhotoError(err?.message || "Could not update profile photo.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   const scrollToAnchor = (e, item) => {
     e.preventDefault();
     setOpen(false);
-    const el = document.querySelector(item.anchor);
-    if (!el) return;
-    const targetTop = Math.max(
-      0,
-      el.getBoundingClientRect().top + window.scrollY - getHeaderOffset()
-    );
-    window.history.replaceState(null, "", item.to);
-    window.scrollTo({ top: targetTop, behavior: "smooth" });
+    instantJump({ selector: item.anchor, hashUrl: item.to });
   };
 
   const handleBrandClick = (e) => {
     setOpen(false);
     if (isHome) {
       e.preventDefault();
-      window.history.replaceState(null, "", "/");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      instantJump({ top: 0, hashUrl: "/" });
     }
   };
 
@@ -197,6 +244,14 @@ export default function Navbar() {
 
                 {/* Top-Right Profile Avatar & Popover */}
                 <div className="relative" ref={profileRef}>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/*"
+                    className="hidden"
+                    onChange={handlePhotoChange}
+                  />
+
                   <button
                     type="button"
                     onClick={() => setProfileOpen((v) => !v)}
@@ -225,30 +280,72 @@ export default function Navbar() {
                       role="menu"
                       className="absolute right-0 mt-2.5 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-sm border border-[#c8b183]/40 bg-board shadow-2xl"
                     >
-                      {/* Profile Header */}
-                      <div className="flex items-center gap-3 border-b border-chalk/10 bg-tape/5 p-4">
-                        {profilePhoto ? (
-                          <img
-                            src={profilePhoto}
-                            alt={user?.fullName || "Profile"}
-                            className="size-11 shrink-0 rounded-full object-cover ring-1 ring-tape/60"
-                          />
-                        ) : (
-                          <div className="grid size-11 shrink-0 place-items-center rounded-full border border-tape/50 bg-ink font-display text-sm font-bold text-tape">
-                            {initials}
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-chalk">
-                            {user?.fullName || "Participant"}
-                          </p>
-                          <p className="truncate text-xs text-muted">{user?.email}</p>
-                          {roleLabel && (
-                            <span className="mt-1 inline-block rounded-sm bg-tape/15 px-1.5 py-0.5 font-display text-[10px] uppercase tracking-wider text-tape">
-                              {roleLabel}
+                      {/* Profile Header with Quick PFP Change */}
+                      <div className="border-b border-chalk/10 bg-tape/5 p-4">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={triggerPhotoPicker}
+                            disabled={uploadingPhoto}
+                            title="Change profile photo"
+                            aria-label="Change profile photo"
+                            className="group relative size-12 shrink-0 overflow-hidden rounded-full ring-1 ring-tape/60 transition hover:ring-tape disabled:opacity-60"
+                          >
+                            {profilePhoto ? (
+                              <img
+                                src={profilePhoto}
+                                alt={user?.fullName || "Profile"}
+                                className="size-full object-cover"
+                              />
+                            ) : (
+                              <div className="grid size-full place-items-center bg-ink font-display text-sm font-bold text-tape">
+                                {initials}
+                              </div>
+                            )}
+                            <span className="absolute inset-0 grid place-items-center bg-ink/70 opacity-0 transition group-hover:opacity-100">
+                              {uploadingPhoto ? (
+                                <Loader2 className="size-4 animate-spin text-tape" />
+                              ) : (
+                                <Camera className="size-4 text-tape" />
+                              )}
                             </span>
-                          )}
+                          </button>
+
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-chalk">
+                              {user?.fullName || "Participant"}
+                            </p>
+                            <p className="truncate text-xs text-muted">{user?.email}</p>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                              {roleLabel && (
+                                <span className="inline-block rounded-sm bg-tape/15 px-1.5 py-0.5 font-display text-[10px] uppercase tracking-wider text-tape">
+                                  {roleLabel}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={triggerPhotoPicker}
+                                disabled={uploadingPhoto}
+                                className="inline-flex items-center gap-1 rounded-sm border border-tape/40 bg-ink/80 px-2 py-0.5 font-display text-[10px] uppercase tracking-wider text-tape transition hover:border-tape hover:bg-tape/15 disabled:opacity-60"
+                              >
+                                {uploadingPhoto ? (
+                                  <>
+                                    <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                                    Uploading...
+                                  </>
+                                ) : (
+                                  <>
+                                    <Camera className="size-3" aria-hidden="true" />
+                                    {profilePhoto ? "Change Photo" : "Add Photo"}
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
                         </div>
+                        {photoError && (
+                          <p className="mt-2 text-[11px] text-evidence-glow">{photoError}</p>
+                        )}
                       </div>
 
                       {/* Available Non-Payment Profile Details */}

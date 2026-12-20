@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { writeAuditLog } from '../../core/auditService.js';
+import { isValidCloudinaryUrl, signCloudinaryUpload } from '../../core/cloudinarySign.js';
 import { buildMaintenanceError, getMaintenanceState } from '../../core/maintenanceService.js';
 import { pool, query, withTransaction } from '../../core/db.js';
 import { sendOtpEmail } from '../../core/emailService.js';
@@ -864,6 +865,101 @@ async function handleChangePassword(req, res) {
 }
 
 /**
+ * POST /api/v1/auth/me/profile-photo/sign
+ * Signs a Cloudinary profile_image upload for ANY authenticated role (USER, JUDGE, ADMIN, SUPER_ADMIN).
+ */
+async function handleSignMyProfilePhoto(req, res) {
+  const body = await readJsonBody(req);
+  const mimeType = String(body.mimeType || body.contentType || '').trim().toLowerCase();
+  const fileSizeBytes = Number(body.fileSizeBytes ?? body.sizeBytes);
+
+  let signed;
+  try {
+    signed = signCloudinaryUpload({
+      purpose: 'profile_image',
+      mimeType,
+      fileSizeBytes,
+    });
+  } catch (err) {
+    throw new AppError(
+      err.code || 'UPLOAD_SIGN_FAILED',
+      err.message || 'Could not sign profile photo upload.',
+      err.status || 400
+    );
+  }
+
+  const baseUrl = (
+    process.env.CLOUDINARY_PUBLIC_BASE_URL ||
+    `https://res.cloudinary.com/${signed.cloudName}/`
+  ).replace(/\/+$/, '');
+  const fullPublicId = `${signed.params.folder}/${signed.params.public_id}`;
+  const placeholderUrl = `${baseUrl}/${signed.resourceType}/upload/${fullPublicId}`;
+
+  await query(
+    `INSERT INTO media_assets (id, purpose, cloudinary_public_id, public_url, resource_type, mime_type, file_size_bytes, status, uploaded_by)
+     VALUES (?, 'profile_image', ?, ?, ?, ?, ?, 'PENDING', ?)`,
+    [
+      signed.assetId,
+      fullPublicId,
+      placeholderUrl,
+      signed.resourceType,
+      mimeType,
+      Math.max(1, Math.round(fileSizeBytes)),
+      req.user.id,
+    ]
+  );
+
+  sendOk(res, signed);
+}
+
+/**
+ * PUT /api/v1/auth/me/profile-photo
+ * Updates profile_image_url for ANY authenticated role (upload/replace only).
+ */
+async function handleUpdateMyProfilePhoto(req, res) {
+  const body = await readJsonBody(req);
+  const profilePhotoUrl = String(body.profilePhotoUrl || body.profileImageUrl || '').trim();
+  const profileImageAssetId = body.profileImageAssetId
+    ? String(body.profileImageAssetId).trim().slice(0, 64)
+    : null;
+
+  if (!profilePhotoUrl || !isValidCloudinaryUrl(profilePhotoUrl)) {
+    throw new AppError(
+      'INVALID_MEDIA_URL',
+      'Profile photo URL must be a valid Cloudinary URL.',
+      400
+    );
+  }
+
+  const permissions = await withTransaction(async (conn) => {
+    await conn.execute(
+      `UPDATE users
+       SET profile_image_url = ?,
+           profile_image_asset_id = COALESCE(?, profile_image_asset_id)
+       WHERE id = ?`,
+      [profilePhotoUrl, profileImageAssetId, req.user.id]
+    );
+
+    if (profileImageAssetId) {
+      await conn.execute(
+        `UPDATE media_assets
+         SET status = 'ATTACHED', public_url = ?
+         WHERE id = ? AND uploaded_by = ?`,
+        [profilePhotoUrl, profileImageAssetId, req.user.id]
+      );
+    }
+
+    return getUserPermissions(conn, req.user);
+  });
+
+  const updatedUser = formatAuthUser(
+    { ...req.user, profile_image_url: profilePhotoUrl, profilePhotoUrl },
+    permissions
+  );
+  sendOk(res, { user: updatedUser });
+}
+
+/**
  * Register all Auth, Email OTP, and Admin 2FA routes.
  * @param {ReturnType<import('../../router.js').createRouter>} router
  */
@@ -903,4 +999,6 @@ export function registerAuthModule(router) {
   router.get('/api/v1/auth/me', requireAuth, handleMe);
   router.post('/api/v1/auth/logout', handleLogout);
   router.post('/api/v1/auth/change-password', requireAuth, requireCsrf, handleChangePassword);
+  router.post('/api/v1/auth/me/profile-photo/sign', requireAuth, requireCsrf, handleSignMyProfilePhoto);
+  router.put('/api/v1/auth/me/profile-photo', requireAuth, requireCsrf, handleUpdateMyProfilePhoto);
 }
