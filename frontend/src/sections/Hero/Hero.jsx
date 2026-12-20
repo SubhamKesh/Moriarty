@@ -9,30 +9,32 @@ import HeroActions from "./HeroActions";
 import { T, at } from "./timeline";
 import { preloadLogo } from "./logoLayers";
 
-const INTRO_SEEN_KEY = "moriarty_intro_seen";
+// In-memory only: resets on a full browser reload so the intro video plays from start,
+// while staying true across SPA navigations (e.g. clicking navbar links or returning from subpages).
 let introSeenInMemory = false;
 
-function hasSeenIntro() {
+function hasDirectHashTarget() {
+  if (typeof window === "undefined") return false;
+  return Boolean(window.location.hash && window.location.hash.length > 1);
+}
+
+function shouldSkipIntroOnMount() {
   if (introSeenInMemory) return true;
-  try {
-    return window.sessionStorage.getItem(INTRO_SEEN_KEY) === "1";
-  } catch {
-    return false;
+  // Never play the intro video when landing directly on a hash redirect (e.g. /#how-to-reach)
+  if (hasDirectHashTarget()) {
+    introSeenInMemory = true;
+    return true;
   }
+  return false;
 }
 
 function markIntroSeen() {
   introSeenInMemory = true;
-  try {
-    window.sessionStorage.setItem(INTRO_SEEN_KEY, "1");
-  } catch {
-    // ignore storage restrictions
-  }
 }
 
 function Hero() {
   const reduceMotion = useReducedMotion();
-  const [alreadySeen] = useState(() => hasSeenIntro());
+  const [alreadySeen] = useState(() => shouldSkipIntroOnMount());
   const skipIntro = reduceMotion === true || alreadySeen;
 
   const [revealed, setRevealed] = useState(skipIntro);

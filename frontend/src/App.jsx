@@ -6,7 +6,7 @@ import { BootstrapProvider } from "@/context/BootstrapContext";
 import { ToastProvider } from "@/components/ui/Toast";
 import { RequireAuth, RequireRole, RedirectIfAuthenticated, MaintenanceGate } from "@/components/RouteGuards";
 import { ROLES } from "@/lib/constants";
-import { getHeaderOffset } from "@/lib/headerOffset";
+import { instantJump } from "@/lib/instantJump";
 
 import Landing from "@/pages/Landing";
 
@@ -54,6 +54,24 @@ function saveHomeScroll(y) {
   }
 }
 
+function clearSavedHomeScroll() {
+  try {
+    window.sessionStorage.removeItem(HOME_SCROLL_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+let handledInitialReload = false;
+function isPageReload() {
+  try {
+    const nav = window.performance?.getEntriesByType?.("navigation")?.[0];
+    return nav?.type === "reload";
+  } catch {
+    return false;
+  }
+}
+
 function ScrollManager() {
   const { pathname, hash } = useLocation();
   const isRestoringRef = useRef(false);
@@ -90,6 +108,7 @@ function ScrollManager() {
     }
 
     if (hash) {
+      handledInitialReload = true;
       let attempts = 0;
       let rafId = 0;
       let settleTimer = 0;
@@ -101,36 +120,38 @@ function ScrollManager() {
       window.addEventListener("wheel", onInteract, { passive: true, once: true });
       window.addEventListener("touchstart", onInteract, { passive: true, once: true });
 
-      const scrollToTarget = (behavior) => {
-        if (userInteracted) return false;
-        const el = document.querySelector(hash);
-        if (!el) return false;
-        const targetTop = Math.max(0, el.getBoundingClientRect().top + window.scrollY - getHeaderOffset());
-        window.scrollTo({ top: targetTop, behavior });
-        return true;
-      };
-
-      const scrollToHash = () => {
-        if (scrollToTarget("smooth")) {
-          // Re-align once after GSAP ScrollTrigger finishes calculating pin spacers
+      const jumpToHash = () => {
+        if (userInteracted) return;
+        if (instantJump({ selector: hash })) {
+          // Re-align once instantly after GSAP ScrollTrigger finishes calculating pin spacers
           settleTimer = window.setTimeout(() => {
-            scrollToTarget("auto");
-          }, 220);
+            if (!userInteracted) instantJump({ selector: hash });
+          }, 240);
           return;
         }
         if (attempts < 15) {
           attempts += 1;
-          rafId = window.requestAnimationFrame(scrollToHash);
+          rafId = window.requestAnimationFrame(jumpToHash);
         }
       };
 
-      rafId = window.requestAnimationFrame(scrollToHash);
+      rafId = window.requestAnimationFrame(jumpToHash);
       return () => {
         window.cancelAnimationFrame(rafId);
         window.clearTimeout(settleTimer);
         window.removeEventListener("wheel", onInteract);
         window.removeEventListener("touchstart", onInteract);
       };
+    }
+
+    // On a full page reload of "/" (with no hash), reset scroll to top so the intro video plays cleanly from start
+    if (!handledInitialReload) {
+      handledInitialReload = true;
+      if (isPageReload()) {
+        clearSavedHomeScroll();
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+        return;
+      }
     }
 
     const savedY = readSavedHomeScroll();

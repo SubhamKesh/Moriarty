@@ -1,5 +1,5 @@
-/* About section: typewriter paper, blood bloom, Moriarty, floating chess + corner web.
-   Numbers that are meant to be tuned live in config.ts and arrive here as --ab-* variables.
+/* About section: typewriter paper, scroll-linked blood bloom, Moriarty, floating chess + corner web.
+   Numbers that are meant to be tuned live in config.js and arrive here as --ab-* variables.
    Rules for staying light: only transform / opacity are animated, no filters, no blend modes,
    no SVG filters, no will-change (the animations promote their own layers while they run),
    and everything infinite is paused while the section is off screen. */
@@ -11,7 +11,7 @@
   --ab-type: Courier, "Courier New", monospace;
 
   --ab-fig-h: var(--ab-fig-h-m);
-  --ab-fig-w: calc(var(--ab-fig-h) * 0.366); /* moriarty.webp is 277 x 756 */
+  --ab-fig-w: calc(var(--ab-fig-h) * 0.315); /* high-res moriarty2.webp is 382 x 1214 */
   --ab-piece-scale: 0.78;
 
   position: relative;
@@ -139,6 +139,7 @@
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
   opacity: 0;
   transform-origin: 50% 100%;
   transform: translate3d(0, var(--ab-rise), 0) scale(var(--ab-fig-from));
@@ -160,6 +161,7 @@
   }
 }
 
+/* Scroll-scrubbed blood bloom: transform & opacity updated directly in rAF */
 .ab-splat {
   position: absolute;
   left: 50%;
@@ -170,26 +172,7 @@
   max-width: none;
   opacity: 0;
   transform-origin: 50% 50%;
-}
-.is-in .ab-splat--core {
-  animation: ab-bloom var(--ab-bloom-ms) cubic-bezier(0.16, 0.9, 0.3, 1.12) var(--ab-bloom-delay) both;
-}
-.is-in .ab-splat--spray {
-  --ab-bloom-from: var(--ab-spray-from);
-  animation: ab-bloom var(--ab-spray-ms) cubic-bezier(0.1, 0.8, 0.3, 1.05) var(--ab-spray-delay) both;
-}
-@keyframes ab-bloom {
-  0% {
-    opacity: 0;
-    transform: scale(var(--ab-bloom-from)) rotate(var(--ab-bloom-rot));
-  }
-  18% {
-    opacity: var(--ab-bloom-op);
-  }
-  100% {
-    opacity: var(--ab-bloom-op);
-    transform: scale(1) rotate(0deg);
-  }
+  transform: scale3d(var(--ab-bloom-from), var(--ab-bloom-from), 1) rotate(var(--ab-bloom-rot));
 }
 
 /* ---------- web ------------------------------------------------------------------------------ */
