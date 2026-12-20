@@ -17,7 +17,7 @@
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  padding: 5rem 0 calc(var(--ab-fig-h) * 0.62);
+  padding: 5rem 0 calc(var(--ab-fig-h) + 1rem);
 }
 
 @media (min-width: 768px) {

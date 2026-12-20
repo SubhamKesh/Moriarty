@@ -169,8 +169,12 @@ export default function Navbar() {
     <>
       <header className="fixed inset-x-0 top-0 z-50 border-b border-chalk/10 bg-ink/90 backdrop-blur">
         <MaintenanceBanner />
-        <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 md:px-8">
-          <Link to="/" onClick={handleBrandClick} className="font-display text-lg text-chalk">
+        <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3.5 sm:px-5 md:px-8">
+          <Link
+            to="/"
+            onClick={handleBrandClick}
+            className="min-w-0 truncate font-display text-base leading-tight text-chalk sm:text-lg"
+          >
             {siteSettings?.name || "Moriarty 2K27"}
           </Link>
 
@@ -180,12 +184,12 @@ export default function Navbar() {
             ))}
           </ul>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             {isAuthenticated ? (
               <>
                 <Link
                   to={getDashboardRoute()}
-                  className={buttonClasses("primary", "gap-1.5 px-4 py-2 text-xs")}
+                  className={buttonClasses("primary", "gap-1.5 px-2.5 py-1.5 text-xs sm:px-4 sm:py-2")}
                 >
                   <LayoutDashboard className="size-3.5" aria-hidden="true" />
                   Dashboard
@@ -324,17 +328,17 @@ export default function Navbar() {
               </>
             ) : (
               <>
-                <Link to="/login" className={buttonClasses("ghost", "px-4 py-2 text-xs")}>
+                <Link to="/login" className={buttonClasses("ghost", "px-2.5 py-1.5 text-xs sm:px-4 sm:py-2")}>
                   Login
                 </Link>
-                <Link to="/register" className={buttonClasses("primary", "px-4 py-2 text-xs")}>
+                <Link to="/register" className={buttonClasses("primary", "px-2.5 py-1.5 text-xs sm:px-4 sm:py-2")}>
                   Register
                 </Link>
               </>
             )}
             <button
               type="button"
-              className="p-1 text-chalk xl:hidden"
+              className="p-1.5 text-chalk xl:hidden"
               aria-label={open ? "Close menu" : "Open menu"}
               aria-expanded={open}
               onClick={() => setOpen((v) => !v)}

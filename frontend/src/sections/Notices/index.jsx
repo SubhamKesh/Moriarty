@@ -82,7 +82,7 @@ export default function NoticesSection({ standalone = false }) {
             aria-label="Filter notices by theme"
             value={selectedTheme}
             onChange={(e) => setSelectedTheme(e.target.value)}
-            className="rounded-sm border border-chalk/20 bg-ink px-3 py-1.5 text-sm text-chalk focus:border-tape focus:outline-none"
+            className="w-full min-w-0 max-w-full rounded-sm border border-chalk/20 bg-ink px-3 py-1.5 text-sm text-chalk focus:border-tape focus:outline-none sm:w-auto sm:max-w-xs"
           >
             <option value="ALL">All Themes</option>
             {(themes || []).map((th) => (
@@ -112,7 +112,7 @@ export default function NoticesSection({ standalone = false }) {
               return (
                 <article
                   key={n.id}
-                  className="flex flex-col justify-between rounded-sm border border-[#c8b183]/20 bg-ink/80 p-6 transition hover:border-[#c8b183]/50"
+                  className="flex min-w-0 flex-col justify-between rounded-sm border border-[#c8b183]/20 bg-ink/80 p-5 transition hover:border-[#c8b183]/50 sm:p-6"
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">

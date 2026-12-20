@@ -52,11 +52,11 @@
   .hero-content { width: calc(100% - 28px); padding: 35px 0 82px; }
   /* the artwork only fills ~61% of its canvas, so the canvas is wider than the screen (the empty sides are transparent and clipped by .hero) */
   .logo-art-wrap { width: 150vw; max-width: none; flex: none; }
-  .logo-caption { font-size: 8px; margin-top: -1px; }
+  .logo-caption { font-size: 10px; margin-top: 2px; }
   .hero-copy { margin-top: 27px; }
   .hero-description { max-width: 310px; margin-left: auto; margin-right: auto; line-height: 1.6; }
-  .button { min-height: 42px; padding: 0 14px; font-size: 9px; }
-  .scroll-cue { bottom: 16px; font-size: 7px; }
+  .button { min-height: 44px; padding: 0 16px; font-size: 11px; }
+  .scroll-cue { bottom: 16px; font-size: 9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
