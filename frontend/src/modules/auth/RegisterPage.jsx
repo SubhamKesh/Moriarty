@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { UserPlus, MailCheck, RefreshCw } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
@@ -13,6 +13,21 @@ import { buttonClasses } from "@/components/ui/buttonStyles";
 
 export default function RegisterPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [referralCode] = useState(() => {
+    const fromUrl = String(searchParams.get("ref") || "").trim().toUpperCase();
+    if (fromUrl) {
+      try {
+        window.sessionStorage.setItem("moriarty_referral_code", fromUrl);
+      } catch {}
+      return fromUrl;
+    }
+    try {
+      return String(window.sessionStorage.getItem("moriarty_referral_code") || "").trim().toUpperCase();
+    } catch {
+      return "";
+    }
+  });
   const toast = useToast();
   const { setUser, refreshAuth } = useAuth();
 
@@ -49,7 +64,7 @@ export default function RegisterPage() {
     setErrors({});
     setLoading(true);
     try {
-      await api.post("/auth/register", { email: email.trim(), password }, { skipAuthRedirect: true });
+      await api.post("/auth/register", { email: email.trim(), password, ...(referralCode ? { referralCode } : {}) }, { skipAuthRedirect: true });
       toast.success("Verification OTP sent to your email!");
       setStep("OTP");
       setCooldown(60);

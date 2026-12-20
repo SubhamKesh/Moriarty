@@ -40,6 +40,7 @@ import {
   verifyEmailOtpRow,
 } from './authService.js';
 import { hashPassword, verifyPassword } from './password.js';
+import { attachReferralAtSignup, canonicalizeEmail, ensureUserReferralCode } from '../referrals/referralService.js';
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 
@@ -97,12 +98,22 @@ async function handleSignup(req, res) {
         userId,
       ]);
     } else {
+      const canonical = canonicalizeEmail(email);
       const [insertRes] = await conn.execute(
-        `INSERT INTO users (email, password_hash, role, onboarding_step, is_active)
-         VALUES (?, ?, 'USER', 'PROFILE_AND_TEAM', 1)`,
-        [email, passwordHash]
+        `INSERT INTO users (email, canonical_email, password_hash, role, onboarding_step, is_active)
+         VALUES (?, ?, ?, 'USER', 'PROFILE_AND_TEAM', 1)`,
+        [email, canonical, passwordHash]
       );
       userId = insertRes.insertId;
+    }
+
+    await ensureUserReferralCode(conn, userId);
+    if (body.referralCode || body.ref) {
+      await attachReferralAtSignup(conn, {
+        referredUserId: userId,
+        referredEmail: email,
+        referralCode: body.referralCode || body.ref,
+      });
     }
 
     return issueEmailOtp(conn, {

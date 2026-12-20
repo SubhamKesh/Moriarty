@@ -1,3 +1,4 @@
+import { reconcileReferralsForTeamPayment } from '../referrals/referralService.js';
 import { query, withTransaction } from '../../core/db.js';
 import { AppError, readJsonBody, sendOk } from '../../core/http.js';
 import { signCloudinaryUpload } from '../../core/cloudinarySign.js';
@@ -383,6 +384,8 @@ export async function handleVerifyRegistration(req, res) {
         [req.user.id, b.rejectionReason.trim(), b.adminNotes?.trim() || null, teamId]
       );
     }
+
+    await reconcileReferralsForTeamPayment(conn, { teamId, decision });
 
     await logAdminAudit(conn, req, {
       sectionKey: 'registrations',

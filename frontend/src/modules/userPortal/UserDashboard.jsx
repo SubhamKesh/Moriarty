@@ -23,6 +23,7 @@ import {
   Crown,
   Award,
   XCircle,
+  Gift,
 } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
@@ -34,6 +35,7 @@ import { useToast } from "@/components/ui/Toast";
 import { TEAM_STAGES } from "@/lib/constants";
 import { parseYouTubeUrl } from "@/lib/youtube";
 import { buttonClasses } from "@/components/ui/buttonStyles";
+import ReferralDashboardModal from "@/modules/userPortal/ReferralDashboardModal";
 
 function getPodiumLabel(rank, track) {
   const trackPrefix = track ? `${track} Track · ` : "";
@@ -56,6 +58,7 @@ export default function UserDashboard() {
   const [paymentNotice, setPaymentNotice] = useState("");
   const [pptSubmittedModal, setPptSubmittedModal] = useState(null);
   const [demoVideoModalOpen, setDemoVideoModalOpen] = useState(false);
+  const [referralOpen, setReferralOpen] = useState(false);
 
   // Leave / disband team state
   const [leaveModalOpen, setLeaveModalOpen] = useState(false);
@@ -535,11 +538,21 @@ export default function UserDashboard() {
                 {team?.name || user?.fullName || "Your Investigation Hub"}
               </h1>
             </div>
-            {team?.track && (
-              <span className="rounded-sm border border-evidence/50 bg-evidence/15 px-3 py-1 font-display text-xs uppercase text-chalk">
-                {team.track} Track · {isSolo ? "Solo (1)" : `Team (${memberCount}/5)`}
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-3">
+              {team?.track && (
+                <span className="rounded-sm border border-evidence/50 bg-evidence/15 px-3 py-1.5 font-display text-xs uppercase text-chalk">
+                  {team.track} Track · {isSolo ? "Solo (1)" : `Team (${memberCount}/5)`}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setReferralOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-tape/60 bg-tape/15 px-3.5 py-1.5 font-display text-xs uppercase tracking-wider text-tape transition hover:border-tape hover:bg-tape/25"
+              >
+                <Gift className="size-3.5" />
+                Refer Your Friends
+              </button>
+            </div>
           </div>
 
           {loading ? (
@@ -1088,6 +1101,12 @@ export default function UserDashboard() {
           </div>
         )}
       </Modal>
+      <ReferralDashboardModal
+        open={referralOpen}
+        onClose={() => setReferralOpen(false)}
+        user={data?.user || user}
+        team={team}
+      />
     </>
   );
 }

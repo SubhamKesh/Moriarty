@@ -1,3 +1,4 @@
+import { buildUserReferralDashboard } from '../referrals/referralService.js';
 import { isValidCloudinaryUrl, signCloudinaryUpload } from '../../core/cloudinarySign.js';
 import { query, withTransaction } from '../../core/db.js';
 import {
@@ -1382,6 +1383,15 @@ async function handleSubmitPpt(req, res) {
  * Register all Participant (USER) Portal routes.
  * @param {ReturnType<import('../../router.js').createRouter>} router
  */
+
+/**
+ * GET /api/v1/user/referrals
+ */
+async function handleGetUserReferrals(req, res) {
+  const payload = await buildUserReferralDashboard(req.user.id);
+  sendOk(res, payload);
+}
+
 export function registerUserPortalModule(router) {
   const userGuards = [requireAuth, requireRole('USER'), requireVerifiedUser];
   const userMutateGuards = [...userGuards, requireCsrf];

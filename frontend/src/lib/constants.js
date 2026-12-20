@@ -66,6 +66,7 @@ export const SUPER_ADMIN_SECTIONS = [
   { key: "staff_management", label: "Staff & Role Management", short: "Staff & Roles" },
   { key: "payment_settings", label: "Payment & UPI Settings", short: "Payment Settings" },
   { key: "user_profiles", label: "User Details & Payment Status", short: "User Details" },
+  { key: "referral_dashboard", label: "Referral Dashboard", short: "Referrals" },
   { key: "judge_control", label: "Judge Docs, Scores & Rounds", short: "Judging & Rounds" },
   { key: "swags", label: "Swags", short: "Swags" },
   { key: "collaborators", label: "Collaborators", short: "Collaborators" },
