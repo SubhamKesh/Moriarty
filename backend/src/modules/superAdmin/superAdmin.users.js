@@ -20,6 +20,7 @@ export function isGcettbCollege(rawCollege) {
 }
 
 function mapUserRow(u, gcettbTeamSet = new Set()) {
+  const socials = parseJsonField(u.socials_json, {});
   return {
     id: u.id,
     email: u.email,
@@ -32,6 +33,7 @@ function mapUserRow(u, gcettbTeamSet = new Set()) {
     selectedTrack: u.selected_track,
     isLeader: Boolean(u.is_leader),
     whatsappJoined: Boolean(u.whatsapp_channel_joined),
+    gdgChapterMember: Boolean(socials?.gdgChapterMember),
     onboardingStep: u.onboarding_step,
     emailVerifiedAt: u.email_verified_at,
     createdAt: u.created_at,
@@ -82,7 +84,7 @@ export async function handleListUsers(req, res) {
     query(`SELECT COUNT(*) AS total FROM users u LEFT JOIN teams t ON t.id = u.team_id ${whereSql}`, params),
     query(
       `SELECT u.id, u.email, u.full_name, u.phone, u.college_name, u.profile_image_url,
-              u.selected_track, u.is_leader, u.whatsapp_channel_joined, u.onboarding_step,
+              u.selected_track, u.is_leader, u.whatsapp_channel_joined, u.socials_json, u.onboarding_step,
               u.email_verified_at, u.created_at,
               t.id AS team_id, t.team_code, t.team_name, t.track AS team_track,
               t.payment_status, t.stage_status, t.amount_expected_inr,
@@ -206,6 +208,7 @@ export async function handleGetUserDetail(req, res) {
       socials: parseJsonField(u.socials_json, {}),
       collegeHandlesAcknowledged: Boolean(u.college_handles_acknowledged),
       whatsappJoined: Boolean(u.whatsapp_channel_joined),
+      gdgChapterMember: Boolean(parseJsonField(u.socials_json, {})?.gdgChapterMember),
       termsVersionAccepted: u.terms_version_accepted,
       onboardingStep: u.onboarding_step,
       emailVerifiedAt: u.email_verified_at,

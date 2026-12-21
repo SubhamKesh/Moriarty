@@ -56,6 +56,23 @@ function DossierPageContent({ theme, index, total, trackLabel, isLast }) {
       </div>
 
       <div className="mb-page-main">
+        <div className="mb-mobile-exhibit">
+          <div className="mb-mobile-exhibit-thumb">
+            {theme.photo ? (
+              <img src={theme.photo} alt={theme.title} loading="lazy" />
+            ) : (
+              <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: getThemePlaceholderSvg(theme) }} />
+            )}
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: "9px", fontWeight: 800, letterSpacing: "0.14em", color: "#7a0b12", textTransform: "uppercase" }}>
+              EXHIBIT · {theme.ref}
+            </div>
+            <div style={{ fontSize: "11px", fontWeight: 700, color: "#140a05", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {theme.title}
+            </div>
+          </div>
+        </div>
         <span className="mb-theme-track-tag">
           {trackLabel} · {theme.ref}
         </span>

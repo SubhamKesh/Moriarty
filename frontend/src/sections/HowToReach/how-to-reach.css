@@ -1,0 +1,279 @@
+/* How to Reach College — 1:1 interactive tap-to-expand cards with ambient route animations */
+.htr-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px;
+  border: 1px solid rgba(232, 223, 208, 0.14);
+  background: #131011;
+  padding: 22px 20px;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s ease,
+    box-shadow 0.34s ease,
+    background-color 0.28s ease;
+  will-change: transform;
+}
+
+.htr-card--venue {
+  border-color: rgba(200, 177, 131, 0.32);
+}
+
+.htr-card:hover {
+  border-color: rgba(200, 177, 131, 0.55);
+  transform: translateY(-2px);
+}
+
+.htr-card.is-active {
+  transform: scale(1.045) translateY(-4px);
+  z-index: 10;
+  border-color: #e6cb7e;
+  background: #181113;
+  box-shadow:
+    0 20px 44px -10px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(230, 203, 126, 0.32),
+    0 0 28px -8px rgba(193, 18, 31, 0.42);
+}
+
+@media (max-width: 767px) {
+  .htr-card.is-active {
+    transform: scale(1.025) translateY(-2px);
+  }
+}
+
+.htr-bg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.htr-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* Card 1: Compressed 2.5x GCETTB Sketch Video Background + Dark Scrim */
+.htr-venue-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.16;
+  filter: sepia(0.32) contrast(1.08) brightness(0.75);
+  transition: opacity 0.45s ease, transform 0.6s ease, filter 0.45s ease;
+  transform: scale(1.02);
+}
+
+.htr-card.is-active .htr-venue-video {
+  opacity: 0.36;
+  filter: sepia(0.18) contrast(1.06) brightness(0.88);
+  transform: scale(1.07);
+}
+
+.htr-venue-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(14, 10, 11, 0.72) 0%,
+    rgba(16, 11, 12, 0.52) 55%,
+    rgba(14, 10, 11, 0.82) 100%
+  );
+  transition: background 0.4s ease;
+}
+
+.htr-card.is-active .htr-venue-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(14, 10, 11, 0.56) 0%,
+    rgba(16, 11, 12, 0.36) 55%,
+    rgba(14, 10, 11, 0.72) 100%
+  );
+}
+
+/* Card 2: Airplane Diagonal Flight */
+.htr-air-track {
+  position: absolute;
+  inset: -20%;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.htr-card.is-active .htr-air-track {
+  opacity: 1;
+}
+
+.htr-air-path {
+  position: absolute;
+  left: -10%;
+  top: 55%;
+  width: 130%;
+  height: 2px;
+  border-top: 1.5px dashed rgba(217, 196, 106, 0.24);
+  transform: rotate(-32deg);
+}
+
+.htr-plane-wrap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 96px;
+  height: 96px;
+  color: #f0d78c;
+  opacity: 0.22;
+  animation: htrFlyDiag 3.8s cubic-bezier(0.35, 0.05, 0.65, 0.95) infinite;
+  animation-play-state: paused;
+}
+
+.htr-card.is-active .htr-plane-wrap {
+  animation-play-state: running;
+}
+
+@keyframes htrFlyDiag {
+  0% {
+    transform: translate3d(-90px, 240px, 0) rotate(-32deg) scale(0.88);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.24;
+  }
+  82% {
+    opacity: 0.24;
+  }
+  100% {
+    transform: translate3d(340px, -60px, 0) rotate(-32deg) scale(1.06);
+    opacity: 0;
+  }
+}
+
+/* Card 3: Horizontal Train on Rail Tracks */
+.htr-rail-track {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.htr-card.is-active .htr-rail-track {
+  opacity: 1;
+}
+
+.htr-rail-lines {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 26%;
+  height: 8px;
+  border-top: 1px solid rgba(217, 196, 106, 0.22);
+  border-bottom: 1.5px solid rgba(217, 196, 106, 0.18);
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 12px,
+    rgba(217, 196, 106, 0.18) 12px 15px
+  );
+}
+
+.htr-train-wrap {
+  position: absolute;
+  bottom: calc(26% + 6px);
+  left: 0;
+  width: 240px;
+  height: 54px;
+  color: #f0d78c;
+  opacity: 0.2;
+  animation: htrRollHoriz 4.2s linear infinite;
+  animation-play-state: paused;
+}
+
+.htr-card.is-active .htr-train-wrap {
+  animation-play-state: running;
+}
+
+@keyframes htrRollHoriz {
+  0% {
+    transform: translate3d(-250px, 0, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.22;
+  }
+  85% {
+    opacity: 0.22;
+  }
+  100% {
+    transform: translate3d(420px, 0, 0);
+    opacity: 0;
+  }
+}
+
+/* Card 4: Horizontal Bus on Highway */
+.htr-road-track {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.htr-card.is-active .htr-road-track {
+  opacity: 1;
+}
+
+.htr-road-lane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 24%;
+  height: 2px;
+  border-top: 2px dashed rgba(217, 196, 106, 0.22);
+}
+
+.htr-bus-wrap {
+  position: absolute;
+  bottom: calc(24% + 5px);
+  left: 0;
+  width: 148px;
+  height: 54px;
+  color: #f0d78c;
+  opacity: 0.22;
+  animation: htrDriveHoriz 4.4s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.htr-card.is-active .htr-bus-wrap {
+  animation-play-state: running;
+}
+
+@keyframes htrDriveHoriz {
+  0% {
+    transform: translate3d(-170px, 0, 0);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.24;
+  }
+  86% {
+    opacity: 0.24;
+  }
+  100% {
+    transform: translate3d(410px, 0, 0);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .htr-plane-wrap,
+  .htr-train-wrap,
+  .htr-bus-wrap {
+    animation: none !important;
+  }
+}

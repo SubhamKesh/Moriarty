@@ -14,6 +14,16 @@ const REQUEST_TIMEOUT_MS = 15_000;
 export function buildServer() {
   const router = createRouter();
 
+  // Prevent indexing of the backend API subdomain (api.moriarty.gcettb.in)
+  router.get('/robots.txt', (_req, res) => {
+    const body = 'User-agent: *\nDisallow: /\n';
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader('Content-Length', Buffer.byteLength(body));
+    res.end(body);
+  });
+
   // Health check endpoint
   router.get('/api/v1/health', async (_req, res) => {
     try {

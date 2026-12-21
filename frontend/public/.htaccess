@@ -1,9 +1,26 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+
+  # Enforce HTTPS and non-www canonical (https://moriarty.gcettb.in)
+  RewriteCond %{HTTPS} !=on [OR]
+  RewriteCond %{HTTP_HOST} ^www\.moriarty\.gcettb\.in$ [NC]
+  RewriteRule ^ https://moriarty.gcettb.in%{REQUEST_URI} [R=301,L]
+
+  # Serve Invite Share Card HTML on /register?ref=CODE while preserving browser URL & ?ref= param
+  RewriteCond %{REQUEST_URI} ^/register/?$ [NC]
+  RewriteCond %{QUERY_STRING} (^|&)ref=[^&]+ [NC]
+  RewriteRule ^ /register-invite.html [L]
+
+  # Serve existing static files and prerendered route directories directly
   RewriteRule ^index\.html$ - [L]
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteCond %{REQUEST_FILENAME} !-l
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d [OR]
+  RewriteCond %{REQUEST_FILENAME} -l
+  RewriteRule ^ - [L]
+
+  # SPA fallback for client-rendered private/app routes
   RewriteRule . /index.html [L]
 </IfModule>
+
+ErrorDocument 404 /404.html

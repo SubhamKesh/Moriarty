@@ -1,0 +1,405 @@
+{
+  "_help": {
+    "overview": "Single source of truth for all MORIARTY 2K27 SEO copy, keywords, Open Graph / Twitter metadata, JSON-LD, sitemap entries, and build-time prerendering. Edit this file freely without touching any React or build code.",
+    "howToAddAKeyword": "Add a phrase to secondaryKeywords, longTailKeywords, locationKeywords, or brandKeywords inside the matching page (or under global). Keep primaryKeyword unique per page.",
+    "metaKeywordsNote": "Google Search ignores <meta name='keywords'>. It is emitted only as a low-value optional tag for legacy parsers; real ranking signals come from page titles, headings, visible body copy, and structured data.",
+    "validation": "Run `npm run seo:check` inside frontend/ after editing. It fails with clear errors if titles exceed 60 chars, descriptions fall outside 70-160 chars, primary keywords repeat across pages, or required fields are missing.",
+    "needsFromYou": [
+      "Replace global.event.contactEmail placeholder ('CONTACT_EMAIL_PLACEHOLDER') once you confirm the official public event email.",
+      "Add multi-size favicons and replace global.organization.logoUrl placeholder ('ORGANIZATION_LOGO_URL_PLACEHOLDER') when your final logo files are ready."
+    ]
+  },
+  "global": {
+    "siteName": "MORIARTY 2K27",
+    "canonicalOrigin": "https://moriarty.gcettb.in",
+    "apiOrigin": "https://api.moriarty.gcettb.in",
+    "language": "en-IN",
+    "ogLocale": "en_IN",
+    "themeColor": "#0c0c0e",
+    "defaultOgImage": "/og-base.jpg",
+    "defaultOgImageAlt": "MORIARTY 2K27 — GCETTB Inter-College Software and Hardware Hackathon, Rs 1,00,000+ Prize Pool",
+    "inviteOgImage": "/og-invite.jpg",
+    "inviteOgImageAlt": "You are invited to MORIARTY 2K27 — Inter-College Software and Hardware Hackathon at GCETTB Berhampore",
+    "brandKeywords": [
+      "Moriarty 2K27",
+      "Moriarty Hackathon",
+      "Moriarty Hackathon GCETTB",
+      "GCETTB Centenary Hackathon",
+      "GDG on Campus GCETTB",
+      "IEEE GCETTB"
+    ],
+    "locationKeywords": [
+      "hackathon in India",
+      "West Bengal hackathon",
+      "Berhampore hackathon",
+      "Murshidabad hackathon",
+      "GCETTB Berhampore",
+      "Kolkata region college hackathon"
+    ],
+    "event": {
+      "officialName": "MORIARTY 2K27 — Inter-College Software & Hardware Hackathon",
+      "tagline": "Every problem leaves clues. Every team has a case to crack.",
+      "motto": "OBSERVE. DEDUCE. BUILD. PRESENT.",
+      "edition": "GCETTB Centenary Celebration (1927–2027)",
+      "attendanceMode": "Hybrid",
+      "registrationOpens": "2026-12-16T19:00:00+05:30",
+      "round1Opens": "2027-01-01T22:00:00+05:30",
+      "registrationDeadline": "2027-02-13T23:59:00+05:30",
+      "round1Results": "2027-02-21T23:59:00+05:30",
+      "round2Date": "2027-03-01T10:00:00+05:30",
+      "round2Results": "2027-03-03T23:59:00+05:30",
+      "startDate": "2027-03-16T09:00:00+05:30",
+      "endDate": "2027-03-17T18:00:00+05:30",
+      "prizePoolText": "₹1,00,000+",
+      "softwareFeeInr": 49,
+      "hardwareFeeInr": 99,
+      "softwareTeamSize": "1–5 members (solo permitted)",
+      "hardwareTeamSize": "1–4 members",
+      "eligibility": "Open to B.Tech, Polytechnic, B.Sc, undergraduate college students, and Class 11–12 students across India.",
+      "contactEmail": "CONTACT_EMAIL_PLACEHOLDER",
+      "venue": {
+        "name": "Government College of Engineering & Textile Technology, Berhampore",
+        "streetAddress": "4, Cantonment Road, P.O. Berhampore",
+        "addressLocality": "Berhampore",
+        "addressRegion": "West Bengal",
+        "postalCode": "742101",
+        "addressCountry": "IN"
+      }
+    },
+    "organization": {
+      "name": "GDG on Campus GCETTB & IEEE GCETTB Student Branch",
+      "alternateName": "MORIARTY 2K27 Organising Committee",
+      "logoUrl": "ORGANIZATION_LOGO_URL_PLACEHOLDER",
+      "sameAs": [
+        "https://www.instagram.com/gdg.gcett.b",
+        "https://www.linkedin.com/showcase/google-developer-groups/about/",
+        "https://x.com/googledevgroups",
+        "https://discord.gg/bhV8jN3gFZ",
+        "https://whatsapp.com/channel/0029VbErWCnAojYpOfeSwA0k",
+        "https://www.youtube.com/gdgs"
+      ]
+    }
+  },
+  "inviteCard": {
+    "ogTitle": "You're Invited to MORIARTY 2K27 — GCETTB Hackathon",
+    "ogDescription": "You've been invited to crack the case at MORIARTY 2K27. Software & Hardware tracks, ₹1,00,000+ prize pool, hybrid hackathon at GCETTB Berhampore.",
+    "twitterTitle": "You're Invited to MORIARTY 2K27 — GCETTB Hackathon",
+    "twitterDescription": "Join MORIARTY 2K27 (Software & Hardware tracks) — ₹1,00,000+ prize pool. Open to B.Tech, Polytechnic, B.Sc & Class 11–12 students across India.",
+    "ogImage": "/og-invite.jpg"
+  },
+  "pages": {
+    "home": {
+      "route": "/",
+      "indexable": true,
+      "inSitemap": true,
+      "sitemapPriority": 1.0,
+      "changefreq": "weekly",
+      "primaryKeyword": "Moriarty 2K27 hackathon",
+      "secondaryKeywords": [
+        "GCETTB hackathon 2027",
+        "inter-college software and hardware hackathon",
+        "student hackathon India 2027",
+        "West Bengal engineering hackathon"
+      ],
+      "longTailKeywords": [
+        "hybrid software and hardware hackathon in West Bengal",
+        "college hackathon for B.Tech Polytechnic B.Sc and Class 11-12 students",
+        "24 hour offline hackathon at GCETTB Berhampore"
+      ],
+      "questionKeywords": [
+        "What is MORIARTY 2K27 hackathon?",
+        "Who can participate in MORIARTY 2K27?",
+        "What is the prize pool for MORIARTY 2K27?"
+      ],
+      "locationKeywords": [
+        "GCETTB Berhampore",
+        "Murshidabad West Bengal",
+        "India"
+      ],
+      "brandKeywords": [
+        "MORIARTY 2K27",
+        "GDG on Campus GCETTB",
+        "IEEE GCETTB"
+      ],
+      "titleTemplate": "MORIARTY 2K27 | GCETTB Software & Hardware Hackathon",
+      "metaDescription": "MORIARTY 2K27 is a hybrid Software & Hardware hackathon by GCETTB Berhampore with a ₹1,00,000+ prize pool for B.Tech, Polytechnic, B.Sc & Class 11–12 students.",
+      "ogTitle": "MORIARTY 2K27 — Inter-College Software & Hardware Hackathon",
+      "ogDescription": "Every problem leaves clues. Hybrid hackathon by GDG on Campus & IEEE GCETTB with ₹1,00,000+ prize pool. Finals on 16–17 Mar 2027 at GCETTB Berhampore.",
+      "twitterTitle": "MORIARTY 2K27 | GCETTB Software & Hardware Hackathon",
+      "twitterDescription": "Hybrid Software & Hardware hackathon with ₹1,00,000+ prize pool. Open to B.Tech, Polytechnic, B.Sc & Class 11–12 students across India.",
+      "imageAltSuggestions": [
+        "MORIARTY 2K27 official crime-dossier emblem for GCETTB Berhampore hackathon",
+        "GCETTB Berhampore Centenary Software and Hardware Hackathon showcase"
+      ],
+      "notes": "Primary landing page. Keep hero H1 aligned with event name and tracks."
+    },
+    "register": {
+      "route": "/register",
+      "indexable": true,
+      "inSitemap": true,
+      "sitemapPriority": 0.9,
+      "changefreq": "weekly",
+      "primaryKeyword": "Moriarty 2K27 registration",
+      "secondaryKeywords": [
+        "register for GCETTB hackathon",
+        "student hackathon registration India 2027",
+        "software and hardware hackathon signup"
+      ],
+      "longTailKeywords": [
+        "how to register for Moriarty 2K27 hackathon online",
+        "hackathon registration for Polytechnic and Class 11-12 students in India"
+      ],
+      "questionKeywords": [
+        "How do I register for MORIARTY 2K27?",
+        "What is the registration fee for MORIARTY 2K27?",
+        "What is the last date to register for MORIARTY 2K27?"
+      ],
+      "locationKeywords": [
+        "India",
+        "West Bengal",
+        "Berhampore"
+      ],
+      "brandKeywords": [
+        "MORIARTY 2K27",
+        "GCETTB"
+      ],
+      "titleTemplate": "Register for MORIARTY 2K27 | GCETTB Hackathon",
+      "metaDescription": "Register for MORIARTY 2K27 before 13 Feb 2027. Software (₹49/member, 1–5) & Hardware (₹99/member, 1–4) tracks for B.Tech, Polytechnic, B.Sc & Class 11–12.",
+      "ogTitle": "Register for MORIARTY 2K27 — GCETTB Hackathon",
+      "ogDescription": "Sign up your team or go solo for MORIARTY 2K27 before 13 Feb 2027. Software & Hardware tracks with a ₹1,00,000+ prize pool.",
+      "twitterTitle": "Register for MORIARTY 2K27 | GCETTB Hackathon",
+      "twitterDescription": "Register before 13 Feb 2027 for MORIARTY 2K27 Software & Hardware tracks. Open to B.Tech, Polytechnic, B.Sc & Class 11–12 students.",
+      "imageAltSuggestions": [
+        "MORIARTY 2K27 participant registration portal"
+      ],
+      "notes": "Canonical stays /register even when ?ref=CODE is present; .htaccess serves register-invite.html for ?ref= URLs."
+    },
+    "faq": {
+      "route": "/faq",
+      "indexable": true,
+      "inSitemap": true,
+      "sitemapPriority": 0.8,
+      "changefreq": "weekly",
+      "primaryKeyword": "Moriarty 2K27 FAQ",
+      "secondaryKeywords": [
+        "hackathon eligibility rules India",
+        "Moriarty hackathon team size and fees",
+        "GCETTB hackathon PPT round rules"
+      ],
+      "longTailKeywords": [
+        "can Class 11 and 12 or Polytechnic students join Moriarty 2K27",
+        "Moriarty 2K27 solo participation and hardware round guidelines"
+      ],
+      "questionKeywords": [
+        "Who is eligible for MORIARTY 2K27?",
+        "Can I participate solo in MORIARTY 2K27?",
+        "What are the Software and Hardware team sizes and registration fees?",
+        "When is the offline 24-hour hackathon finale at GCETTB Berhampore?",
+        "What are the key deadlines for Round 1 PPT submission and Round 2 screening?"
+      ],
+      "locationKeywords": [
+        "GCETTB Berhampore",
+        "West Bengal",
+        "India"
+      ],
+      "brandKeywords": [
+        "MORIARTY 2K27",
+        "GDG on Campus GCETTB",
+        "IEEE GCETTB"
+      ],
+      "titleTemplate": "MORIARTY 2K27 FAQ | Rules, Eligibility, Fees & Rounds",
+      "metaDescription": "Answers to MORIARTY 2K27 FAQs: eligibility for B.Tech, Polytechnic, B.Sc & Class 11–12 students, team sizes, ₹49/₹99 fees, PPT submission, and finale dates.",
+      "ogTitle": "MORIARTY 2K27 FAQ — Eligibility, Tracks, Fees & Timeline",
+      "ogDescription": "Everything you need to know about MORIARTY 2K27: eligibility, solo entry, Software & Hardware tracks, fees, and the 16–17 Mar 2027 finale.",
+      "twitterTitle": "MORIARTY 2K27 FAQ | Rules, Eligibility & Fees",
+      "twitterDescription": "Eligibility, team size, ₹49/₹99 fees, Round 1 PPT rules, and offline finale details for MORIARTY 2K27 at GCETTB Berhampore.",
+      "imageAltSuggestions": [
+        "MORIARTY 2K27 frequently asked questions dossier"
+      ],
+      "notes": "Paired with FAQPage JSON-LD generated from verified brochure & user facts."
+    },
+    "how-to-reach": {
+      "route": "/how-to-reach",
+      "indexable": true,
+      "inSitemap": true,
+      "sitemapPriority": 0.7,
+      "changefreq": "monthly",
+      "primaryKeyword": "how to reach GCETTB Berhampore",
+      "secondaryKeywords": [
+        "GCETTB Berhampore address and directions",
+        "Moriarty 2K27 offline hackathon venue",
+        "Berhampore Court station to GCETTB"
+      ],
+      "longTailKeywords": [
+        "how to reach Government College of Engineering and Textile Technology Berhampore by train air and road",
+        "directions to GCETTB 4 Cantonment Road Berhampore Murshidabad"
+      ],
+      "questionKeywords": [
+        "How do I reach GCETTB Berhampore for the MORIARTY 2K27 offline finale?",
+        "Which railway station and airport are closest to GCETTB Berhampore?"
+      ],
+      "locationKeywords": [
+        "Berhampore",
+        "Murshidabad",
+        "West Bengal 742101",
+        "4 Cantonment Road"
+      ],
+      "brandKeywords": [
+        "GCETTB",
+        "MORIARTY 2K27"
+      ],
+      "titleTemplate": "How to Reach GCETTB Berhampore | MORIARTY 2K27 Venue",
+      "metaDescription": "Travel guide to GCETTB Berhampore (4, Cantonment Road, West Bengal 742101) by air, rail, and road for the MORIARTY 2K27 offline hackathon on 16–17 Mar 2027.",
+      "ogTitle": "How to Reach GCETTB Berhampore — MORIARTY 2K27 Venue Guide",
+      "ogDescription": "Directions by air, rail, and road to Government College of Engineering & Textile Technology, Berhampore for the 16–17 Mar 2027 finale.",
+      "twitterTitle": "How to Reach GCETTB Berhampore | MORIARTY 2K27",
+      "twitterDescription": "Air, rail, and road travel guide to GCETTB Berhampore (West Bengal 742101) for the MORIARTY 2K27 offline hackathon.",
+      "imageAltSuggestions": [
+        "GCETTB Berhampore campus architecture sketch and directions"
+      ],
+      "notes": "Targets venue & campus travel intent for offline finalists."
+    },
+    "notices": {
+      "route": "/notices",
+      "indexable": true,
+      "inSitemap": true,
+      "sitemapPriority": 0.7,
+      "changefreq": "daily",
+      "primaryKeyword": "Moriarty 2K27 notices",
+      "secondaryKeywords": [
+        "Moriarty hackathon announcements",
+        "GCETTB hackathon round results and updates",
+        "Moriarty 2K27 schedule updates"
+      ],
+      "longTailKeywords": [
+        "official notices and round 1 round 2 announcements for Moriarty 2K27",
+        "latest updates from Moriarty hackathon GCETTB Berhampore"
+      ],
+      "questionKeywords": [
+        "Where are MORIARTY 2K27 round results and official notices published?"
+      ],
+      "locationKeywords": [
+        "GCETTB Berhampore",
+        "West Bengal"
+      ],
+      "brandKeywords": [
+        "MORIARTY 2K27",
+        "GCETTB"
+      ],
+      "titleTemplate": "Official Notices & Updates | MORIARTY 2K27 Hackathon",
+      "metaDescription": "Read official MORIARTY 2K27 notices, registration deadlines, Round 1 PPT guidelines, Round 2 screening updates, and finale announcements from GCETTB.",
+      "ogTitle": "Official Notices & Announcements — MORIARTY 2K27",
+      "ogDescription": "Latest dispatches, round deadlines, and official announcements for MORIARTY 2K27 at GCETTB Berhampore.",
+      "twitterTitle": "Official Notices | MORIARTY 2K27 Hackathon",
+      "twitterDescription": "Stay updated on MORIARTY 2K27 deadlines, Round 1 & Round 2 announcements, and offline finale dispatches.",
+      "imageAltSuggestions": [
+        "MORIARTY 2K27 official noticeboard dispatches"
+      ],
+      "notes": "High changefreq during active hackathon rounds."
+    },
+    "gallery": {
+      "route": "/gallery",
+      "indexable": true,
+      "inSitemap": true,
+      "sitemapPriority": 0.6,
+      "changefreq": "weekly",
+      "primaryKeyword": "Moriarty 2K27 gallery",
+      "secondaryKeywords": [
+        "GCETTB hackathon photos and videos",
+        "Moriarty hackathon highlights",
+        "GDG and IEEE GCETTB event moments"
+      ],
+      "longTailKeywords": [
+        "photos and highlight videos from Moriarty 2K27 hackathon at GCETTB Berhampore"
+      ],
+      "questionKeywords": [
+        "Where can I view photos and videos from MORIARTY 2K27?"
+      ],
+      "locationKeywords": [
+        "GCETTB Berhampore",
+        "West Bengal"
+      ],
+      "brandKeywords": [
+        "MORIARTY 2K27",
+        "GCETTB"
+      ],
+      "titleTemplate": "Event Gallery | MORIARTY 2K27 Photos & Highlights",
+      "metaDescription": "Explore official photos, campus moments, and highlight videos from MORIARTY 2K27, the inter-college Software & Hardware hackathon at GCETTB Berhampore.",
+      "ogTitle": "Event Gallery — MORIARTY 2K27 at GCETTB Berhampore",
+      "ogDescription": "Browse official photos and highlight videos from the MORIARTY 2K27 hackathon hosted by GDG on Campus & IEEE GCETTB.",
+      "twitterTitle": "Event Gallery | MORIARTY 2K27 Hackathon",
+      "twitterDescription": "Photos and highlight videos from MORIARTY 2K27 at GCETTB Berhampore.",
+      "imageAltSuggestions": [
+        "MORIARTY 2K27 hackathon participants collaborating at GCETTB Berhampore"
+      ],
+      "notes": "Use descriptive alt text for uploaded photos in Admin CMS."
+    },
+    "organisers": {
+      "route": "/organisers/:chapter",
+      "indexable": false,
+      "inSitemap": false,
+      "robots": "noindex, follow",
+      "primaryKeyword": "Moriarty 2K27 organising chapters",
+      "secondaryKeywords": [
+        "GDG on Campus GCETTB team",
+        "IEEE GCETTB Student Branch team"
+      ],
+      "longTailKeywords": [
+        "organisers behind Moriarty 2K27 hackathon at GCETTB Berhampore"
+      ],
+      "questionKeywords": [
+        "Which student chapters organise MORIARTY 2K27?"
+      ],
+      "locationKeywords": [
+        "GCETTB Berhampore",
+        "West Bengal"
+      ],
+      "brandKeywords": [
+        "GDG on Campus GCETTB",
+        "IEEE GCETTB"
+      ],
+      "titleTemplate": "Organising Chapters | MORIARTY 2K27 GCETTB",
+      "metaDescription": "Meet the GDG on Campus GCETTB and IEEE GCETTB Student Branch organising chapters coordinating MORIARTY 2K27 at GCETTB Berhampore.",
+      "ogTitle": "Organising Chapters — MORIARTY 2K27 GCETTB",
+      "ogDescription": "GDG on Campus GCETTB and IEEE GCETTB Student Branch — student chapters coordinating MORIARTY 2K27.",
+      "twitterTitle": "Organising Chapters | MORIARTY 2K27",
+      "twitterDescription": "Meet the GDG on Campus GCETTB and IEEE GCETTB chapters behind MORIARTY 2K27.",
+      "imageAltSuggestions": [
+        "GDG on Campus GCETTB and IEEE GCETTB organising committee"
+      ],
+      "notes": "Set to noindex, follow until real chapter profiles replace fallback placeholders in production. Flip indexable/inSitemap to true once populated."
+    },
+    "terms": {
+      "route": "/terms",
+      "indexable": false,
+      "inSitemap": false,
+      "robots": "noindex, follow",
+      "primaryKeyword": "Moriarty 2K27 terms and conditions",
+      "secondaryKeywords": [
+        "Moriarty hackathon rules and participant agreement"
+      ],
+      "longTailKeywords": [
+        "official terms and conditions for Moriarty 2K27 participants"
+      ],
+      "questionKeywords": [
+        "What are the official terms and conditions for MORIARTY 2K27?"
+      ],
+      "locationKeywords": [
+        "GCETTB Berhampore"
+      ],
+      "brandKeywords": [
+        "MORIARTY 2K27"
+      ],
+      "titleTemplate": "Terms & Conditions | MORIARTY 2K27 Hackathon",
+      "metaDescription": "Official participant terms, fee policies, PPT submission rules, and judging guidelines for MORIARTY 2K27 at GCETTB Berhampore.",
+      "ogTitle": "Terms & Conditions — MORIARTY 2K27",
+      "ogDescription": "Official rules and participant agreement for MORIARTY 2K27.",
+      "twitterTitle": "Terms & Conditions | MORIARTY 2K27",
+      "twitterDescription": "Official hackathon rules and participant agreement for MORIARTY 2K27.",
+      "imageAltSuggestions": [
+        "MORIARTY 2K27 official rules document"
+      ],
+      "notes": "Intentionally noindex, follow and excluded from sitemap."
+    }
+  }
+}

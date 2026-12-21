@@ -24,6 +24,7 @@ function About() {
   const typedRef = useRef(null);
   const restRef = useRef(null);
   const caretRef = useRef(null);
+  const bloomAnchorRef = useRef(null);
   const coreSplatRef = useRef(null);
   const spraySplatRef = useRef(null);
 
@@ -73,13 +74,21 @@ function About() {
 
     const updateBloom = () => {
       rafId = 0;
-      const rect = section.getBoundingClientRect();
-      const vh = window.innerHeight || 1;
-      // Extended travel: starts as #about enters the bottom of the viewport
-      // and keeps blooming smoothly until well past the top of #about.
-      const startY = vh * 0.98;
-      const endY = -Math.min(rect.height * 0.38, vh * 0.48);
-      const raw = clamp01((startY - rect.top) / Math.max(1, startY - endY));
+      const vh = window.visualViewport?.height || window.innerHeight || 1;
+      const isMobile = window.innerWidth < 768;
+      const anchor = bloomAnchorRef.current;
+      let raw;
+      if (isMobile && anchor) {
+        const aRect = anchor.getBoundingClientRect();
+        const startY = vh * 1.06;
+        const endY = vh * 0.28;
+        raw = clamp01((startY - aRect.top) / Math.max(1, startY - endY));
+      } else {
+        const rect = section.getBoundingClientRect();
+        const startY = vh * 0.98;
+        const endY = -Math.min(rect.height * 0.38, vh * 0.48);
+        raw = clamp01((startY - rect.top) / Math.max(1, startY - endY));
+      }
       const pCore = easeBloom(raw);
 
       const coreScale = startScale + (1 - startScale) * pCore;
@@ -106,11 +115,15 @@ function About() {
     updateBloom();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule, { passive: true });
+    window.visualViewport?.addEventListener("scroll", schedule, { passive: true });
+    window.visualViewport?.addEventListener("resize", schedule, { passive: true });
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
+      window.visualViewport?.removeEventListener("scroll", schedule);
+      window.visualViewport?.removeEventListener("resize", schedule);
     };
   }, [reduce, lite]);
 
@@ -148,9 +161,9 @@ function About() {
       {
     /* Blood: sits under the paper, anchored to the figure's position, scrubbed with scroll. */
   }
-      <div className="ab-anchor ab-anchor--bloom" aria-hidden="true">
-        {!(lite && !ABOUT_CONFIG.lite.spray) && <img ref={spraySplatRef} className="ab-splat ab-splat--spray" src={splatSprayUrl} alt="" loading="lazy" decoding="async" />}
-        <img ref={coreSplatRef} className="ab-splat ab-splat--core" src={splatCoreUrl} alt="" loading="lazy" decoding="async" />
+      <div ref={bloomAnchorRef} className="ab-anchor ab-anchor--bloom" aria-hidden="true">
+        <img ref={spraySplatRef} className="ab-splat ab-splat--spray" src={splatSprayUrl} alt="" loading="eager" decoding="async" />
+        <img ref={coreSplatRef} className="ab-splat ab-splat--core" src={splatCoreUrl} alt="" loading="eager" decoding="async" />
       </div>
 
       <Container>

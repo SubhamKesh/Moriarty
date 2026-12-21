@@ -30,7 +30,7 @@ export default function HeroActions() {
       transition={{ delay: at(reduceMotion, T.copy), duration: 0.75 }}
     >
       <h1 id="hero-heading" style={visuallyHidden}>
-        {siteSettings?.name || "Moriarty 2K27"}
+        {siteSettings?.name || "MORIARTY 2K27 — GCETTB Inter-College Software & Hardware Hackathon"}
       </h1>
       <div className="hero-buttons flex flex-wrap items-center justify-center gap-3">
         <Link className="button button-primary" to="/register">

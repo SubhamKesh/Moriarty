@@ -45,7 +45,7 @@ export default function ChapterOrganisersPage() {
     meta.key === "ieee" ? siteSettings?.ieeeLogoUrl : siteSettings?.gdgLogoUrl;
 
   return (
-    <div className="min-h-screen bg-ink text-[#ece3d6]">
+    <main className="min-h-screen bg-ink text-[#ece3d6]">
       <section className="relative overflow-hidden py-16 md:py-24">
         <div
           aria-hidden
@@ -179,6 +179,6 @@ export default function ChapterOrganisersPage() {
           </div>
         )}
       </Modal>
-    </div>
+    </main>
   );
 }

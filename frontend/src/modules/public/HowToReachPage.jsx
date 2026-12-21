@@ -6,7 +6,7 @@ export default function HowToReachPage() {
   return (
     <>
       <Navbar />
-      <HowToReachSection standalone />
+      <main><HowToReachSection standalone /></main>
       <Footer />
     </>
   );

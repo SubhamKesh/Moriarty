@@ -683,6 +683,7 @@ async function handleCompleteOnboarding(req, res) {
       portfolio: String(body.socials.portfolio || '').trim().slice(0, 255),
       ...(body.department ? { department: String(body.department).trim().slice(0, 120) } : {}),
       ...(body.yearOfStudy ? { yearOfStudy: String(body.yearOfStudy).trim().slice(0, 40) } : {}),
+      gdgChapterMember: Boolean(body.gdgChapterMember ?? body.socials?.gdgChapterMember ?? false),
     });
   }
 

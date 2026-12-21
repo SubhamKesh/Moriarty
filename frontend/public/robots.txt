@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /forgot-password
+Disallow: /change-password
+Disallow: /onboarding
+Disallow: /register/onboarding
+Disallow: /dashboard
+Disallow: /payment
+Disallow: /submit-ppt
+Disallow: /round-2
+Disallow: /offline-round
+Disallow: /final-results
+Disallow: /judge
+Disallow: /admin
+Disallow: /superadmin
+
+Sitemap: https://moriarty.gcettb.in/sitemap.xml

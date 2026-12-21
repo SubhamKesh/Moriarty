@@ -1,4 +1,5 @@
 import ErrorBoundary from "@/components/ErrorBoundary";
+import SeoHead from "@/components/SeoHead";
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider } from "@/context/AuthContext";
@@ -16,6 +17,7 @@ const TermsPage = lazy(() => import("@/modules/public/TermsPage"));
 const HowToReachPage = lazy(() => import("@/modules/public/HowToReachPage"));
 const GalleryPage = lazy(() => import("@/modules/public/GalleryPage"));
 const ChapterOrganisersPage = lazy(() => import("@/modules/public/ChapterOrganisersPage"));
+const NotFoundPage = lazy(() => import("@/modules/public/NotFoundPage"));
 
 const LoginPage = lazy(() => import("@/modules/auth/LoginPage"));
 const RegisterPage = lazy(() => import("@/modules/auth/RegisterPage"));
@@ -209,6 +211,7 @@ export default function App() {
         <ToastProvider>
           <AuthProvider>
             <BootstrapProvider>
+              <SeoHead />
               <ScrollManager />
               <Suspense fallback={<div className="min-h-screen bg-[#0c0c0e]" />}>
                 <Routes>
@@ -450,7 +453,7 @@ export default function App() {
                     }
                   />
 
-                  <Route path="*" element={<Navigate to="/" replace />} />
+                  <Route path="*" element={<NotFoundPage />} />
                 </Routes>
               </Suspense>
             </BootstrapProvider>

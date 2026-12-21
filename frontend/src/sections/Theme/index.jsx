@@ -25,6 +25,10 @@ function Theme({ themes }) {
   }, [track, items.length]);
 
   const choose = (key) => {
+    if (track === key) {
+      setTrack(null);
+      return;
+    }
     setTrack(key);
     setAnimTick((n) => n + 1);
     requestAnimationFrame(() =>
