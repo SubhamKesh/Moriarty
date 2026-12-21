@@ -24,6 +24,7 @@ import {
   handleUpdatePaymentSettings,
 } from './superAdmin.payments.js';
 import {
+  handleApproveGcettbUser,
   handleDeleteRegistration,
   handleDeleteUser,
   handleGetUserDetail,
@@ -112,6 +113,7 @@ export function registerSuperAdminModule(router) {
   router.get('/api/v1/superadmin/users', requireAuth, sa, handleListUsers);
   router.get('/api/v1/superadmin/users/:id', requireAuth, sa, handleGetUserDetail);
   router.delete('/api/v1/superadmin/users/:id', requireAuth, requireCsrf, sa, withInvalidation(handleDeleteUser, invalidateLeaderboardCache));
+  router.post('/api/v1/superadmin/users/:id/gcettb-approve', requireAuth, requireCsrf, sa, withInvalidation(handleApproveGcettbUser, invalidateLeaderboardCache));
   router.delete('/api/v1/superadmin/registrations/:teamId', requireAuth, requireCsrf, sa, withInvalidation(handleDeleteRegistration, invalidateLeaderboardCache));
 
   // 4. Judge References, Aggregated Scores & Round Control

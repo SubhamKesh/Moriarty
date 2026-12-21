@@ -12,6 +12,9 @@ import {
   Clock,
   Lock,
   Trash2,
+  CheckCircle2,
+  Info,
+  X,
 } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import Modal from "@/components/ui/Modal";
@@ -65,6 +68,9 @@ export default function UserProfilesPanel() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [approveTarget, setApproveTarget] = useState(null);
+  const [approving, setApproving] = useState(false);
+  const [gcettbInfoOpen, setGcettbInfoOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -81,6 +87,23 @@ export default function UserProfilesPanel() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const confirmGcettbApprove = async () => {
+    if (!approveTarget || approving) return;
+    setApproving(true);
+    try {
+      const res = await api.post(`/superadmin/users/${approveTarget.id}/gcettb-approve`);
+      toast.success(
+        `Approved ${res?.teamName || approveTarget.teamName || approveTarget.fullName} (GCETTB payment bypassed — PPT upload unlocked).`
+      );
+      setApproveTarget(null);
+      await load();
+    } catch (err) {
+      toast.error(err.message || "Could not approve GCETTB team.");
+    } finally {
+      setApproving(false);
+    }
+  };
 
   const confirmDeleteUser = async () => {
     if (!deleteTarget || deleting) return;
@@ -153,7 +176,23 @@ export default function UserProfilesPanel() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl text-chalk">User Details & Payment Status</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-2xl text-chalk">User Details & Payment Status</h2>
+            <button
+              type="button"
+              onClick={() => setGcettbInfoOpen((prev) => !prev)}
+              aria-label="GCETTB free participation approval info"
+              aria-expanded={gcettbInfoOpen}
+              title="About the blue GCETTB Approve button"
+              className={`inline-flex size-7 cursor-pointer items-center justify-center rounded-sm border transition ${
+                gcettbInfoOpen
+                  ? "border-sky-400 bg-sky-500 text-[#0c0c0e]"
+                  : "border-sky-400/55 bg-sky-500/15 text-sky-300 hover:border-sky-300 hover:bg-sky-500/25"
+              }`}
+            >
+              <Info className="size-4" />
+            </button>
+          </div>
           <p className="mt-0.5 text-xs text-muted">
             Complete participant profiles, contact details, onboarding progress, and current payment status.
           </p>
@@ -177,6 +216,29 @@ export default function UserProfilesPanel() {
           ))}
         </div>
       </div>
+
+      {gcettbInfoOpen && (
+        <div className="flex items-start justify-between gap-3 rounded-sm border border-sky-400/50 bg-sky-950/35 px-4 py-3 text-xs text-chalk/90">
+          <div className="space-y-1">
+            <p className="inline-flex items-center gap-1.5 font-display text-xs uppercase tracking-wider text-sky-300">
+              <CheckCircle2 className="size-3.5" /> Blue Approve Button — GCETTB Free Participation
+            </p>
+            <p className="leading-relaxed text-paper/85">
+              The blue <strong className="text-sky-200">Approve</strong> button automatically appears beside students and teams where{" "}
+              <strong>every member is from GCETTB</strong> (Government College of Engineering and Textile Technology, Berhampore) and payment is not yet approved. Clicking it directly approves them for{" "}
+              <strong>free participation</strong> (₹0 waiver), locks their roster, bypasses the payment wall, and unlocks PPT upload immediately (excluded from Referral Benefit Points).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setGcettbInfoOpen(false)}
+            aria-label="Close GCETTB approval info"
+            className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-sky-300/30 text-sky-200/80 transition hover:border-sky-300 hover:text-white"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      )}
 
       <div className="relative max-w-md">
         <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted" />
@@ -284,6 +346,16 @@ export default function UserProfilesPanel() {
                           </td>
                           <td className="px-4 py-3 text-right">
                             <div className="inline-flex items-center justify-end gap-1.5">
+                              {u.isGcettbTeamEligible && (
+                                <button
+                                  type="button"
+                                  title="Approve GCETTB team to bypass payment wall & unlock PPT upload"
+                                  onClick={() => setApproveTarget(u)}
+                                  className="inline-flex cursor-pointer items-center gap-1 rounded-sm border border-sky-400/75 bg-sky-600/25 px-2.5 py-1 font-display text-[11px] font-medium text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/35"
+                                >
+                                  <CheckCircle2 className="size-3.5" /> Approve
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 disabled={loadingDetail}
@@ -549,6 +621,47 @@ export default function UserProfilesPanel() {
                 className={buttonClasses("primary", "gap-1.5 text-xs disabled:opacity-50")}
               >
                 <Trash2 className="size-3.5" /> {deleting ? "Deleting..." : "Delete Permanently"}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(approveTarget)}
+        onClose={() => !approving && setApproveTarget(null)}
+        title="Approve GCETTB Payment Waiver"
+        maxWidth="max-w-md"
+      >
+        {approveTarget && (
+          <div className="space-y-4 text-sm text-chalk/90">
+            <p>
+              Bypass the payment wall for{" "}
+              <strong className="text-sky-300">{approveTarget.teamName || approveTarget.fullName}</strong>?
+            </p>
+            <ul className="space-y-1.5 rounded-sm border border-sky-400/30 bg-ink/80 p-3 text-xs text-paper/85">
+              <li>• Verified that every member of this team is from <strong>GCETTB</strong>.</li>
+              <li>• Team payment will be marked <strong>APPROVED</strong> (₹0 waiver) and roster locked.</li>
+              <li>• Team immediately becomes eligible to <strong>upload their PPT</strong>.</li>
+              <li>• Fee-waived teams are <strong>excluded</strong> from Referral Benefit Points.</li>
+            </ul>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={approving}
+                onClick={() => setApproveTarget(null)}
+                className={buttonClasses("ghost", "text-xs")}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={approving}
+                onClick={confirmGcettbApprove}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-sky-400/80 bg-sky-600 px-4 py-1.5 font-display text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-sky-500 disabled:opacity-50"
+              >
+                <CheckCircle2 className="size-3.5" />
+                {approving ? "Approving..." : "Confirm Approve"}
               </button>
             </div>
           </div>

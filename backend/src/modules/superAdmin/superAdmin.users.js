@@ -2,7 +2,24 @@ import { query, withTransaction } from '../../core/db.js';
 import { AppError, sendOk } from '../../core/http.js';
 import { logAdminAudit, parseJsonField, parsePagination, parsePositiveInt } from '../adminCms/adminCms.helpers.js';
 
-function mapUserRow(u) {
+export function isGcettbCollege(rawCollege) {
+  const norm = String(rawCollege || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  if (!norm) return false;
+  if (/\bgcettb\b/.test(norm)) return true;
+  if (
+    (norm.includes('government college of engineering and textile technology') ||
+      norm.includes('govt college of engineering and textile technology')) &&
+    (norm.includes('berhampore') || norm.includes('baharampur'))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function mapUserRow(u, gcettbTeamSet = new Set()) {
   return {
     id: u.id,
     email: u.email,
@@ -35,6 +52,12 @@ function mapUserRow(u) {
     screenshotUrl: u.payment_proof_url,
     paymentSubmittedAt: u.payment_submitted_at,
     rejectionReason: u.rejection_reason,
+    isGcettbStudent: isGcettbCollege(u.college_name),
+    isGcettbTeamEligible: Boolean(
+      u.team_id &&
+        u.payment_status !== 'APPROVED' &&
+        gcettbTeamSet.has(Number(u.team_id))
+    ),
   };
 }
 
@@ -74,8 +97,33 @@ export async function handleListUsers(req, res) {
     ),
   ]);
 
+  const teamIds = [...new Set(rows.map((r) => r.team_id).filter(Boolean).map(Number))];
+  const gcettbTeamSet = new Set();
+  if (teamIds.length > 0) {
+    const placeholders = teamIds.map(() => '?').join(',');
+    const teamMembers = await query(
+      `SELECT team_id, college_name FROM users WHERE team_id IN (${placeholders})`,
+      teamIds
+    );
+    const byTeam = new Map();
+    for (const m of teamMembers) {
+      const tid = Number(m.team_id);
+      if (!byTeam.has(tid)) byTeam.set(tid, []);
+      byTeam.get(tid).push(m.college_name);
+    }
+    for (const [tid, colleges] of byTeam.entries()) {
+      if (colleges.length > 0 && colleges.every((c) => isGcettbCollege(c))) {
+        gcettbTeamSet.add(tid);
+      }
+    }
+  }
+
   const total = Number(countRows[0]?.total || 0);
-  return sendOk(res, rows.map(mapUserRow), { page, limit, total, totalPages: Math.ceil(total / limit) });
+  return sendOk(
+    res,
+    rows.map((r) => mapUserRow(r, gcettbTeamSet)),
+    { page, limit, total, totalPages: Math.ceil(total / limit) }
+  );
 }
 
 export async function handleGetUserDetail(req, res) {
@@ -289,4 +337,138 @@ export async function handleDeleteRegistration(req, res) {
   });
 
   return sendOk(res, deletedMeta);
+}
+
+export async function handleApproveGcettbUser(req, res) {
+  const userId = parsePositiveInt(req.params.id, 'id');
+
+  const result = await withTransaction(async (conn) => {
+    const [uRows] = await conn.execute(
+      `SELECT id, email, full_name, college_name, team_id
+       FROM users
+       WHERE id = ? AND role = 'USER'
+       LIMIT 1 FOR UPDATE`,
+      [userId]
+    );
+    if (!uRows.length) {
+      throw new AppError('NOT_FOUND', 'Participant not found.', 404);
+    }
+    const target = uRows[0];
+
+    if (!isGcettbCollege(target.college_name)) {
+      throw new AppError(
+        'GCETTB_REQUIRED',
+        'This participant is not registered under GCETTB.',
+        400
+      );
+    }
+    if (!target.team_id) {
+      throw new AppError(
+        'NO_TEAM',
+        'Participant must create or join a team before payment bypass approval.',
+        400
+      );
+    }
+
+    const [tRows] = await conn.execute(
+      `SELECT id, team_code, team_name, payment_status, stage_status
+       FROM teams
+       WHERE id = ?
+       LIMIT 1 FOR UPDATE`,
+      [target.team_id]
+    );
+    if (!tRows.length) {
+      throw new AppError('NOT_FOUND', 'Team not found.', 404);
+    }
+    const team = tRows[0];
+
+    if (team.payment_status === 'APPROVED') {
+      return {
+        alreadyApproved: true,
+        teamId: team.id,
+        teamName: team.team_name,
+        paymentStatus: 'APPROVED',
+        stageStatus: team.stage_status,
+      };
+    }
+
+    const [members] = await conn.execute(
+      `SELECT id, full_name, email, college_name FROM users WHERE team_id = ? FOR UPDATE`,
+      [team.id]
+    );
+    if (!members.length || !members.every((m) => isGcettbCollege(m.college_name))) {
+      throw new AppError(
+        'GCETTB_TEAM_REQUIRED',
+        'Every member of the team must be from GCETTB to bypass the payment wall.',
+        400
+      );
+    }
+
+    const nextStage = team.stage_status === 'ONBOARDING' ? 'REGISTERED' : team.stage_status;
+    await conn.execute(
+      `UPDATE teams
+       SET payment_status = 'APPROVED',
+           stage_status = ?,
+           is_roster_locked = 1,
+           team_size_snapshot = ?,
+           amount_expected_inr = 0,
+           utr_number = COALESCE(NULLIF(utr_number, ''), 'GCETTB-EXEMPT'),
+           payer_account_holder_name = COALESCE(NULLIF(payer_account_holder_name, ''), 'GCETTB Host College Waiver'),
+           payment_submitted_at = COALESCE(payment_submitted_at, UTC_TIMESTAMP()),
+           reviewed_by = ?,
+           reviewed_at = UTC_TIMESTAMP(),
+           rejection_reason = NULL,
+           admin_notes = 'GCETTB host-college payment waiver approved by Super Admin'
+       WHERE id = ?`,
+      [nextStage, members.length, req.user.id, team.id]
+    );
+
+    // Exclude fee-waived GCETTB teams from referral Benefit Points
+    try {
+      const memberIds = members.map((m) => m.id);
+      if (memberIds.length > 0) {
+        const ph = memberIds.map(() => '?').join(',');
+        await conn.execute(
+          `UPDATE referrals
+           SET status = 'DISQUALIFIED',
+               disqualification_reason = 'GCETTB_FEE_WAIVED',
+               credited_team_id = NULL,
+               credited_at = NULL
+           WHERE referred_user_id IN (${ph}) AND status <> 'DISQUALIFIED'`,
+          memberIds
+        );
+      }
+    } catch {
+      // Referrals table may not be migrated yet; ignore safely
+    }
+
+    await logAdminAudit(conn, req, {
+      sectionKey: 'registrations',
+      action: 'GCETTB_WAIVER_APPROVE',
+      entityId: team.id,
+      beforeSnapshot: {
+        paymentStatus: team.payment_status,
+        stageStatus: team.stage_status,
+      },
+      afterSnapshot: {
+        paymentStatus: 'APPROVED',
+        stageStatus: nextStage,
+        waiver: 'GCETTB_HOST_COLLEGE',
+        memberCount: members.length,
+        referralExcluded: true,
+      },
+    });
+
+    return {
+      alreadyApproved: false,
+      teamId: team.id,
+      teamCode: team.team_code,
+      teamName: team.team_name,
+      paymentStatus: 'APPROVED',
+      stageStatus: nextStage,
+      memberCount: members.length,
+    };
+  });
+
+  return sendOk(res, result);
 }
