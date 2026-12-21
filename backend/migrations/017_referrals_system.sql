@@ -3,11 +3,11 @@
 
 -- 1. Extend users with referral identity, immutable attribution, canonical email, and ban controls
 ALTER TABLE users
-  ADD COLUMN IF NOT EXISTS referral_code VARCHAR(24) NULL UNIQUE AFTER team_id,
-  ADD COLUMN IF NOT EXISTS referred_by_user_id BIGINT UNSIGNED NULL AFTER referral_code,
-  ADD COLUMN IF NOT EXISTS canonical_email VARCHAR(255) NULL AFTER email,
-  ADD COLUMN IF NOT EXISTS is_referral_banned TINYINT(1) NOT NULL DEFAULT 0 AFTER is_active,
-  ADD COLUMN IF NOT EXISTS referral_ban_reason VARCHAR(300) NULL AFTER is_referral_banned;
+  ADD COLUMN referral_code VARCHAR(24) NULL UNIQUE AFTER team_id,
+  ADD COLUMN referred_by_user_id BIGINT UNSIGNED NULL AFTER referral_code,
+  ADD COLUMN canonical_email VARCHAR(255) NULL AFTER email,
+  ADD COLUMN is_referral_banned TINYINT(1) NOT NULL DEFAULT 0 AFTER is_active,
+  ADD COLUMN referral_ban_reason VARCHAR(300) NULL AFTER is_referral_banned;
 
 CREATE INDEX idx_users_referred_by ON users (referred_by_user_id);
 CREATE INDEX idx_users_canonical_email ON users (canonical_email);

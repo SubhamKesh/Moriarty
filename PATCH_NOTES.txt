@@ -1,0 +1,54 @@
+MORIARTY 2K27 — Ready-to-Drop-In Patch Archive
+==============================================
+Zero new npm dependencies. Zero MySQL schema migrations.
+Extract directly into your Moriarty-main/ project root (overwriting matching paths).
+
+Included Changes
+----------------
+1. UI/UX Fixes:
+   - Theme Book clipping fix, thin scrollbar, golden section border, burgundy Hero track buttons,
+     tap-again-to-close track behavior, and mobile Exhibit thumbnail strip
+     (frontend/src/sections/Theme/index.jsx, ThemeBook.jsx, theme-stack.css)
+   - Superadmin ThemesPanel 1:1 preview consistency + Desktop/Mobile & Hardware/Software toggles
+     (frontend/src/modules/adminDashboard/panels/ThemesPanel.jsx)
+   - About section mobile scroll-scrubbed blood bloom + blood max opacity lowered to 0.72
+     (frontend/src/sections/About/index.jsx, config.js)
+   - How to Reach College tap-to-expand cards with ambient route animations & 2.5x compressed campus
+     sketch video (frontend/src/sections/HowToReach/index.jsx, how-to-reach.css,
+     frontend/public/media/gcettb-sketch-bg.mp4) — no top card icons, hint banner, or tap pills.
+
+2. Technical SEO & Social Share Cards (Hostinger Shared Hosting):
+   - Single-source keyword & copy file: frontend/seo/seo-keywords.json
+   - Build-time validator (npm run seo:check): frontend/scripts/seo-check.mjs
+   - Zero-dep post-build prerenderer (runs automatically on npm run build): frontend/scripts/prerender-seo.mjs
+   - 1200x630 share cards (<130 KB for WhatsApp): frontend/public/og-base.jpg & og-invite.jpg
+   - Hostinger .htaccess (HTTPS/non-www canonical, /register?ref= -> /register-invite.html, 404):
+     frontend/public/.htaccess
+   - Generated public/robots.txt, public/sitemap.xml, public/site.webmanifest
+   - Route-aware client SEO & JSON-LD (Event, Organization, WebSite, FAQPage, BreadcrumbList):
+     frontend/src/lib/seo.js, frontend/src/components/SeoHead.jsx, frontend/index.html
+   - Semantic h1/main fixes + dedicated noindex 404 page:
+     frontend/src/App.jsx, NotFoundPage.jsx, SectionHeading.jsx, FaqPage.jsx, GalleryPage.jsx,
+     TermsPage.jsx, NoticesPage.jsx, HowToReachPage.jsx, ChapterOrganisersPage.jsx,
+     Notices/index.jsx, HeroActions.jsx
+   - Backend API noindex (X-Robots-Tag + GET /robots.txt):
+     backend/src/core/http.js, backend/src/server.js
+   - Full guide & checklist: SEO.md
+
+3. GDG on Campus Chapter Toggle + Superadmin Sorting:
+   - "Are you part of any GDG on Campus chapter ?" Yes/No toggle (defaults to No) on Discord/WhatsApp step:
+     frontend/src/modules/userPortal/OnboardingWizard.jsx
+   - Stored safely in existing users.socials_json (zero DB migration):
+     backend/src/modules/userPortal/index.js, backend/src/modules/superAdmin/superAdmin.users.js
+   - Superadmin "By GDG Chapter" grouping, Yes/No filter, GDG-first sort, table column & detail badge:
+     frontend/src/modules/superAdminDashboard/panels/UserProfilesPanel.jsx
+
+After Extracting
+----------------
+1. Frontend:
+   cd frontend
+   npm run seo:check
+   npm run build
+   (Upload contents of frontend/dist/ to Hostinger public_html for moriarty.gcettb.in)
+2. Backend:
+   Restart your Node.js app on Hostinger for api.moriarty.gcettb.in.

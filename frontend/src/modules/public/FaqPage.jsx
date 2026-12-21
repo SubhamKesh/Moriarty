@@ -124,6 +124,7 @@ export default function FaqPage() {
       <main className="min-h-screen bg-ink pt-28 pb-20">
         <Container className="max-w-4xl">
           <SectionHeading
+            as="h1"
             eyebrow="Case Archive"
             title="Frequently Asked Questions"
             subtitle="Search by keyword or filter by category."

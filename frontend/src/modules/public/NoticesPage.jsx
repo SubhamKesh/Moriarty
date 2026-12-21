@@ -6,7 +6,7 @@ export default function NoticesPage() {
   return (
     <>
       <Navbar />
-      <NoticesSection standalone />
+      <main><NoticesSection standalone /></main>
       <Footer />
     </>
   );

@@ -44,6 +44,7 @@ const INITIAL_FORM = {
   twitter: "",
   whatsappJoined: false,
   discordJoined: false,
+  gdgChapterMember: false,
   termsAccepted: false,
 };
 
@@ -281,6 +282,7 @@ export default function OnboardingWizard() {
         },
         whatsappJoined: form.whatsappJoined,
         discordJoined: form.discordJoined,
+        gdgChapterMember: Boolean(form.gdgChapterMember),
         termsAccepted: form.termsAccepted,
       });
       localStorage.removeItem(STORAGE_KEY);
@@ -663,6 +665,36 @@ export default function OnboardingWizard() {
                     <span>I have joined the official Discord server.</span>
                   </label>
                   <FieldError message={errors.discordJoined} />
+                </div>
+
+                <div className="rounded-sm border border-[#c8b183]/35 bg-ink p-4">
+                  <p className="font-display text-sm text-chalk">
+                    Are you part of any GDG on Campus chapter ?
+                  </p>
+                  <div className="mt-3 grid grid-cols-2 gap-3" role="radiogroup" aria-label="Are you part of any GDG on Campus chapter ?">
+                    {[
+                      { value: true, label: "Yes" },
+                      { value: false, label: "No" },
+                    ].map((opt) => {
+                      const active = Boolean(form.gdgChapterMember) === opt.value;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => update("gdgChapterMember", opt.value)}
+                          className={`rounded-sm border px-4 py-2.5 font-display text-xs uppercase tracking-widest transition ${
+                            active
+                              ? "border-[#c8b183] bg-[#7a1118] text-[#f3ead8] shadow-[0_0_14px_rgba(122,17,24,0.45)]"
+                              : "border-chalk/15 bg-board text-muted hover:border-[#c8b183]/50 hover:text-chalk"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div>

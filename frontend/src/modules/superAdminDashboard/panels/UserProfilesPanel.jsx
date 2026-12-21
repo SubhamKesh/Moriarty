@@ -58,7 +58,9 @@ export default function UserProfilesPanel() {
   const toast = useToast();
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState("");
-  const [groupBy, setGroupBy] = useState("TEAM"); // TEAM | COLLEGE | PAYMENT
+  const [groupBy, setGroupBy] = useState("TEAM"); // TEAM | COLLEGE | PAYMENT | GDG
+  const [gdgFilter, setGdgFilter] = useState("ALL"); // ALL | YES | NO
+  const [gdgSort, setGdgSort] = useState("DEFAULT"); // DEFAULT | GDG_FIRST | NON_GDG_FIRST
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [detail, setDetail] = useState(null);
@@ -111,8 +113,20 @@ export default function UserProfilesPanel() {
   };
 
   const groups = useMemo(() => {
+    const filteredUsers = users
+      .filter((u) => {
+        const isGdg = Boolean(u.gdgChapterMember);
+        if (gdgFilter === "YES") return isGdg;
+        if (gdgFilter === "NO") return !isGdg;
+        return true;
+      })
+      .sort((a, b) => {
+        if (gdgSort === "GDG_FIRST") return Number(Boolean(b.gdgChapterMember)) - Number(Boolean(a.gdgChapterMember));
+        if (gdgSort === "NON_GDG_FIRST") return Number(Boolean(a.gdgChapterMember)) - Number(Boolean(b.gdgChapterMember));
+        return 0;
+      });
     const map = new Map();
-    for (const u of users) {
+    for (const u of filteredUsers) {
       let key;
       let title;
       let subtitle = "";
@@ -131,6 +145,11 @@ export default function UserProfilesPanel() {
         const college = (u.college || u.collegeName || "").trim() || "College Not Provided";
         key = `college-${college.toLowerCase()}`;
         title = college;
+      } else if (groupBy === "GDG") {
+        const isGdg = Boolean(u.gdgChapterMember);
+        key = isGdg ? "gdg-yes" : "gdg-no";
+        title = isGdg ? "GDG on Campus Chapter Members (Yes)" : "Non-GDG Participants (No)";
+        subtitle = isGdg ? "Participants belonging to a GDG on Campus chapter" : "Participants not part of a GDG on Campus chapter";
       } else {
         const st = u.paymentStatus || "UNPAID";
         key = `pay-${st}`;
@@ -143,7 +162,7 @@ export default function UserProfilesPanel() {
       map.get(key).members.push(u);
     }
     return Array.from(map.values());
-  }, [users, groupBy]);
+  }, [users, groupBy, gdgFilter, gdgSort]);
 
   const activeUser = detail?.user || detail?.profile || detail?.account || null;
   const activeTeam = detail?.team || null;
@@ -163,6 +182,7 @@ export default function UserProfilesPanel() {
             { id: "TEAM", label: "By Team" },
             { id: "COLLEGE", label: "By College" },
             { id: "PAYMENT", label: "By Payment" },
+            { id: "GDG", label: "By GDG Chapter" },
           ].map((opt) => (
             <button
               key={opt.id}
@@ -178,18 +198,40 @@ export default function UserProfilesPanel() {
         </div>
       </div>
 
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted" />
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-          placeholder="Search by name, email, college, or team..."
-          className="w-full rounded-sm border border-chalk/20 bg-ink py-2 pl-9 pr-3 text-sm text-chalk"
-        />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[240px] flex-1 max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search by name, email, college, or team..."
+            className="w-full rounded-sm border border-chalk/20 bg-ink py-2 pl-9 pr-3 text-sm text-chalk"
+          />
+        </div>
+        <select
+          aria-label="Filter by GDG on Campus Chapter"
+          value={gdgFilter}
+          onChange={(e) => setGdgFilter(e.target.value)}
+          className="rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-xs text-chalk"
+        >
+          <option value="ALL">GDG Chapter: All</option>
+          <option value="YES">GDG Chapter: Yes Only</option>
+          <option value="NO">GDG Chapter: No Only</option>
+        </select>
+        <select
+          aria-label="Sort by GDG on Campus Chapter"
+          value={gdgSort}
+          onChange={(e) => setGdgSort(e.target.value)}
+          className="rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-xs text-chalk"
+        >
+          <option value="DEFAULT">Sort: Default</option>
+          <option value="GDG_FIRST">Sort: GDG Members First</option>
+          <option value="NON_GDG_FIRST">Sort: Non-GDG First</option>
+        </select>
       </div>
 
       {groups.length === 0 ? (
@@ -225,6 +267,7 @@ export default function UserProfilesPanel() {
                       <th className="px-4 py-2.5">College</th>
                       <th className="px-4 py-2.5">WhatsApp</th>
                       <th className="px-4 py-2.5">Discord</th>
+                      <th className="px-4 py-2.5">GDG Chapter</th>
                       {groupBy !== "TEAM" && <th className="px-4 py-2.5">Team</th>}
                       <th className="px-4 py-2.5">Payment Status</th>
                       <th className="px-4 py-2.5 text-right">Actions</th>
@@ -268,6 +311,11 @@ export default function UserProfilesPanel() {
                           <td className="px-4 py-3">
                             <span className={isDiscordJoined(u) ? "text-emerald-300" : "text-muted"}>
                               {isDiscordJoined(u) ? "Joined" : "No"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className={u.gdgChapterMember ? "rounded-sm border border-emerald-500/40 bg-emerald-950/40 px-2 py-0.5 text-emerald-300" : "text-muted"}>
+                              {u.gdgChapterMember ? "Yes" : "No"}
                             </span>
                           </td>
                           {groupBy !== "TEAM" && (
@@ -398,6 +446,7 @@ export default function UserProfilesPanel() {
                   <p>Terms Accepted: <span className="text-chalk">{activeUser.termsVersionAccepted ? (String(activeUser.termsVersionAccepted).startsWith("v") ? activeUser.termsVersionAccepted : `v${activeUser.termsVersionAccepted}`) : "Not accepted"}</span></p>
                   <p>WhatsApp Channel: <span className={activeUser.whatsappJoined ? "text-emerald-300" : "text-chalk"}>{activeUser.whatsappJoined ? "Joined" : "Not joined"}</span></p>
                   <p>Discord Server: <span className={isDiscordJoined(activeUser) ? "text-emerald-300" : "text-chalk"}>{isDiscordJoined(activeUser) ? "Joined" : "Not joined"}</span></p>
+                  <p>GDG on Campus Chapter: <span className={activeUser.gdgChapterMember ? "text-emerald-300" : "text-chalk"}>{activeUser.gdgChapterMember ? "Yes" : "No"}</span></p>
                   <p>College Handles: <span className="text-chalk">{activeUser.collegeHandlesAcknowledged ? "Acknowledged" : "Not acknowledged"}</span></p>
                   <p className="flex items-center gap-1">
                     <Clock className="size-3 text-muted" /> Registered: <span className="text-chalk">{formatDateTime(activeUser.createdAt)}</span>

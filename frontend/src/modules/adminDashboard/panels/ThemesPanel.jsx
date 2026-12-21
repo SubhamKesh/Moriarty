@@ -23,6 +23,8 @@ export default function ThemesPanel() {
   const [busy, setBusy] = useState(false);
   const [showCardPreview, setShowCardPreview] = useState(true);
   const [previewImgOk, setPreviewImgOk] = useState(true);
+  const [previewViewport, setPreviewViewport] = useState("DESKTOP"); // DESKTOP | MOBILE
+  const [previewTrackSwitch, setPreviewTrackSwitch] = useState("SOFTWARE");
 
   const load = useCallback(async () => {
     try {
@@ -207,10 +209,41 @@ export default function ThemesPanel() {
               <span className="flex items-center gap-1.5 font-display text-xs uppercase tracking-wider text-tape">
                 <Eye className="size-3.5" /> Live Casebook Spread
               </span>
-              <span className="text-[11px] text-muted">{form.track} Track · {previewRef}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                {form.track === "BOTH" && (
+                  <div className="inline-flex rounded-sm border border-chalk/20 bg-board p-0.5 text-[10px]">
+                    {["HARDWARE", "SOFTWARE"].map((trk) => (
+                      <button
+                        key={trk}
+                        type="button"
+                        onClick={() => setPreviewTrackSwitch(trk)}
+                        className={`rounded-sm px-2 py-0.5 font-display uppercase ${previewTrackSwitch === trk ? "bg-evidence text-chalk" : "text-muted"}`}
+                      >
+                        {trk}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="inline-flex rounded-sm border border-chalk/20 bg-board p-0.5 text-[10px]">
+                  {[
+                    { id: "DESKTOP", label: "Desktop" },
+                    { id: "MOBILE", label: "Mobile" },
+                  ].map((vp) => (
+                    <button
+                      key={vp.id}
+                      type="button"
+                      onClick={() => setPreviewViewport(vp.id)}
+                      className={`rounded-sm px-2 py-0.5 font-display uppercase ${previewViewport === vp.id ? "bg-[#7a1118] text-[#f3ead8]" : "text-muted"}`}
+                    >
+                      {vp.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[11px] text-muted">{form.track === "BOTH" ? previewTrackSwitch : form.track} Track · {previewRef}</span>
+              </div>
             </div>
 
-            <div className="grid flex-1 grid-cols-1 overflow-hidden rounded-sm shadow-2xl sm:grid-cols-2">
+            <div className={`grid flex-1 overflow-hidden rounded-sm shadow-2xl ${previewViewport === "MOBILE" ? "mx-auto w-full max-w-[360px] grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}>
               {/* Left Mirrored Backpage + Pin-Free Polaroid */}
               <div className="relative flex min-h-[340px] flex-col justify-between p-6 text-[#0e0704]">
                 <img
@@ -264,7 +297,7 @@ export default function ThemesPanel() {
 
                 <div className="relative z-10 flex items-center justify-between border-t border-dashed border-[#1c0f09]/50 pt-1.5 font-display text-[9px] font-bold uppercase tracking-wider text-[#1e100a]">
                   <span className="text-[#7a0b12]">← Prev</span>
-                  <span>Folio {previewNo} · {form.track}</span>
+                  <span>Folio {previewNo} · {form.track === "BOTH" ? previewTrackSwitch : form.track}</span>
                 </div>
               </div>
 
@@ -294,7 +327,7 @@ export default function ThemesPanel() {
 
                 <div className="relative z-10 my-auto space-y-2.5 py-3">
                   <p className="font-display text-[10px] font-bold uppercase tracking-widest text-[#7a0b12]">
-                    {form.track} Track · {previewRef}
+                    {form.track === "BOTH" ? previewTrackSwitch : form.track} Track · {previewRef}
                   </p>
                   <h3 className="font-serif text-lg font-black leading-snug text-[#0b0503]">
                     {form.title || "Untitled Theme"}
@@ -302,7 +335,9 @@ export default function ThemesPanel() {
                   <div className="h-0.5 w-12 rounded bg-[#7a0b12]" />
 
                   {previewFocus.length > 0 && (
-                    <div className="flex flex-wrap gap-1">
+                    <div>
+                      <p className="mb-1 font-display text-[9px] font-bold uppercase tracking-[0.16em] text-[#5e2a17]">Key Investigation Areas</p>
+                      <div className="flex flex-wrap gap-1">
                       {previewFocus.map((chip) => (
                         <span
                           key={chip}
@@ -311,10 +346,13 @@ export default function ThemesPanel() {
                           {chip}
                         </span>
                       ))}
+                      </div>
                     </div>
                   )}
 
-                  <div className="font-serif text-xs font-semibold leading-relaxed text-[#0f0704]">
+                  <div>
+                    <p className="mb-1 font-display text-[9px] font-bold uppercase tracking-[0.16em] text-[#5e2a17]">Case Brief</p>
+                    <div className="font-serif text-xs font-semibold leading-relaxed text-[#0f0704]">
                     {stripHtmlToText(form.desc) ? (
                       <RichContent text={form.desc} className="font-serif text-xs font-semibold leading-relaxed !text-[#120804] [&_*]:!text-[#120804]" />
                     ) : (
@@ -322,6 +360,7 @@ export default function ThemesPanel() {
                         Theme case-file description appears here as you type...
                       </p>
                     )}
+                    </div>
                   </div>
                 </div>
 
