@@ -1,3 +1,4 @@
+import { buildUserReferralDashboard } from '../referrals/referralService.js';
 import { isValidCloudinaryUrl, signCloudinaryUpload } from '../../core/cloudinarySign.js';
 import { query, withTransaction } from '../../core/db.js';
 import {
@@ -682,6 +683,7 @@ async function handleCompleteOnboarding(req, res) {
       portfolio: String(body.socials.portfolio || '').trim().slice(0, 255),
       ...(body.department ? { department: String(body.department).trim().slice(0, 120) } : {}),
       ...(body.yearOfStudy ? { yearOfStudy: String(body.yearOfStudy).trim().slice(0, 40) } : {}),
+      gdgChapterMember: Boolean(body.gdgChapterMember ?? body.socials?.gdgChapterMember ?? false),
     });
   }
 
@@ -1382,6 +1384,15 @@ async function handleSubmitPpt(req, res) {
  * Register all Participant (USER) Portal routes.
  * @param {ReturnType<import('../../router.js').createRouter>} router
  */
+
+/**
+ * GET /api/v1/user/referrals
+ */
+async function handleGetUserReferrals(req, res) {
+  const payload = await buildUserReferralDashboard(req.user.id);
+  sendOk(res, payload);
+}
+
 export function registerUserPortalModule(router) {
   const userGuards = [requireAuth, requireRole('USER'), requireVerifiedUser];
   const userMutateGuards = [...userGuards, requireCsrf];

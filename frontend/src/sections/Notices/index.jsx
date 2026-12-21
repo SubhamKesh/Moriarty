@@ -54,7 +54,7 @@ export default function NoticesSection({ standalone = false }) {
       className={`relative bg-board ${standalone ? "min-h-screen pt-28 pb-20" : "py-24"}`}
     >
       <Container>
-        <SectionHeading
+        <SectionHeading as={standalone ? "h1" : "h2"}
           eyebrow="Official Dispatches"
           title="Notices & Problem Statements"
           subtitle="Stay updated on announcements, Jan 1 theme-wise Problem Statements (Google Docs/Sheets), and round results."

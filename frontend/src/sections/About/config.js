@@ -23,7 +23,7 @@ const ABOUT_CONFIG = {
     startScale: 0.12,
     startRotateDeg: -10,
     /** Final opacity of the blood. */
-    opacity: 0.95,
+    opacity: 0.72,
     /** Diameter of the splatter relative to the figure's height. Bigger = more paint area. */
     sizeVsFigure: 2.2,
     /** The thin spray of droplets lags a little and flies out further. */

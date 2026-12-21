@@ -12,6 +12,9 @@ import {
   Clock,
   Lock,
   Trash2,
+  CheckCircle2,
+  Info,
+  X,
 } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import Modal from "@/components/ui/Modal";
@@ -58,13 +61,18 @@ export default function UserProfilesPanel() {
   const toast = useToast();
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState("");
-  const [groupBy, setGroupBy] = useState("TEAM"); // TEAM | COLLEGE | PAYMENT
+  const [groupBy, setGroupBy] = useState("TEAM"); // TEAM | COLLEGE | PAYMENT | GDG
+  const [gdgFilter, setGdgFilter] = useState("ALL"); // ALL | YES | NO
+  const [gdgSort, setGdgSort] = useState("DEFAULT"); // DEFAULT | GDG_FIRST | NON_GDG_FIRST
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [detail, setDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [approveTarget, setApproveTarget] = useState(null);
+  const [approving, setApproving] = useState(false);
+  const [gcettbInfoOpen, setGcettbInfoOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -81,6 +89,23 @@ export default function UserProfilesPanel() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const confirmGcettbApprove = async () => {
+    if (!approveTarget || approving) return;
+    setApproving(true);
+    try {
+      const res = await api.post(`/superadmin/users/${approveTarget.id}/gcettb-approve`);
+      toast.success(
+        `Approved ${res?.teamName || approveTarget.teamName || approveTarget.fullName} (GCETTB payment bypassed — PPT upload unlocked).`
+      );
+      setApproveTarget(null);
+      await load();
+    } catch (err) {
+      toast.error(err.message || "Could not approve GCETTB team.");
+    } finally {
+      setApproving(false);
+    }
+  };
 
   const confirmDeleteUser = async () => {
     if (!deleteTarget || deleting) return;
@@ -111,8 +136,20 @@ export default function UserProfilesPanel() {
   };
 
   const groups = useMemo(() => {
+    const filteredUsers = users
+      .filter((u) => {
+        const isGdg = Boolean(u.gdgChapterMember);
+        if (gdgFilter === "YES") return isGdg;
+        if (gdgFilter === "NO") return !isGdg;
+        return true;
+      })
+      .sort((a, b) => {
+        if (gdgSort === "GDG_FIRST") return Number(Boolean(b.gdgChapterMember)) - Number(Boolean(a.gdgChapterMember));
+        if (gdgSort === "NON_GDG_FIRST") return Number(Boolean(a.gdgChapterMember)) - Number(Boolean(b.gdgChapterMember));
+        return 0;
+      });
     const map = new Map();
-    for (const u of users) {
+    for (const u of filteredUsers) {
       let key;
       let title;
       let subtitle = "";
@@ -131,6 +168,11 @@ export default function UserProfilesPanel() {
         const college = (u.college || u.collegeName || "").trim() || "College Not Provided";
         key = `college-${college.toLowerCase()}`;
         title = college;
+      } else if (groupBy === "GDG") {
+        const isGdg = Boolean(u.gdgChapterMember);
+        key = isGdg ? "gdg-yes" : "gdg-no";
+        title = isGdg ? "GDG on Campus Chapter Members (Yes)" : "Non-GDG Participants (No)";
+        subtitle = isGdg ? "Participants belonging to a GDG on Campus chapter" : "Participants not part of a GDG on Campus chapter";
       } else {
         const st = u.paymentStatus || "UNPAID";
         key = `pay-${st}`;
@@ -143,7 +185,7 @@ export default function UserProfilesPanel() {
       map.get(key).members.push(u);
     }
     return Array.from(map.values());
-  }, [users, groupBy]);
+  }, [users, groupBy, gdgFilter, gdgSort]);
 
   const activeUser = detail?.user || detail?.profile || detail?.account || null;
   const activeTeam = detail?.team || null;
@@ -153,7 +195,23 @@ export default function UserProfilesPanel() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl text-chalk">User Details & Payment Status</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-2xl text-chalk">User Details & Payment Status</h2>
+            <button
+              type="button"
+              onClick={() => setGcettbInfoOpen((prev) => !prev)}
+              aria-label="GCETTB free participation approval info"
+              aria-expanded={gcettbInfoOpen}
+              title="About the blue GCETTB Approve button"
+              className={`inline-flex size-7 cursor-pointer items-center justify-center rounded-sm border transition ${
+                gcettbInfoOpen
+                  ? "border-sky-400 bg-sky-500 text-[#0c0c0e]"
+                  : "border-sky-400/55 bg-sky-500/15 text-sky-300 hover:border-sky-300 hover:bg-sky-500/25"
+              }`}
+            >
+              <Info className="size-4" />
+            </button>
+          </div>
           <p className="mt-0.5 text-xs text-muted">
             Complete participant profiles, contact details, onboarding progress, and current payment status.
           </p>
@@ -163,6 +221,7 @@ export default function UserProfilesPanel() {
             { id: "TEAM", label: "By Team" },
             { id: "COLLEGE", label: "By College" },
             { id: "PAYMENT", label: "By Payment" },
+            { id: "GDG", label: "By GDG Chapter" },
           ].map((opt) => (
             <button
               key={opt.id}
@@ -178,18 +237,63 @@ export default function UserProfilesPanel() {
         </div>
       </div>
 
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted" />
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-          placeholder="Search by name, email, college, or team..."
-          className="w-full rounded-sm border border-chalk/20 bg-ink py-2 pl-9 pr-3 text-sm text-chalk"
-        />
+      {gcettbInfoOpen && (
+        <div className="flex items-start justify-between gap-3 rounded-sm border border-sky-400/50 bg-sky-950/35 px-4 py-3 text-xs text-chalk/90">
+          <div className="space-y-1">
+            <p className="inline-flex items-center gap-1.5 font-display text-xs uppercase tracking-wider text-sky-300">
+              <CheckCircle2 className="size-3.5" /> Blue Approve Button ? GCETTB Free Participation
+            </p>
+            <p className="leading-relaxed text-paper/85">
+              The blue <strong className="text-sky-200">Approve</strong> button automatically appears beside students and teams where{" "}
+              <strong>every member is from GCETTB</strong> (Government College of Engineering and Textile Technology, Berhampore) and payment is not yet approved. Clicking it directly approves them for{" "}
+              <strong>free participation</strong> (?0 waiver), locks their roster, bypasses the payment wall, and unlocks PPT upload immediately (excluded from Referral Benefit Points).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setGcettbInfoOpen(false)}
+            aria-label="Close GCETTB approval info"
+            className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-sky-300/30 text-sky-200/80 transition hover:border-sky-300 hover:text-white"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[240px] flex-1 max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search by name, email, college, or team..."
+            className="w-full rounded-sm border border-chalk/20 bg-ink py-2 pl-9 pr-3 text-sm text-chalk"
+          />
+        </div>
+        <select
+          aria-label="Filter by GDG on Campus Chapter"
+          value={gdgFilter}
+          onChange={(e) => setGdgFilter(e.target.value)}
+          className="rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-xs text-chalk"
+        >
+          <option value="ALL">GDG Chapter: All</option>
+          <option value="YES">GDG Chapter: Yes Only</option>
+          <option value="NO">GDG Chapter: No Only</option>
+        </select>
+        <select
+          aria-label="Sort by GDG on Campus Chapter"
+          value={gdgSort}
+          onChange={(e) => setGdgSort(e.target.value)}
+          className="rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-xs text-chalk"
+        >
+          <option value="DEFAULT">Sort: Default</option>
+          <option value="GDG_FIRST">Sort: GDG Members First</option>
+          <option value="NON_GDG_FIRST">Sort: Non-GDG First</option>
+        </select>
       </div>
 
       {groups.length === 0 ? (
@@ -225,6 +329,7 @@ export default function UserProfilesPanel() {
                       <th className="px-4 py-2.5">College</th>
                       <th className="px-4 py-2.5">WhatsApp</th>
                       <th className="px-4 py-2.5">Discord</th>
+                      <th className="px-4 py-2.5">GDG Chapter</th>
                       {groupBy !== "TEAM" && <th className="px-4 py-2.5">Team</th>}
                       <th className="px-4 py-2.5">Payment Status</th>
                       <th className="px-4 py-2.5 text-right">Actions</th>
@@ -270,6 +375,11 @@ export default function UserProfilesPanel() {
                               {isDiscordJoined(u) ? "Joined" : "No"}
                             </span>
                           </td>
+                          <td className="px-4 py-3">
+                            <span className={u.gdgChapterMember ? "rounded-sm border border-emerald-500/40 bg-emerald-950/40 px-2 py-0.5 text-emerald-300" : "text-muted"}>
+                              {u.gdgChapterMember ? "Yes" : "No"}
+                            </span>
+                          </td>
                           {groupBy !== "TEAM" && (
                             <td className="px-4 py-3">
                               <p className="text-chalk">{u.teamName || "No team"}</p>
@@ -284,6 +394,16 @@ export default function UserProfilesPanel() {
                           </td>
                           <td className="px-4 py-3 text-right">
                             <div className="inline-flex items-center justify-end gap-1.5">
+                              {u.isGcettbTeamEligible && (
+                                <button
+                                  type="button"
+                                  title="Approve GCETTB team to bypass payment wall & unlock PPT upload"
+                                  onClick={() => setApproveTarget(u)}
+                                  className="inline-flex cursor-pointer items-center gap-1 rounded-sm border border-sky-400/75 bg-sky-600/25 px-2.5 py-1 font-display text-[11px] font-medium text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/35"
+                                >
+                                  <CheckCircle2 className="size-3.5" /> Approve
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 disabled={loadingDetail}
@@ -398,6 +518,7 @@ export default function UserProfilesPanel() {
                   <p>Terms Accepted: <span className="text-chalk">{activeUser.termsVersionAccepted ? (String(activeUser.termsVersionAccepted).startsWith("v") ? activeUser.termsVersionAccepted : `v${activeUser.termsVersionAccepted}`) : "Not accepted"}</span></p>
                   <p>WhatsApp Channel: <span className={activeUser.whatsappJoined ? "text-emerald-300" : "text-chalk"}>{activeUser.whatsappJoined ? "Joined" : "Not joined"}</span></p>
                   <p>Discord Server: <span className={isDiscordJoined(activeUser) ? "text-emerald-300" : "text-chalk"}>{isDiscordJoined(activeUser) ? "Joined" : "Not joined"}</span></p>
+                  <p>GDG on Campus Chapter: <span className={activeUser.gdgChapterMember ? "text-emerald-300" : "text-chalk"}>{activeUser.gdgChapterMember ? "Yes" : "No"}</span></p>
                   <p>College Handles: <span className="text-chalk">{activeUser.collegeHandlesAcknowledged ? "Acknowledged" : "Not acknowledged"}</span></p>
                   <p className="flex items-center gap-1">
                     <Clock className="size-3 text-muted" /> Registered: <span className="text-chalk">{formatDateTime(activeUser.createdAt)}</span>
@@ -549,6 +670,47 @@ export default function UserProfilesPanel() {
                 className={buttonClasses("primary", "gap-1.5 text-xs disabled:opacity-50")}
               >
                 <Trash2 className="size-3.5" /> {deleting ? "Deleting..." : "Delete Permanently"}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(approveTarget)}
+        onClose={() => !approving && setApproveTarget(null)}
+        title="Approve GCETTB Payment Waiver"
+        maxWidth="max-w-md"
+      >
+        {approveTarget && (
+          <div className="space-y-4 text-sm text-chalk/90">
+            <p>
+              Bypass the payment wall for{" "}
+              <strong className="text-sky-300">{approveTarget.teamName || approveTarget.fullName}</strong>?
+            </p>
+            <ul className="space-y-1.5 rounded-sm border border-sky-400/30 bg-ink/80 p-3 text-xs text-paper/85">
+              <li>• Verified that every member of this team is from <strong>GCETTB</strong>.</li>
+              <li>• Team payment will be marked <strong>APPROVED</strong> (₹0 waiver) and roster locked.</li>
+              <li>• Team immediately becomes eligible to <strong>upload their PPT</strong>.</li>
+              <li>• Fee-waived teams are <strong>excluded</strong> from Referral Benefit Points.</li>
+            </ul>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={approving}
+                onClick={() => setApproveTarget(null)}
+                className={buttonClasses("ghost", "text-xs")}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={approving}
+                onClick={confirmGcettbApprove}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-sky-400/80 bg-sky-600 px-4 py-1.5 font-display text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-sky-500 disabled:opacity-50"
+              >
+                <CheckCircle2 className="size-3.5" />
+                {approving ? "Approving..." : "Confirm Approve"}
               </button>
             </div>
           </div>

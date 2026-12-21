@@ -42,6 +42,7 @@ import RoundResultsControlPanel from "./panels/RoundResultsControlPanel";
 import SwagsPanel from "./panels/SwagsPanel";
 import CollaboratorsPanel from "./panels/CollaboratorsPanel";
 import LandingSectionOrderPanel from "./panels/LandingSectionOrderPanel";
+import ReferralDashboardPanel from "./panels/ReferralDashboardPanel";
 
 const SUPER_PANEL_MAP = {
   swags: SwagsPanel,
@@ -49,6 +50,7 @@ const SUPER_PANEL_MAP = {
   staff_management: StaffManagementPanel,
   payment_settings: PaymentSettingsPanel,
   user_profiles: UserProfilesPanel,
+  referral_dashboard: ReferralDashboardPanel,
   judge_control: JudgeControlPanel,
   landing_order: LandingSectionOrderPanel,
   sections_audit: SectionsAuditPanel,
@@ -60,6 +62,7 @@ const SECTION_ICONS = {
   staff_management: Users,
   payment_settings: CreditCard,
   user_profiles: UserCheck,
+  referral_dashboard: Gift,
   judge_control: Gavel,
   swags: Gift,
   collaborators: Share2,

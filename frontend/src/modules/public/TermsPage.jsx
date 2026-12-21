@@ -38,6 +38,7 @@ export default function TermsPage() {
       <main className="min-h-screen bg-ink pt-28 pb-20">
         <Container className="max-w-3xl">
           <SectionHeading
+            as="h1"
             eyebrow={`Version ${terms.version}`}
             title="Terms & Conditions"
             subtitle={terms.updatedAt ? `Last updated: ${terms.updatedAt}` : "Official hackathon rules and participant agreement."}

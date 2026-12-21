@@ -40,6 +40,7 @@ export default function GalleryPage() {
       <main className="min-h-screen bg-ink pt-28 pb-20">
         <Container>
           <SectionHeading
+            as="h1"
             eyebrow="Evidence Locker"
             title="Event Gallery"
             subtitle="Photos and highlight videos from Moriarty Hackathon."

@@ -1,0 +1,17 @@
+{
+  "name": "MORIARTY 2K27 — Inter-College Software & Hardware Hackathon",
+  "short_name": "MORIARTY 2K27",
+  "description": "MORIARTY 2K27 is a hybrid Software & Hardware hackathon by GCETTB Berhampore with a ₹1,00,000+ prize pool for B.Tech, Polytechnic, B.Sc & Class 11–12 students.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c0c0e",
+  "theme_color": "#0c0c0e",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
