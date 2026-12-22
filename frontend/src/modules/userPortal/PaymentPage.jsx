@@ -12,6 +12,9 @@ import { useToast } from "@/components/ui/Toast";
 import { ParagraphText } from "@/lib/textFormat";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
+const DEFAULT_PRE_PAYMENT_POPUP_TEXT =
+  "Once you pay your whole team would get locked. Only team leader pays for the whole team.";
+
 export default function PaymentPage() {
   const navigate = useNavigate();
   const toast = useToast();
@@ -25,8 +28,8 @@ export default function PaymentPage() {
   const [errors, setErrors] = useState({});
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [confirmRefundModalOpen, setConfirmRefundModalOpen] = useState(false);
-  const [nonRefundableAck, setNonRefundableAck] = useState(false);
+  const [prePaymentChecked, setPrePaymentChecked] = useState(false);
+  const [prePaymentAck, setPrePaymentAck] = useState(false);
   const [pendingModalOpen, setPendingModalOpen] = useState(false);
 
   const clearError = (field) => {
@@ -76,33 +79,60 @@ export default function PaymentPage() {
     }
   };
 
-  const handleRequestSubmitProof = (e) => {
+  const isLeader = Boolean(info?.isLeader ?? info?.is_leader);
+  const status = String(info?.paymentStatus || info?.payment_status || "UNPAID").toUpperCase();
+  const rejectionReason = info?.rejectionReason || info?.rejection_reason || "";
+  const qrUrl = info?.qrUrl || info?.qr_url || "";
+  const feePerPerson = info?.feePerPerson ?? info?.fee_per_person ?? 0;
+  const members = info?.members || [];
+  const teamSizeCount = members.length || info?.teamSize || 1;
+  const baseTotalAmount = info?.baseTotalAmount ?? feePerPerson * teamSizeCount;
+  const creditAmountInr = Math.max(0, Number(info?.creditAmountInr ?? 0) || 0);
+  const totalAmount = info?.totalAmount ?? info?.total_amount ?? Math.max(0, baseTotalAmount - creditAmountInr);
+  const noAdditionalPaymentRequired = Boolean(info?.noAdditionalPaymentRequired ?? totalAmount === 0);
+  const refundPolicyNote = info?.refundPolicyNote || info?.refund_policy_note || "";
+  const prePaymentPopupText =
+    (typeof info?.prePaymentPopupText === "string" && info.prePaymentPopupText.trim()) ||
+    DEFAULT_PRE_PAYMENT_POPUP_TEXT;
+  const showPrePaymentPopup =
+    !loading &&
+    !qrUnavailable &&
+    Boolean(info) &&
+    isLeader &&
+    (status === "UNPAID" || status === "REJECTED") &&
+    !prePaymentAck;
+
+  const handleRequestSubmitProof = async (e) => {
     e.preventDefault();
-    const nextErrors = {
-      screenshotUrl: screenshotUrl ? "" : "Please upload your payment screenshot before submitting.",
-      utr: validateUtr(utr),
-      accountHolderName: validateRequired(accountHolderName, "Bank account holder name", 2),
-    };
-    if (nextErrors.screenshotUrl || nextErrors.utr || nextErrors.accountHolderName) {
-      setErrors(nextErrors);
-      return;
+    if (submitting || uploading) return;
+    if (!noAdditionalPaymentRequired) {
+      const nextErrors = {
+        screenshotUrl: screenshotUrl ? "" : "Please upload your payment screenshot before submitting.",
+        utr: validateUtr(utr),
+        accountHolderName: validateRequired(accountHolderName, "Bank account holder name", 2),
+      };
+      if (nextErrors.screenshotUrl || nextErrors.utr || nextErrors.accountHolderName) {
+        setErrors(nextErrors);
+        return;
+      }
     }
     setErrors({});
-    setNonRefundableAck(false);
-    setConfirmRefundModalOpen(true);
-  };
-
-  const handleConfirmSubmitProof = async () => {
-    if (!nonRefundableAck) return;
     setSubmitting(true);
     try {
-      await api.post("/payments/submit", {
-        screenshotUrl,
-        utr: utr.trim(),
-        accountHolderName: accountHolderName.trim(),
-      });
-      setConfirmRefundModalOpen(false);
-      toast.success("Payment proof submitted! Status is now Pending Verification.");
+      const payload = noAdditionalPaymentRequired
+        ? { noAdditionalPayment: true, teamSize: teamSizeCount }
+        : {
+            screenshotUrl,
+            utr: utr.trim(),
+            accountHolderName: accountHolderName.trim(),
+            teamSize: teamSizeCount,
+          };
+      await api.post("/payments/submit", payload);
+      toast.success(
+        noAdditionalPaymentRequired
+          ? "Updated team submitted for verification (₹0 payable)."
+          : "Payment proof submitted! Status is now Pending Verification."
+      );
       navigate("/dashboard", { replace: true, state: { paymentNotice: "JUST_SUBMITTED" } });
     } catch (err) {
       toast.error(err.message || "Could not submit payment proof.");
@@ -110,15 +140,6 @@ export default function PaymentPage() {
       setSubmitting(false);
     }
   };
-
-  const isLeader = Boolean(info?.isLeader ?? info?.is_leader);
-  const status = String(info?.paymentStatus || info?.payment_status || "UNPAID").toUpperCase();
-  const rejectionReason = info?.rejectionReason || info?.rejection_reason || "";
-  const qrUrl = info?.qrUrl || info?.qr_url || "";
-  const feePerPerson = info?.feePerPerson ?? info?.fee_per_person ?? 0;
-  const totalAmount = info?.totalAmount ?? info?.total_amount ?? 0;
-  const members = info?.members || [];
-  const refundPolicyNote = info?.refundPolicyNote || info?.refund_policy_note || "";
 
   return (
     <>
@@ -138,15 +159,21 @@ export default function PaymentPage() {
               Payment QR for your track and team size is temporarily unavailable. Please contact the organisers via the Contact form.
             </div>
           ) : (
-            <div className="mt-6 space-y-6">
+            <div
+              className={`mt-6 space-y-6 transition duration-200 ${
+                showPrePaymentPopup ? "pointer-events-none select-none blur-sm" : ""
+              }`}
+            >
               <div className="rounded-sm border border-[#c8b183]/25 bg-board p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <p className="text-xs uppercase text-muted">
-                      Track: {info?.track} · Members: {members.length || info?.teamSize || 1}
+                      Track: {info?.track} · Members: {teamSizeCount}
                     </p>
                     <p className="mt-1 font-display text-2xl text-tape">Total Payable: ₹{totalAmount}</p>
-                    <p className="text-xs text-muted">(₹{feePerPerson} per person)</p>
+                    <p className="text-xs text-muted">
+                      (₹{feePerPerson} per person{creditAmountInr > 0 ? ` · Base ₹${baseTotalAmount} − ₹${creditAmountInr} credit applied` : ""})
+                    </p>
                   </div>
                   <span className="rounded-sm border border-chalk/20 px-3 py-1 font-display text-xs uppercase text-chalk">
                     Status: {status}
@@ -182,6 +209,32 @@ export default function PaymentPage() {
                       <CircleCheck className="size-6 shrink-0" />
                       Payment verified! Your team is fully registered and PPT upload is now unlocked.
                     </div>
+                  ) : noAdditionalPaymentRequired ? (
+                    <form
+                      noValidate
+                      onSubmit={handleRequestSubmitProof}
+                      className="space-y-4 rounded-sm border border-emerald-500/40 bg-board p-6"
+                    >
+                      <div className="flex items-start gap-3 rounded-sm border border-emerald-500/40 bg-emerald-950/30 p-4 text-sm text-emerald-200">
+                        <CircleCheck className="mt-0.5 size-5 shrink-0" />
+                        <div className="space-y-1">
+                          <p className="font-display text-base text-emerald-100">
+                            ₹0 Payable — No Additional Payment Required
+                          </p>
+                          <p className="text-xs text-emerald-200/90">
+                            Your previous payment credit of <strong>₹{creditAmountInr}</strong> covers the current{" "}
+                            {teamSizeCount}-member fee (₹{baseTotalAmount}). You can lock and re-submit your team directly without paying again.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className={buttonClasses("primary", "w-full text-xs disabled:opacity-60")}
+                      >
+                        {submitting ? "Submitting..." : "Submit Updated Team Without Paying (₹0)"}
+                      </button>
+                    </form>
                   ) : (
                     <div className="grid gap-6 md:grid-cols-2">
                       <div className="rounded-sm border border-[#c8b183]/25 bg-board p-6 text-center">
@@ -288,65 +341,56 @@ export default function PaymentPage() {
         </Container>
       </main>
 
-      <Modal
-        open={confirmRefundModalOpen}
-        onClose={() => !submitting && setConfirmRefundModalOpen(false)}
-        title="Confirm Non-Refundable Payment"
-      >
-        <div className="space-y-4 text-sm text-chalk/85">
-          <div className="flex items-start gap-2.5 rounded-sm border border-evidence/50 bg-[#240b0d] p-3.5 text-xs text-chalk">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-evidence-glow" />
-            <div className="space-y-1">
-              <p className="font-semibold text-evidence-glow">Payment is strictly non-refundable.</p>
-              <p>
-                {refundPolicyNote ||
-                  "Registration fees cannot be refunded under any circumstances once submitted."}
-              </p>
-              <p>
-                Submitting payment will immediately <strong>lock your team roster</strong> — neither you nor your teammates will be able to leave, join, or switch teams afterwards.
-              </p>
+      {showPrePaymentPopup && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm Non-Refundable Payment"
+        >
+          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-sm border border-[#c8b183]/35 bg-[#150e10] p-6 text-chalk shadow-2xl">
+            <div className="mb-4 border-b border-chalk/10 pb-3">
+              <h3 className="font-display text-xl text-chalk">Confirm Non-Refundable Payment</h3>
+            </div>
+
+            <div className="space-y-4 text-sm text-chalk/85">
+              <div className="flex items-start gap-2.5 rounded-sm border border-evidence/50 bg-[#240b0d] p-3.5 text-xs text-chalk">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-evidence-glow" />
+                <div className="space-y-1.5">
+                  <p className="font-semibold text-evidence-glow">Payment is strictly non-refundable.</p>
+                  <ParagraphText
+                    text={prePaymentPopupText}
+                    className="space-y-1.5 text-xs leading-relaxed text-chalk"
+                  />
+                </div>
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-chalk">
+                <input
+                  type="checkbox"
+                  checked={prePaymentChecked}
+                  onChange={(e) => setPrePaymentChecked(e.target.checked)}
+                  className="mt-0.5 accent-evidence"
+                />
+                <span>
+                  I understand that this payment is <strong>non-refundable</strong> and that our team roster will be permanently locked upon submission.
+                </span>
+              </label>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  disabled={!prePaymentChecked}
+                  onClick={() => setPrePaymentAck(true)}
+                  className={buttonClasses("primary", "w-full sm:w-auto sm:min-w-[120px] text-xs disabled:opacity-50")}
+                >
+                  OK
+                </button>
+              </div>
             </div>
           </div>
-
-          <div className="rounded-sm border border-chalk/15 bg-ink p-3 text-xs text-muted space-y-1">
-            <p>Team Size: <strong className="text-chalk">{members.length || info?.teamSize || 1} member(s)</strong></p>
-            <p>Total Paid: <strong className="text-tape">₹{totalAmount}</strong></p>
-            <p>UTR / Ref: <strong className="text-chalk">{utr.trim()}</strong></p>
-            <p>Account Holder: <strong className="text-chalk">{accountHolderName.trim()}</strong></p>
-          </div>
-
-          <label className="flex cursor-pointer items-start gap-2.5 text-xs text-chalk">
-            <input
-              type="checkbox"
-              checked={nonRefundableAck}
-              onChange={(e) => setNonRefundableAck(e.target.checked)}
-              className="mt-0.5 accent-evidence"
-            />
-            <span>
-              I understand that this payment is <strong>non-refundable</strong> and that our team roster will be permanently locked upon submission.
-            </span>
-          </label>
-
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => setConfirmRefundModalOpen(false)}
-              className={buttonClasses("ghost", "text-xs")}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={!nonRefundableAck || submitting}
-              onClick={handleConfirmSubmitProof}
-              className={buttonClasses("primary", "text-xs disabled:opacity-50")}
-            >
-              {submitting ? "Submitting..." : "Confirm & Submit Payment"}
-            </button>
-          </div>
         </div>
-      </Modal>
+      )}
 
       <Modal open={pendingModalOpen} onClose={() => setPendingModalOpen(false)} title="Payment Proof Submitted">
         <div className="space-y-3 text-sm text-chalk/85">

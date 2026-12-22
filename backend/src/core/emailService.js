@@ -345,3 +345,76 @@ export async function sendTeamDisbandedEmail({ to, teamName, teamCode, leaderNam
 
   return sendMail({ to, subject, text, html });
 }
+
+export async function sendPaymentUnlockedEmail({
+  to,
+  teamName,
+  teamCode,
+  reason = '',
+  creditAmountInr = 0,
+}) {
+  const safeTeamName = String(teamName || 'Your Team').trim();
+  const safeTeamCode = String(teamCode || '').trim();
+  const safeReason = typeof reason === 'string' ? reason.trim() : '';
+  const credit = Math.max(0, Math.floor(Number(creditAmountInr) || 0));
+  const hasCredit = credit > 0;
+
+  const subject = `Moriarty Hackathon — Team Roster & Payment Unlocked (${safeTeamName})`;
+
+  const textLines = [
+    `This is an acknowledgement that the organisers have unlocked the team roster and payment portal for "${safeTeamName}"${safeTeamCode ? ` (${safeTeamCode})` : ''}.`,
+  ];
+  if (safeReason) {
+    textLines.push('', `Organiser Note: ${safeReason}`);
+  }
+  if (hasCredit) {
+    textLines.push(
+      '',
+      `Previous Payment Credit Applied: ₹${credit}`,
+      `A credit of ₹${credit} from your earlier payment has been applied to your team. If you add teammates, your dynamic UPI QR will automatically deduct ₹${credit} so you only pay the difference. If your updated team has the same or fewer members (₹0 payable), your team leader can re-submit directly without paying again.`
+    );
+  }
+  textLines.push(
+    '',
+    'What to do next:',
+    '1. Review or update your team members from the participant dashboard while your roster is unlocked.',
+    `2. Once your final team is ready, your team leader must open the Payment page to complete ${hasCredit ? 'the updated balance payment (or ₹0 confirmation)' : 'payment'} and lock the roster again.`,
+    '3. Your earlier payment proof has been safely archived for admin reference during re-verification.'
+  );
+
+  const reasonBlock = safeReason
+    ? `<div style="margin:16px 0;padding:12px 14px;background:#0c0c0e;border:1px solid #3a3026;border-radius:4px;">
+         <p style="margin:0 0 4px;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#d9c46a;">Organiser Note</p>
+         <p style="margin:0;font-size:13px;color:#f4f1ea;">${formatMultilineHtml(safeReason)}</p>
+       </div>`
+    : '';
+
+  const creditBlock = hasCredit
+    ? `<div style="margin:16px 0;padding:14px 16px;background:#0d1f16;border:1px solid #2e6b4e;border-radius:4px;color:#d1fae5;">
+         <p style="margin:0 0 6px;font-size:13px;font-weight:bold;color:#6ee7b7;">Previous Payment Credit Applied: ₹${escapeHtml(credit)}</p>
+         <p style="margin:0;font-size:13px;line-height:1.55;color:#d1fae5;">
+           A credit of <strong>₹${escapeHtml(credit)}</strong> from your earlier payment has been applied to your team.
+           If you add teammates, your dynamic UPI QR will automatically deduct ₹${escapeHtml(credit)} so you only pay the difference.
+           If your updated team has the same or fewer members (₹0 payable), your team leader can re-submit directly without paying again.
+         </p>
+       </div>`
+    : '';
+
+  const html = wrapEmailHtml(
+    'Team Roster & Payment Unlocked',
+    `<p style="margin:0 0 12px;">
+       This is an acknowledgement that the organisers have unlocked the team roster and payment portal for
+       <strong style="color:#f4f1ea;">${escapeHtml(safeTeamName)}</strong>${safeTeamCode ? ` (<code style="background:#0c0c0e;padding:2px 6px;border-radius:3px;color:#d9c46a;">${escapeHtml(safeTeamCode)}</code>)` : ''}.
+     </p>
+     ${reasonBlock}
+     ${creditBlock}
+     <p style="margin:14px 0 6px;font-weight:bold;color:#f4f1ea;">What to do next:</p>
+     <ol style="margin:0 0 14px;padding-left:20px;color:#e9dfc4;">
+       <li style="margin-bottom:6px;">Review or update your team members from the participant dashboard while your roster is unlocked.</li>
+       <li style="margin-bottom:6px;">Once your final team is ready, your <strong style="color:#f4f1ea;">team leader</strong> must open the Payment page to complete ${hasCredit ? 'the updated balance payment (or ₹0 confirmation)' : 'payment'} and lock the roster again.</li>
+       <li>Your earlier payment proof has been safely archived for admin reference during re-verification.</li>
+     </ol>`
+  );
+
+  return sendMail({ to, subject, text: textLines.join('\n'), html });
+}

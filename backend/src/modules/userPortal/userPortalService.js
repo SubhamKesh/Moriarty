@@ -10,6 +10,19 @@ const TEAM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const TEAM_CODE_LENGTH = 8;
 
 export const VALID_TRACKS = new Set(['HARDWARE', 'SOFTWARE']);
+export const DEFAULT_PRE_PAYMENT_POPUP_TEXT =
+  'Once you pay your whole team would get locked. Only team leader pays for the whole team.';
+
+export function parsePaymentJsonObject(raw) {
+  if (!raw) return {};
+  if (typeof raw === 'object' && !Array.isArray(raw)) return { ...raw };
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
 export const MAX_PPT_BYTES = 15 * 1024 * 1024; // 15 MB
 export const MAX_PPT_PAGES = 6;
 
@@ -121,13 +134,17 @@ async function loadPaymentSettings(conn = null) {
   const sql = `
     SELECT is_payment_required, hardware_fee_per_person_inr, software_fee_per_person_inr,
            upi_id, payee_name,
-           confirmation_eta_text, instructions_text, refund_policy_note
+           confirmation_eta_text, instructions_text, refund_policy_note, extra_config_json
     FROM payment_settings
     WHERE id = 1
     LIMIT 1
   `;
   const rows = conn ? (await conn.execute(sql))[0] : await query(sql);
   if (rows.length > 0) {
+    const extraConfig = parsePaymentJsonObject(rows[0].extra_config_json);
+    const rawPopup = typeof extraConfig.prePaymentPopupText === 'string'
+      ? extraConfig.prePaymentPopupText.trim()
+      : '';
     return {
       isPaymentRequired: Boolean(rows[0].is_payment_required),
       hardwareFeePerPersonInr: Number(rows[0].hardware_fee_per_person_inr),
@@ -137,6 +154,8 @@ async function loadPaymentSettings(conn = null) {
       confirmationEtaText: rows[0].confirmation_eta_text,
       instructionsText: rows[0].instructions_text,
       refundPolicyNote: rows[0].refund_policy_note || null,
+      prePaymentPopupText: rawPopup || DEFAULT_PRE_PAYMENT_POPUP_TEXT,
+      extraConfig,
     };
   }
   return {
@@ -150,6 +169,8 @@ async function loadPaymentSettings(conn = null) {
     instructionsText:
       'Scan the UPI QR code matching your track and team size, then upload your payment proof.',
     refundPolicyNote: null,
+    prePaymentPopupText: DEFAULT_PRE_PAYMENT_POPUP_TEXT,
+    extraConfig: {},
   };
 }
 

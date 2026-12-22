@@ -20,6 +20,7 @@ import {
   buildUserPortalPayload,
   generateTeamCode,
   getPaymentSettings,
+  parsePaymentJsonObject,
   getUserRoundStagePayload,
   getSiteLimits,
   hasValidPptExtension,
@@ -871,7 +872,7 @@ function createPaymentQrHandler({ leaderOnly }) {
     const teamRows = await query(
       `SELECT t.id, t.team_code, t.team_name, t.track, t.leader_user_id,
               t.is_roster_locked, t.payment_status, t.rejection_reason,
-              t.amount_expected_inr, l.full_name AS leader_name
+              t.amount_expected_inr, t.extra_payment_fields_json, l.full_name AS leader_name
        FROM teams t
        INNER JOIN users l ON l.id = t.leader_user_id
        WHERE t.id = ?
@@ -909,13 +910,17 @@ function createPaymentQrHandler({ leaderOnly }) {
         ? paySettings.hardwareFeePerPersonInr
         : paySettings.softwareFeePerPersonInr;
 
-    const totalAmount = feePerPerson * memberCount;
+    const extraPaymentFields = parsePaymentJsonObject(team.extra_payment_fields_json);
+    const creditAmountInr = Math.max(0, Math.floor(Number(extraPaymentFields.paymentCreditInr) || 0));
+    const baseTotalAmount = feePerPerson * memberCount;
+    const totalAmount = Math.max(0, baseTotalAmount - creditAmountInr);
+    const noAdditionalPaymentRequired = totalAmount === 0;
     const upiId = paySettings.upiId;
     const payeeName = paySettings.payeeName;
     let upiUri = null;
     let qrUrl = null;
 
-    if (isLeader && team.payment_status !== 'APPROVED') {
+    if (isLeader && team.payment_status !== 'APPROVED' && totalAmount > 0) {
       if (!upiId) {
         throw new AppError(
           'PAYMENT_QR_UNAVAILABLE',
@@ -948,8 +953,11 @@ function createPaymentQrHandler({ leaderOnly }) {
         isLeader: Boolean(m.is_leader),
       })),
       feePerPerson,
+      baseTotalAmount,
+      creditAmountInr,
       totalAmount,
       fixedAmountInr: totalAmount,
+      noAdditionalPaymentRequired,
       qrId: null,
       qrLabel: `${team.track} - Team of ${memberCount}`,
       qrUrl,
@@ -962,6 +970,7 @@ function createPaymentQrHandler({ leaderOnly }) {
       confirmationEtaText: paySettings.confirmationEtaText,
       instructionsText: paySettings.instructionsText,
       refundPolicyNote: paySettings.refundPolicyNote,
+      prePaymentPopupText: paySettings.prePaymentPopupText,
     });
   };
 }
@@ -992,33 +1001,12 @@ async function handleSubmitPayment(req, res) {
         ? body.extraPaymentFields
         : null;
 
-  if (!paymentProofUrl || !isValidCloudinaryUrl(paymentProofUrl)) {
-    throw new AppError(
-      'INVALID_PAYMENT_PROOF',
-      'A valid Cloudinary payment screenshot URL is required.',
-      400
-    );
-  }
-  if (!utrNumber || utrNumber.length < 4 || utrNumber.length > 64) {
-    throw new AppError(
-      'INVALID_UTR',
-      'A valid UTR / transaction ID (4–64 characters) is required.',
-      400
-    );
-  }
-  if (!payerAccountHolderName || payerAccountHolderName.length > 160) {
-    throw new AppError(
-      'INVALID_ACCOUNT_HOLDER',
-      'Payer bank account holder name is required (max 160 characters).',
-      400
-    );
-  }
-
   const result = await withTransaction(async (conn) => {
     const [teamRows] = await conn.execute(
       `SELECT id, team_code, team_name, track, leader_user_id, payment_status,
               idempotency_key, team_size_snapshot, amount_expected_inr, utr_number,
-              payment_submitted_at
+              payer_account_holder_name, payment_proof_url, extra_payment_fields_json,
+              payment_submitted_at, rejection_reason
        FROM teams
        WHERE id = ?
        LIMIT 1
@@ -1081,19 +1069,80 @@ async function handleSubmitPayment(req, res) {
     }
 
     const paySettings = await getPaymentSettings(conn);
-    if (!paySettings.upiId) {
-      throw new AppError(
-        'PAYMENT_QR_UNAVAILABLE',
-        'Payment UPI ID is not configured yet. Please contact the organisers.',
-        409
-      );
-    }
+    const prevExtra = parsePaymentJsonObject(team.extra_payment_fields_json);
+    const creditAmountInr = Math.max(0, Math.floor(Number(prevExtra.paymentCreditInr) || 0));
 
     const feePerPerson =
       team.track === 'HARDWARE'
         ? paySettings.hardwareFeePerPersonInr
         : paySettings.softwareFeePerPersonInr;
-    const expectedAmountInr = feePerPerson * memberCount;
+    const baseAmountInr = feePerPerson * memberCount;
+    const expectedAmountInr = Math.max(0, baseAmountInr - creditAmountInr);
+    const noAdditionalPayment = expectedAmountInr === 0;
+
+    if (!noAdditionalPayment) {
+      if (!paySettings.upiId) {
+        throw new AppError(
+          'PAYMENT_QR_UNAVAILABLE',
+          'Payment UPI ID is not configured yet. Please contact the organisers.',
+          409
+        );
+      }
+      if (!paymentProofUrl || !isValidCloudinaryUrl(paymentProofUrl)) {
+        throw new AppError(
+          'INVALID_PAYMENT_PROOF',
+          'A valid Cloudinary payment screenshot URL is required.',
+          400
+        );
+      }
+      if (!utrNumber || utrNumber.length < 4 || utrNumber.length > 64) {
+        throw new AppError(
+          'INVALID_UTR',
+          'A valid UTR / transaction ID (4–64 characters) is required.',
+          400
+        );
+      }
+      if (!payerAccountHolderName || payerAccountHolderName.length > 160) {
+        throw new AppError(
+          'INVALID_ACCOUNT_HOLDER',
+          'Payer bank account holder name is required (max 160 characters).',
+          400
+        );
+      }
+    }
+
+    const paymentHistory = Array.isArray(prevExtra.paymentHistory) ? [...prevExtra.paymentHistory] : [];
+    if (
+      team.payment_status === 'REJECTED' &&
+      (team.utr_number || team.payment_proof_url || prevExtra.noAdditionalPayment)
+    ) {
+      paymentHistory.push({
+        attemptNumber: paymentHistory.length + 1,
+        previousStatus: 'REJECTED',
+        eventType: 'REJECTED_BEFORE_RESUBMIT',
+        utr: team.utr_number || null,
+        accountHolderName: team.payer_account_holder_name || null,
+        amount: team.amount_expected_inr ?? 0,
+        baseAmountInr: prevExtra.baseAmountInr ?? team.amount_expected_inr ?? 0,
+        creditAppliedInr: prevExtra.paymentCreditInr ?? 0,
+        noAdditionalPayment: Boolean(prevExtra.noAdditionalPayment),
+        teamSizeSnapshot: team.team_size_snapshot || memberCount,
+        paymentProofUrl: team.payment_proof_url || null,
+        submittedAt: team.payment_submitted_at || null,
+        archivedAt: new Date().toISOString(),
+        reason: team.rejection_reason || 'Previous payment rejected.',
+      });
+    }
+
+    const nextExtra = {
+      ...prevExtra,
+      ...(extraFields || {}),
+      paymentCreditInr: creditAmountInr,
+      baseAmountInr,
+      netPayableInr: expectedAmountInr,
+      noAdditionalPayment,
+      paymentHistory,
+    };
 
     try {
       await conn.execute(
@@ -1117,11 +1166,11 @@ async function handleSubmitPayment(req, res) {
           idempotencyKeyHeader,
           memberCount,
           expectedAmountInr,
-          utrNumber,
-          payerAccountHolderName,
-          paymentProofUrl,
-          paymentProofAssetId,
-          extraFields ? JSON.stringify(extraFields) : null,
+          noAdditionalPayment ? null : utrNumber,
+          noAdditionalPayment ? null : payerAccountHolderName,
+          noAdditionalPayment ? null : paymentProofUrl,
+          noAdditionalPayment ? null : paymentProofAssetId,
+          JSON.stringify(nextExtra),
           team.id,
         ]
       );
@@ -1146,7 +1195,9 @@ async function handleSubmitPayment(req, res) {
       throw err;
     }
 
-    await markMediaAttached(conn, paymentProofAssetId, req.user.id);
+    if (!noAdditionalPayment && paymentProofAssetId) {
+      await markMediaAttached(conn, paymentProofAssetId, req.user.id);
+    }
 
     return {
       teamId: team.id,
@@ -1154,8 +1205,11 @@ async function handleSubmitPayment(req, res) {
       paymentStatus: 'PENDING_VERIFICATION',
       stageStatus: 'ONBOARDING',
       teamSizeSnapshot: memberCount,
+      baseAmountInr,
+      creditAmountInr,
       amountExpectedInr: expectedAmountInr,
-      utrNumber,
+      noAdditionalPayment,
+      utrNumber: noAdditionalPayment ? null : utrNumber,
       isRosterLocked: true,
     };
   });

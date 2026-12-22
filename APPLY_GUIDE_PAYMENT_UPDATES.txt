@@ -1,0 +1,56 @@
+Moriarty 2K27 — Payment Pop-up, Unlock, Credit Deduction, Email & Mobile Fix (v4)
+=================================================================================
+Zero database migrations required (uses existing payment_settings.extra_config_json
+and teams.extra_payment_fields_json columns).
+
+INCLUDES
+--------
+1. Pre-Payment Non-Refundable Pop-up Notice (before QR page):
+   - Blocking pop-up shown on every visit to /payment (including clicking
+     "Proceed to Payment") for Team Leaders while status is UNPAID or REJECTED.
+   - Contains only the red "Payment is strictly non-refundable." warning block
+     (displaying the Superadmin-editable "Pop up before payment" RichContentEditor
+     message), the "I understand..." checkbox, and an OK button.
+   - Removed the redundant post-QR confirmation pop-up when clicking
+     "Submit Payment Proof".
+
+2. Unlock Verified Payment + Superadmin Custom Deduction + Payment History:
+   - "Unlock Payment" button on APPROVED teams in Admin/Superadmin Registrations panel.
+   - Archives previous verified payment (UTR, account holder, amount, team size,
+     screenshot URL, timestamp, reason) into teams.extra_payment_fields_json.paymentHistory.
+   - Resets payment status to UNPAID and unlocks team roster so members can be changed.
+   - Superadmin custom deduction amount (INR):
+       Net Payable = max(0, (New Members * Fee) - Deducted Amount)
+     * If Net Payable > 0: Dynamic UPI QR generates for exact difference amount.
+     * If Net Payable == 0 (same or fewer members): Team Leader can re-submit directly
+       without paying again.
+   - All archived previous payment attempts appear inside the Payment Proof Details modal.
+
+3. Automatic Roster & Payment Unlocked Email:
+   - Non-blocking email sent automatically to all team members via emailService.js
+     whenever an Admin/Superadmin unlocks a verified team.
+   - Includes team name/code, organiser note, optional green "Previous Payment Credit
+     Applied" block when credit > 0, and next steps.
+
+4. Mobile Overflow Fix — "Lookup Team" Button:
+   - Updated Join via Team Code input + "Lookup Team" row in OnboardingWizard.jsx to
+     stack cleanly on mobile (`flex-col sm:flex-row`).
+
+HOW TO APPLY
+------------
+1. Unzip into your repository root (overwrites the 10 files at exact relative paths).
+2. No MySQL migration needed on Hostinger.
+3. Restart your backend server and rebuild/deploy the frontend (`npm --prefix frontend run build`).
+
+INCLUDED FILES (10)
+-------------------
+  - backend/src/core/emailService.js
+  - backend/src/modules/userPortal/userPortalService.js
+  - backend/src/modules/userPortal/index.js
+  - backend/src/modules/superAdmin/superAdmin.payments.js
+  - backend/src/modules/adminCms/adminCms.operations.js
+  - backend/src/modules/adminCms/index.js
+  - frontend/src/modules/superAdminDashboard/panels/PaymentSettingsPanel.jsx
+  - frontend/src/modules/userPortal/PaymentPage.jsx
+  - frontend/src/modules/adminDashboard/panels/RegistrationsPanel.jsx
+  - frontend/src/modules/userPortal/OnboardingWizard.jsx

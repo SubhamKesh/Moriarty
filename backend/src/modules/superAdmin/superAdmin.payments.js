@@ -9,6 +9,8 @@ import {
 } from '../adminCms/adminCms.helpers.js';
 
 const VALID_TRACKS = new Set(['HARDWARE', 'SOFTWARE']);
+const DEFAULT_PRE_PAYMENT_POPUP_TEXT =
+  'Once you pay your whole team would get locked. Only team leader pays for the whole team.';
 const SUPERADMIN_UPLOAD_PURPOSES = new Set(['payment_qr', 'judge_reference', 'swag_image', 'collaborator_logo']);
 
 export async function handleSuperAdminUploadSign(req, res) {
@@ -24,6 +26,11 @@ export async function handleGetPaymentSettings(req, res) {
   const rows = await query(`SELECT * FROM payment_settings WHERE id = 1 LIMIT 1`);
   if (!rows.length) throw new AppError('NOT_FOUND', 'Payment settings not initialized.', 404);
   const r = rows[0];
+  const extraConfig = parseJsonField(r.extra_config_json, {});
+  const prePaymentPopupText =
+    typeof extraConfig.prePaymentPopupText === 'string' && extraConfig.prePaymentPopupText.trim()
+      ? extraConfig.prePaymentPopupText
+      : DEFAULT_PRE_PAYMENT_POPUP_TEXT;
   return sendOk(res, {
     isPaymentRequired: Boolean(r.is_payment_required),
     portalEnabled: Boolean(r.is_payment_required),
@@ -37,7 +44,8 @@ export async function handleGetPaymentSettings(req, res) {
     confirmationEta: r.confirmation_eta_text,
     instructionsText: r.instructions_text,
     refundPolicyNote: r.refund_policy_note,
-    extraConfig: parseJsonField(r.extra_config_json, {}),
+    prePaymentPopupText,
+    extraConfig,
     version: r.version,
     updatedAt: r.updated_at,
   });
@@ -68,6 +76,15 @@ export async function handleUpdatePaymentSettings(req, res) {
     const eta = b.confirmationEtaText ?? b.confirmationEta;
     const nextUpiId = upiId !== undefined ? (upiId || null) : prev.upi_id;
     const nextPayeeName = b.payeeName !== undefined ? (String(b.payeeName || '').trim() || 'Moriarty Hackathon') : prev.payee_name;
+    const prevExtraConfig = parseJsonField(prev.extra_config_json, {});
+    const mergedExtraConfig = {
+      ...prevExtraConfig,
+      ...(b.extraConfig && typeof b.extraConfig === 'object' ? b.extraConfig : {}),
+    };
+    if (b.prePaymentPopupText !== undefined) {
+      const popupVal = typeof b.prePaymentPopupText === 'string' ? b.prePaymentPopupText.trim() : '';
+      mergedExtraConfig.prePaymentPopupText = popupVal || DEFAULT_PRE_PAYMENT_POPUP_TEXT;
+    }
 
     await conn.execute(
       `UPDATE payment_settings
@@ -85,7 +102,7 @@ export async function handleUpdatePaymentSettings(req, res) {
         typeof eta === 'string' && eta.trim() ? eta.trim() : prev.confirmation_eta_text,
         typeof b.instructionsText === 'string' ? b.instructionsText : prev.instructions_text,
         b.refundPolicyNote !== undefined ? b.refundPolicyNote : prev.refund_policy_note,
-        b.extraConfig !== undefined ? JSON.stringify(b.extraConfig) : JSON.stringify(parseJsonField(prev.extra_config_json, {})),
+        JSON.stringify(mergedExtraConfig),
         req.user.id,
       ]
     );
@@ -99,7 +116,12 @@ export async function handleUpdatePaymentSettings(req, res) {
       afterSnapshot: { hwFee, swFee, upiId: nextUpiId, version: nextVersion },
     });
 
-    return { version: nextVersion, upiId: nextUpiId, payeeName: nextPayeeName };
+    return {
+      version: nextVersion,
+      upiId: nextUpiId,
+      payeeName: nextPayeeName,
+      prePaymentPopupText: mergedExtraConfig.prePaymentPopupText || DEFAULT_PRE_PAYMENT_POPUP_TEXT,
+    };
   });
 
   return sendOk(res, updated);
