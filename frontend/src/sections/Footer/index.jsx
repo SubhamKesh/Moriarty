@@ -24,24 +24,34 @@ function mergeDevelopers(local, remote) {
 
 const GCETTB_SOCIALS = [
   {
-    platform: "facebook",
-    label: "GCETTB on Facebook",
-    href: "https://www.facebook.com/share/18qwJAe6EW",
-  },
-  {
-    platform: "instagram",
-    label: "GCETTB on Instagram",
-    href: "https://www.instagram.com/gcett_b.centenary",
+    platform: "linkedin",
+    label: "GDG on Campus GCETTB on LinkedIn",
+    href: "https://www.linkedin.com/company/google-developers-group-on-campus-gcettb/home/",
   },
   {
     platform: "youtube",
-    label: "GCETTB on YouTube",
-    href: "https://youtube.com/@gcettbofficial",
+    label: "GDG on Campus GCETTB on YouTube",
+    href: "https://www.youtube.com/@gdg.gcett.b",
   },
   {
-    platform: "linkedin",
-    label: "GCETTB on LinkedIn",
-    href: "https://www.linkedin.com/school/gcettberhampore",
+    platform: "facebook",
+    label: "GDG on Campus GCETTB on Facebook",
+    href: "https://www.facebook.com/people/GDG-Gcettb/61596767766580/",
+  },
+  {
+    platform: "instagram",
+    label: "GDG on Campus GCETTB on Instagram",
+    href: "https://www.instagram.com/gdg.gcett.b",
+  },
+  {
+    platform: "x",
+    label: "GDG on Campus GCETTB on X",
+    href: "https://x.com/GDGGCETTB",
+  },
+  {
+    platform: "gdg",
+    label: "GDG on Campus GCETTB Community",
+    href: "https://gdg.community.dev/gdg-on-campus-government-college-of-engineering-textile-technology-berhampore-india/",
   },
 ];
 
@@ -85,9 +95,9 @@ export default function Footer() {
 
             <div className="mt-6">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#e5a83b]">
-                FOLLOW GCETTB
+                FOLLOW GDG GCETTB
               </p>
-              <ul className="mt-3 flex items-center gap-3">
+              <ul className="mt-3 flex flex-wrap items-center gap-3">
                 {GCETTB_SOCIALS.map((s) => (
                   <li key={s.platform}>
                     <a

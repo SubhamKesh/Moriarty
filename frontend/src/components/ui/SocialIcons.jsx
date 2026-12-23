@@ -55,6 +55,15 @@ export function YoutubeIcon({ className = "size-4" }) {
   );
 }
 
+export function GdgIcon({ className = "size-4" }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M9 6.5 3.5 12 9 17.5" />
+      <path d="M15 6.5 20.5 12 15 17.5" />
+    </svg>
+  );
+}
+
 export function SocialPlatformIcon({ platform, className = "size-4" }) {
   const key = String(platform || "").toLowerCase();
   if (key.includes("face") || key === "fb") return <FacebookIcon className={className} />;
@@ -63,5 +72,6 @@ export function SocialPlatformIcon({ platform, className = "size-4" }) {
   if (key.includes("git")) return <GithubIcon className={className} />;
   if (key.includes("twit") || key === "x") return <TwitterIcon className={className} />;
   if (key.includes("you")) return <YoutubeIcon className={className} />;
+  if (key.includes("gdg")) return <GdgIcon className={className} />;
   return <Globe className={className} aria-hidden="true" />;
 }
