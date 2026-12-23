@@ -7,6 +7,8 @@ import { buttonClasses } from "@/components/ui/buttonStyles";
 import RichContentEditor from "@/components/ui/RichContentEditor";
 
 const UPI_REGEX = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,64}$/;
+const DEFAULT_PRE_PAYMENT_POPUP_TEXT =
+  "Once you pay your whole team would get locked. Only team leader pays for the whole team.";
 
 export default function PaymentSettingsPanel() {
   const toast = useToast();
@@ -17,6 +19,7 @@ export default function PaymentSettingsPanel() {
     payeeName: "Moriarty Hackathon",
     confirmationEta: "Approximately 1 week",
     instructionsText: "",
+    prePaymentPopupText: DEFAULT_PRE_PAYMENT_POPUP_TEXT,
     portalEnabled: true,
     version: 1,
   });
@@ -36,6 +39,10 @@ export default function PaymentSettingsPanel() {
             payeeName: res.payeeName ?? "Moriarty Hackathon",
             confirmationEta: res.confirmationEtaText ?? res.confirmationEta ?? prev.confirmationEta,
             instructionsText: res.instructionsText ?? "",
+            prePaymentPopupText:
+              res.prePaymentPopupText ??
+              res.extraConfig?.prePaymentPopupText ??
+              DEFAULT_PRE_PAYMENT_POPUP_TEXT,
             portalEnabled: res.isPaymentRequired ?? res.portalEnabled ?? true,
             version: res.version ?? 1,
           }));
@@ -149,6 +156,16 @@ export default function PaymentSettingsPanel() {
             />
           </div>
         </div>
+
+        <RichContentEditor
+          label="Pop up before payment"
+          value={settings.prePaymentPopupText}
+          onChange={(val) => setSettings((prev) => ({ ...prev, prePaymentPopupText: val }))}
+          placeholder="Write the notice shown to team leaders in a pop-up before the UPI QR page..."
+          minHeight={110}
+          defaultPreview
+          previewTitle="Live Pop-up Before Payment Preview"
+        />
 
         <RichContentEditor
           label="Payment Instructions (shown beside QR code)"

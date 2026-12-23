@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, X, Download, Eye, Search, ChevronLeft, ChevronRight, ExternalLink, Trash2 } from "lucide-react";
+import { Check, X, Download, Eye, Search, ChevronLeft, ChevronRight, ExternalLink, Trash2, LockOpen } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import { downloadCsv } from "@/lib/textFormat";
@@ -26,6 +26,10 @@ export default function RegistrationsPanel() {
   const [submittingReject, setSubmittingReject] = useState(false);
   const [deleteRow, setDeleteRow] = useState(null);
   const [deletingTeam, setDeletingTeam] = useState(false);
+  const [unlockRow, setUnlockRow] = useState(null);
+  const [unlockReason, setUnlockReason] = useState("");
+  const [unlockCredit, setUnlockCredit] = useState("0");
+  const [unlockingTeam, setUnlockingTeam] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -112,6 +116,73 @@ export default function RegistrationsPanel() {
       toast.error(err.message || "Rejection failed.");
     } finally {
       setSubmittingReject(false);
+    }
+  };
+
+  const openUnlockModal = (row) => {
+    const defaultAmt = Math.max(0, Math.floor(Number(row?.amount ?? row?.amountExpectedInr ?? 0) || 0));
+    setUnlockRow(row);
+    setUnlockCredit(String(defaultAmt));
+    setUnlockReason(
+      defaultAmt > 0
+        ? `Unlocked for roster/payment update with ₹${defaultAmt} previous payment credit.`
+        : "Unlocked for roster/payment update."
+    );
+  };
+
+  const handleUnlockPayment = async (e) => {
+    e.preventDefault();
+    if (!unlockRow || unlockingTeam) return;
+    const reason = unlockReason.trim();
+    if (!reason) {
+      toast.error("Please enter a reason for unlocking payment.");
+      return;
+    }
+    const deductAmountInr = isSuperAdmin
+      ? Math.max(0, Math.floor(Number(unlockCredit) || 0))
+      : 0;
+    setUnlockingTeam(true);
+    try {
+      const res = await api.post(`/admin/registrations/${unlockRow.id}/unlock-payment`, {
+        reason,
+        deductAmountInr,
+      });
+      toast.success(
+        deductAmountInr > 0
+          ? `Unlocked ${unlockRow.teamName || unlockRow.name} with ₹${deductAmountInr} credit applied.`
+          : `Unlocked ${unlockRow.teamName || unlockRow.name} for roster edits and re-payment.`
+      );
+      if (inspectRow?.id === unlockRow.id) {
+        setInspectRow((prev) =>
+          prev
+            ? {
+                ...prev,
+                paymentStatus: "UNPAID",
+                stageStatus: "ONBOARDING",
+                isRosterLocked: false,
+                utr: null,
+                utrNumber: null,
+                accountHolderName: null,
+                payerAccountHolderName: null,
+                paymentProofUrl: null,
+                paymentScreenshotUrl: null,
+                screenshotUrl: null,
+                noAdditionalPayment: false,
+                creditAmountInr: res?.creditAmountInr ?? deductAmountInr,
+                paymentHistory: res?.paymentHistory || prev.paymentHistory || [],
+                paymentHistoryCount: res?.paymentHistoryCount ?? (prev.paymentHistory?.length || 0),
+              }
+            : prev
+        );
+      }
+      setUnlockRow(null);
+      setUnlockReason("");
+      setUnlockCredit("0");
+      await load();
+    } catch (err) {
+      toast.error(err.message || "Could not unlock team payment.");
+    } finally {
+      setUnlockingTeam(false);
     }
   };
 
@@ -238,13 +309,29 @@ export default function RegistrationsPanel() {
               rows.map((r) => (
                 <tr key={r.id} className="hover:bg-ink/40">
                   <td className="px-4 py-3">
-                    <p className="font-medium text-chalk">{r.teamName || r.name}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="font-medium text-chalk">{r.teamName || r.name}</p>
+                      {Number(r.paymentHistoryCount || 0) > 0 && (
+                        <span className="rounded-sm border border-amber-400/40 bg-amber-950/40 px-1.5 py-0.5 font-display text-[10px] text-amber-200">
+                          {r.paymentHistoryCount} prev
+                        </span>
+                      )}
+                      {Number(r.creditAmountInr || 0) > 0 && (
+                        <span className="rounded-sm border border-emerald-500/40 bg-emerald-950/40 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                          −₹{r.creditAmountInr} credit
+                        </span>
+                      )}
+                    </div>
                     <p className="text-muted">{r.leaderName} · {r.memberCount || 1} member(s)</p>
                   </td>
                   <td className="px-4 py-3 text-muted">{r.track}</td>
                   <td className="px-4 py-3">
-                    <p className="font-mono text-chalk">{r.utr || "—"}</p>
-                    <p className="text-muted">{r.accountHolderName || "—"}</p>
+                    <p className="font-mono text-chalk">
+                      {r.noAdditionalPayment ? "₹0 (Credit Covered)" : r.utr || "—"}
+                    </p>
+                    <p className="text-muted">
+                      {r.noAdditionalPayment ? "No extra payment needed" : r.accountHolderName || "—"}
+                    </p>
                   </td>
                   <td className="px-4 py-3">
                     <span className="rounded-sm border border-chalk/20 px-2 py-0.5 font-display uppercase text-tape">
@@ -258,7 +345,10 @@ export default function RegistrationsPanel() {
                         onClick={() => handleInspect(r)}
                         className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-chalk/20 px-2.5 py-1.5 text-xs text-chalk hover:border-tape"
                       >
-                        <Eye className="size-3.5" /> View Payment Screenshot
+                        <Eye className="size-3.5" />{" "}
+                        {Number(r.paymentHistoryCount || 0) > 0
+                          ? `View Proof & History (${r.paymentHistoryCount})`
+                          : "View Payment Screenshot"}
                       </button>
                       <button
                         type="button"
@@ -281,6 +371,16 @@ export default function RegistrationsPanel() {
                       >
                         <X className="size-3.5" />
                       </button>
+                      {r.paymentStatus === "APPROVED" && (
+                        <button
+                          type="button"
+                          title="Unlock verified payment & roster so team can edit members and pay again"
+                          onClick={() => openUnlockModal(r)}
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-amber-400/60 bg-amber-950/40 px-2.5 py-1.5 text-xs text-amber-200 hover:bg-amber-900/50"
+                        >
+                          <LockOpen className="size-3.5" /> Unlock Payment
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={r.paymentStatus !== "APPROVED" || resendingId === r.id}
@@ -331,9 +431,18 @@ export default function RegistrationsPanel() {
             <div className="grid gap-1.5 rounded-sm border border-chalk/10 bg-ink p-3 text-xs sm:grid-cols-2">
               <p className="text-muted">Team: <strong className="text-chalk">{inspectRow.teamName || inspectRow.name} ({inspectRow.teamCode || "—"})</strong></p>
               <p className="text-muted">Track & Stage: <strong className="text-chalk">{inspectRow.track} · {inspectRow.stageStatus}</strong></p>
-              <p className="text-muted">UTR: <strong className="font-mono text-chalk">{inspectRow.utr || inspectRow.utrNumber || "—"}</strong></p>
-              <p className="text-muted">Account Holder: <strong className="text-chalk">{inspectRow.accountHolderName || inspectRow.payerAccountHolderName || "—"}</strong></p>
-              <p className="text-muted">Amount: <strong className="text-tape">₹{inspectRow.amount ?? inspectRow.amountExpectedInr ?? "—"}</strong></p>
+              <p className="text-muted">
+                UTR: <strong className="font-mono text-chalk">{inspectRow.noAdditionalPayment ? "₹0 (Covered by Credit)" : inspectRow.utr || inspectRow.utrNumber || "—"}</strong>
+              </p>
+              <p className="text-muted">
+                Account Holder: <strong className="text-chalk">{inspectRow.noAdditionalPayment ? "Previous Payment Credit" : inspectRow.accountHolderName || inspectRow.payerAccountHolderName || "—"}</strong>
+              </p>
+              <p className="text-muted">
+                Amount: <strong className="text-tape">₹{inspectRow.amount ?? inspectRow.amountExpectedInr ?? "—"}</strong>
+                {Number(inspectRow.creditAmountInr || 0) > 0 && (
+                  <span className="ml-1.5 text-emerald-300">(−₹{inspectRow.creditAmountInr} credit)</span>
+                )}
+              </p>
               <p className="text-muted">Status: <strong className="text-tape">{inspectRow.paymentStatus || "UNPAID"}</strong></p>
             </div>
 
@@ -375,8 +484,70 @@ export default function RegistrationsPanel() {
                   className="max-h-80 w-full rounded-sm border border-chalk/15 bg-ink object-contain"
                 />
               </div>
+            ) : inspectRow.noAdditionalPayment ? (
+              <p className="rounded-sm border border-emerald-500/40 bg-emerald-950/25 p-3 text-xs text-emerald-200">
+                Re-submitted with <strong>₹0 additional payment</strong> (fully covered by ₹{inspectRow.creditAmountInr || 0} Superadmin credit from previous payment below).
+              </p>
             ) : (
               <p className="text-xs text-muted">No payment screenshot uploaded yet.</p>
+            )}
+
+            {Array.isArray(inspectRow.paymentHistory) && inspectRow.paymentHistory.length > 0 && (
+              <div className="space-y-2.5 rounded-sm border border-amber-400/35 bg-amber-950/15 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-display text-xs uppercase tracking-wider text-amber-300">
+                    Previous Payment History ({inspectRow.paymentHistory.length})
+                  </p>
+                  <span className="text-[11px] text-muted">Archived across unlocks &amp; rejections</span>
+                </div>
+                <div className="space-y-2.5">
+                  {inspectRow.paymentHistory
+                    .slice()
+                    .reverse()
+                    .map((h, idx) => (
+                      <div key={`${h.attemptNumber || idx}-${h.archivedAt || idx}`} className="rounded-sm border border-chalk/15 bg-ink p-3 text-xs">
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-chalk/10 pb-1.5">
+                          <span className="font-display text-chalk">Attempt #{h.attemptNumber || inspectRow.paymentHistory.length - idx}</span>
+                          <span className="rounded-sm border border-amber-400/40 bg-amber-950/40 px-2 py-0.5 font-display text-[10px] uppercase text-amber-200">
+                            {h.previousStatus || "PREVIOUS"}
+                            {Number(h.creditGrantedInr || 0) > 0 ? ` · −₹${h.creditGrantedInr} credit` : ""}
+                          </span>
+                        </div>
+                        <div className="grid gap-1 sm:grid-cols-2">
+                          <p className="text-muted">UTR: <strong className="font-mono text-chalk">{h.noAdditionalPayment ? "₹0 (Credit)" : h.utr || "—"}</strong></p>
+                          <p className="text-muted">Account Holder: <strong className="text-chalk">{h.accountHolderName || "—"}</strong></p>
+                          <p className="text-muted">Amount: <strong className="text-tape">₹{h.amount ?? 0}</strong>{h.teamSizeSnapshot ? ` (${h.teamSizeSnapshot} member${h.teamSizeSnapshot === 1 ? "" : "s"})` : ""}</p>
+                          <p className="text-muted">Archived: <span className="text-chalk">{h.archivedAt ? new Date(h.archivedAt).toLocaleString() : "—"}</span></p>
+                        </div>
+                        {h.reason && (
+                          <p className="mt-1.5 rounded-sm border border-chalk/10 bg-board px-2.5 py-1.5 text-[11px] text-amber-100/90">
+                            <strong>Note:</strong> {h.reason}
+                          </p>
+                        )}
+                        {h.paymentProofUrl && (
+                          <div className="mt-2 space-y-1.5">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-display uppercase text-muted">Previous Screenshot</span>
+                              <a
+                                href={h.paymentProofUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-tape hover:underline"
+                              >
+                                Open Full Image <ExternalLink className="size-3" />
+                              </a>
+                            </div>
+                            <img
+                              src={h.paymentProofUrl}
+                              alt={`Previous payment proof #${h.attemptNumber || idx + 1}`}
+                              className="max-h-48 w-full rounded-sm border border-chalk/15 bg-board object-contain"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              </div>
             )}
 
             {inspectRow.paymentStatus !== "UNPAID" && (
@@ -389,6 +560,15 @@ export default function RegistrationsPanel() {
                     className={buttonClasses("primary", "gap-1.5 text-xs")}
                   >
                     <Check className="size-3.5" /> Approve & Verify Team
+                  </button>
+                )}
+                {inspectRow.paymentStatus === "APPROVED" && (
+                  <button
+                    type="button"
+                    onClick={() => openUnlockModal(inspectRow)}
+                    className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400/60 bg-amber-950/40 px-4 py-2 font-display text-xs text-amber-200 hover:bg-amber-900/50"
+                  >
+                    <LockOpen className="size-3.5" /> Unlock Payment & Roster
                   </button>
                 )}
                 <button
@@ -417,6 +597,66 @@ export default function RegistrationsPanel() {
               </div>
             )}
           </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(unlockRow)}
+        onClose={() => !unlockingTeam && setUnlockRow(null)}
+        title="Unlock Verified Payment & Roster"
+      >
+        {unlockRow && (
+          <form onSubmit={handleUnlockPayment} className="space-y-4 text-xs">
+            <p className="text-chalk/90">
+              Unlocking <strong className="text-tape">{unlockRow.teamName || unlockRow.name}</strong> archives their current verified payment proof (UTR, amount, and screenshot) into <strong>Previous Payment History</strong>, unlocks their team roster, and lets the leader submit a new payment.
+            </p>
+            {isSuperAdmin && (
+              <div className="space-y-2 rounded-sm border border-tape/40 bg-board p-3.5">
+                <label className="block font-display text-xs uppercase text-tape">
+                  Deduct Custom Amount (₹) — Superadmin Credit
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={unlockCredit}
+                  onChange={(e) => setUnlockCredit(e.target.value)}
+                  className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-2 font-mono text-sm text-chalk"
+                />
+                <p className="text-[11px] text-muted">
+                  Next dynamic QR = max(0, (New Members × Fee) − Deducted Amount). If ₹0 (same or fewer members), the leader can re-submit directly without paying.
+                </p>
+              </div>
+            )}
+            <div>
+              <label className="mb-1 block uppercase text-muted">Reason for Unlocking *</label>
+              <textarea
+                rows={3}
+                required
+                value={unlockReason}
+                onChange={(e) => setUnlockReason(e.target.value)}
+                placeholder="Reason for unlocking payment & roster..."
+                className="w-full rounded-sm border border-chalk/20 bg-ink p-3 text-sm text-chalk"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={unlockingTeam}
+                onClick={() => setUnlockRow(null)}
+                className={buttonClasses("ghost", "text-xs disabled:opacity-50")}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={unlockingTeam}
+                className="rounded-sm border border-amber-400/60 bg-amber-500/20 px-4 py-2 font-display text-xs text-amber-200 hover:bg-amber-500/30 disabled:opacity-50"
+              >
+                {unlockingTeam ? "Unlocking..." : "Confirm Unlock Payment & Roster"}
+              </button>
+            </div>
+          </form>
         )}
       </Modal>
 

@@ -511,20 +511,20 @@ export default function OnboardingWizard() {
                 {form.teamMode === "JOIN" && (
                   <div className="space-y-4 rounded-sm border border-chalk/15 bg-ink p-4">
                     <div>
-                      <div className="flex gap-2">
+                      <div className="flex flex-col gap-2 sm:flex-row">
                         <input
                           type="text"
                           maxLength={8}
                           value={form.joinCode}
                           onChange={(e) => update("joinCode", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                           placeholder="TEAM CODE"
-                          className={`flex-1 rounded-sm border ${inputBorderClass(Boolean(errors.joinCode))} bg-board px-3.5 py-2 font-display uppercase tracking-widest text-chalk focus:outline-none`}
+                          className={`min-w-0 w-full flex-1 rounded-sm border ${inputBorderClass(Boolean(errors.joinCode))} bg-board px-3.5 py-2 font-display uppercase tracking-widest text-chalk focus:outline-none`}
                         />
                         <button
                           type="button"
                           disabled={lookupLoading}
                           onClick={handleLookupTeam}
-                          className={buttonClasses("ghost", "text-xs")}
+                          className={buttonClasses("ghost", "w-full shrink-0 whitespace-nowrap text-xs sm:w-auto")}
                         >
                           {lookupLoading ? "Searching..." : "Lookup Team"}
                         </button>

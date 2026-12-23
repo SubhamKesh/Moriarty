@@ -2,7 +2,7 @@ import { reconcileReferralsForTeamPayment } from '../referrals/referralService.j
 import { query, withTransaction } from '../../core/db.js';
 import { AppError, readJsonBody, sendOk } from '../../core/http.js';
 import { signCloudinaryUpload } from '../../core/cloudinarySign.js';
-import { sendPaymentStatusEmail } from '../../core/emailService.js';
+import { sendPaymentStatusEmail, sendPaymentUnlockedEmail } from '../../core/emailService.js';
 import {
   ADMIN_UPLOAD_PURPOSE_TO_SECTION,
   logAdminAudit,
@@ -174,6 +174,9 @@ function dispatchPaymentEmailAsync(teamId, { recipients, teamName, teamCode, sta
 }
 
 function mapRegistrationRow(r) {
+  const extra = parseJsonField(r.extra_payment_fields_json, {});
+  const paymentHistory = Array.isArray(extra.paymentHistory) ? extra.paymentHistory : [];
+  const creditAmountInr = Math.max(0, Math.floor(Number(extra.paymentCreditInr) || 0));
   return {
     id: r.id,
     teamCode: r.team_code,
@@ -187,6 +190,10 @@ function mapRegistrationRow(r) {
     teamSizeSnapshot: r.team_size_snapshot,
     amountExpectedInr: r.amount_expected_inr,
     amount: r.amount_expected_inr,
+    baseAmountInr: extra.baseAmountInr ?? r.amount_expected_inr,
+    creditAmountInr,
+    noAdditionalPayment: Boolean(extra.noAdditionalPayment),
+    paymentHistoryCount: paymentHistory.length,
     utrNumber: r.utr_number,
     utr: r.utr_number,
     payerAccountHolderName: r.payer_account_holder_name,
@@ -251,7 +258,7 @@ export async function handleListRegistrations(req, res) {
       `SELECT t.id, t.team_code, t.team_name, t.track, t.payment_status, t.stage_status,
               t.is_roster_locked, t.team_size_snapshot, t.amount_expected_inr,
               t.utr_number, t.payer_account_holder_name, t.payment_proof_url,
-              t.payment_submitted_at, t.rejection_reason,
+              t.extra_payment_fields_json, t.payment_submitted_at, t.rejection_reason,
               t.last_status_email_status, t.created_at,
               leader.full_name AS leader_name, leader.email AS leader_email,
               (SELECT COUNT(*) FROM users m WHERE m.team_id = t.id) AS member_count
@@ -284,6 +291,11 @@ export async function handleGetRegistrationDetail(req, res) {
 
   if (!teamRows.length) throw new AppError('NOT_FOUND', 'Team not found.', 404);
   const t = teamRows[0];
+  const extraPaymentFields = parseJsonField(t.extra_payment_fields_json, {});
+  const paymentHistory = Array.isArray(extraPaymentFields.paymentHistory)
+    ? extraPaymentFields.paymentHistory
+    : [];
+  const creditAmountInr = Math.max(0, Math.floor(Number(extraPaymentFields.paymentCreditInr) || 0));
   return sendOk(res, {
     team: {
       id: t.id,
@@ -298,6 +310,11 @@ export async function handleGetRegistrationDetail(req, res) {
       teamSizeSnapshot: t.team_size_snapshot,
       amountExpectedInr: t.amount_expected_inr,
       amount: t.amount_expected_inr,
+      baseAmountInr: extraPaymentFields.baseAmountInr ?? t.amount_expected_inr,
+      creditAmountInr,
+      noAdditionalPayment: Boolean(extraPaymentFields.noAdditionalPayment),
+      paymentHistory,
+      paymentHistoryCount: paymentHistory.length,
       utrNumber: t.utr_number,
       utr: t.utr_number,
       payerAccountHolderName: t.payer_account_holder_name,
@@ -305,7 +322,7 @@ export async function handleGetRegistrationDetail(req, res) {
       paymentProofUrl: t.payment_proof_url,
       paymentScreenshotUrl: t.payment_proof_url,
       screenshotUrl: t.payment_proof_url,
-      extraPaymentFields: parseJsonField(t.extra_payment_fields_json, {}),
+      extraPaymentFields,
       paymentSubmittedAt: t.payment_submitted_at,
       rejectionReason: t.rejection_reason,
       adminNotes: t.admin_notes,
@@ -411,6 +428,167 @@ export async function handleVerifyRegistration(req, res) {
   }
 
   return sendOk(res, { teamId, paymentStatus: decision });
+}
+
+export async function handleUnlockRegistrationPayment(req, res) {
+  const teamId = parsePositiveInt(req.params.teamId, 'teamId');
+  const b = await readJsonBody(req);
+  const reason = typeof b.reason === 'string' ? b.reason.trim() : '';
+  const isSuperAdmin = req.user?.role === 'SUPER_ADMIN';
+  const rawDeduct = b.deductAmountInr ?? b.creditAmountInr ?? 0;
+  const parsedDeduct = Number.isFinite(Number(rawDeduct)) ? Math.max(0, Math.floor(Number(rawDeduct))) : 0;
+  const deductAmountInr = isSuperAdmin ? parsedDeduct : 0;
+
+  if (!reason) {
+    throw new AppError('VALIDATION_ERROR', 'A reason is required when unlocking a verified payment.', 400);
+  }
+
+  const outcome = await withTransaction(async (conn) => {
+    const [rows] = await conn.execute(`SELECT * FROM teams WHERE id = ? FOR UPDATE`, [teamId]);
+    if (!rows.length) throw new AppError('NOT_FOUND', 'Team not found.', 404);
+    const team = rows[0];
+
+    if (team.payment_status !== 'APPROVED') {
+      throw new AppError(
+        'INVALID_STATE',
+        'Only teams with APPROVED payment can be unlocked for re-payment.',
+        409
+      );
+    }
+
+    if (
+      team.stage_status === 'FIRST_ROUND' ||
+      team.stage_status === 'SECOND_ROUND_SELECTED' ||
+      team.stage_status === 'SECOND_ROUND_NOT_SELECTED'
+    ) {
+      throw new AppError(
+        'INVALID_STATE',
+        'Cannot unlock payment for a team that has already entered judging rounds.',
+        409
+      );
+    }
+
+    const prevExtra = parseJsonField(team.extra_payment_fields_json, {});
+    const history = Array.isArray(prevExtra.paymentHistory) ? [...prevExtra.paymentHistory] : [];
+
+    history.push({
+      attemptNumber: history.length + 1,
+      previousStatus: team.payment_status,
+      eventType: 'UNLOCKED_BY_ADMIN',
+      utr: team.utr_number || null,
+      accountHolderName: team.payer_account_holder_name || null,
+      amount: team.amount_expected_inr ?? 0,
+      baseAmountInr: prevExtra.baseAmountInr ?? team.amount_expected_inr ?? 0,
+      creditAppliedInr: prevExtra.paymentCreditInr ?? 0,
+      creditGrantedInr: deductAmountInr,
+      noAdditionalPayment: Boolean(prevExtra.noAdditionalPayment),
+      teamSizeSnapshot: team.team_size_snapshot || null,
+      paymentProofUrl: team.payment_proof_url || null,
+      submittedAt: team.payment_submitted_at || null,
+      archivedAt: new Date().toISOString(),
+      archivedBy: req.user?.email || req.user?.role || 'ADMIN',
+      reason,
+    });
+
+    const nextExtra = {
+      ...prevExtra,
+      paymentHistory: history,
+      paymentCreditInr: deductAmountInr,
+      noAdditionalPayment: false,
+      lastUnlockReason: reason,
+      lastUnlockedAt: new Date().toISOString(),
+    };
+
+    await conn.execute(
+      `UPDATE teams
+       SET payment_status = 'UNPAID',
+           stage_status = 'ONBOARDING',
+           is_roster_locked = 0,
+           idempotency_key = NULL,
+           utr_number = NULL,
+           payer_account_holder_name = NULL,
+           payment_proof_url = NULL,
+           payment_proof_asset_id = NULL,
+           payment_submitted_at = NULL,
+           rejection_reason = NULL,
+           admin_notes = ?,
+           extra_payment_fields_json = ?,
+           reviewed_by = ?,
+           reviewed_at = UTC_TIMESTAMP()
+       WHERE id = ?`,
+      [reason, JSON.stringify(nextExtra), req.user.id, teamId]
+    );
+
+    await reconcileReferralsForTeamPayment(conn, { teamId, decision: 'REJECTED' });
+
+    await logAdminAudit(conn, req, {
+      sectionKey: 'registrations',
+      action: 'UNLOCK_PAYMENT',
+      entityId: teamId,
+      beforeSnapshot: {
+        paymentStatus: team.payment_status,
+        stageStatus: team.stage_status,
+        utr: team.utr_number,
+        amount: team.amount_expected_inr,
+      },
+      afterSnapshot: {
+        paymentStatus: 'UNPAID',
+        stageStatus: 'ONBOARDING',
+        isRosterLocked: false,
+        creditAmountInr: deductAmountInr,
+        reason,
+      },
+    });
+
+    const [members] = await conn.execute(`SELECT email FROM users WHERE team_id = ?`, [teamId]);
+
+    return {
+      payload: {
+        teamId,
+        paymentStatus: 'UNPAID',
+        stageStatus: 'ONBOARDING',
+        isRosterLocked: false,
+        creditAmountInr: deductAmountInr,
+        paymentHistory: history,
+        paymentHistoryCount: history.length,
+      },
+      emailContext: {
+        recipients: members.map((m) => m.email).filter(Boolean),
+        teamName: team.team_name,
+        teamCode: team.team_code,
+        reason,
+        creditAmountInr: deductAmountInr,
+      },
+    };
+  });
+
+  // Non-blocking acknowledgement email dispatch AFTER DB commit
+  if (outcome.emailContext.recipients.length > 0) {
+    Promise.allSettled(
+      outcome.emailContext.recipients.map((to) =>
+        sendPaymentUnlockedEmail({
+          to,
+          teamName: outcome.emailContext.teamName,
+          teamCode: outcome.emailContext.teamCode,
+          reason: outcome.emailContext.reason,
+          creditAmountInr: outcome.emailContext.creditAmountInr,
+        })
+      )
+    )
+      .then((results) => {
+        const anySent = results.some((r) => r.status === 'fulfilled' && r.value?.sent);
+        if (anySent) {
+          return query(
+            `UPDATE teams SET last_status_email_status = 'SENT', last_status_email_sent_at = UTC_TIMESTAMP() WHERE id = ?`,
+            [teamId]
+          );
+        }
+        return query(`UPDATE teams SET last_status_email_status = 'FAILED' WHERE id = ?`, [teamId]);
+      })
+      .catch(() => query(`UPDATE teams SET last_status_email_status = 'FAILED' WHERE id = ?`, [teamId]));
+  }
+
+  return sendOk(res, outcome.payload);
 }
 
 export async function handleResendRegistrationEmail(req, res) {

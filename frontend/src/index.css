@@ -49,6 +49,27 @@ section[id] {
   scroll-margin-top: 5rem;
 }
 
+/* subtle themed horizontal scrollbar for landing-page notices strip */
+.notices-scroll {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200, 177, 131, 0.35) transparent;
+}
+.notices-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+.notices-scroll::-webkit-scrollbar-track {
+  background: rgba(244, 241, 234, 0.05);
+  border-radius: 9999px;
+}
+.notices-scroll::-webkit-scrollbar-thumb {
+  background: rgba(200, 177, 131, 0.35);
+  border-radius: 9999px;
+}
+.notices-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(200, 177, 131, 0.6);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

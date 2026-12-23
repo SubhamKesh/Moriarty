@@ -33,6 +33,7 @@ import {
   handleResendRegistrationEmail,
   handleDeleteInquiry,
   handleUpdateInquiry,
+  handleUnlockRegistrationPayment,
   handleVerifyRegistration,
 } from './adminCms.operations.js';
 
@@ -97,5 +98,6 @@ export function registerAdminCmsModule(router) {
   router.get('/api/v1/admin/registrations', requireAuth, requireSection('registrations'), handleListRegistrations);
   router.get('/api/v1/admin/registrations/:teamId', requireAuth, requireSection('registrations'), handleGetRegistrationDetail);
   router.patch('/api/v1/admin/registrations/:teamId/verify', requireAuth, requireCsrf, requireSection('registrations'), handleVerifyRegistration);
+  router.post('/api/v1/admin/registrations/:teamId/unlock-payment', requireAuth, requireCsrf, requireSection('registrations'), handleUnlockRegistrationPayment);
   router.post('/api/v1/admin/registrations/:teamId/resend-email', requireAuth, requireCsrf, requireSection('registrations'), handleResendRegistrationEmail);
 }
