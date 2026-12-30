@@ -1,3 +1,5 @@
+import { sendNewInquiryNotificationEmail } from '../../core/emailService.js';
+import { getInquiryNotificationRecipients } from '../adminCms/adminCms.operations.js';
 import { query } from '../../core/db.js';
 import { AppError } from '../../core/http.js';
 import { formatMaintenancePublic, getMaintenanceState } from '../../core/maintenanceService.js';
@@ -472,6 +474,28 @@ export async function createContactInquiry({ senderName, senderEmail, subject, m
      VALUES (?, ?, ?, ?, 'NEW', ?)`,
     [senderName, senderEmail, subject, message, ipAddress]
   );
+
+  // Non-blocking notification email to configured inquiry recipients
+  Promise.resolve()
+    .then(async () => {
+      const { emails } = await getInquiryNotificationRecipients();
+      if (!emails.length) return;
+      await Promise.allSettled(
+        emails.map((to) =>
+          sendNewInquiryNotificationEmail({
+            to,
+            inquiryId: result.insertId,
+            senderName,
+            senderEmail,
+            subject,
+            message,
+          })
+        )
+      );
+    })
+    .catch((err) => {
+      console.error('[publicCms] Inquiry notification email failed:', err?.message || err);
+    });
 
   return {
     id: result.insertId,

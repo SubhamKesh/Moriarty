@@ -418,3 +418,53 @@ export async function sendPaymentUnlockedEmail({
 
   return sendMail({ to, subject, text: textLines.join('\n'), html });
 }
+
+export async function sendNewInquiryNotificationEmail({
+  to,
+  inquiryId,
+  senderName,
+  senderEmail,
+  subject,
+  message,
+}) {
+  const safeName = String(senderName || 'Visitor').trim();
+  const safeEmail = String(senderEmail || '').trim();
+  const safeSubject = String(subject || 'General Inquiry').trim();
+  const safeMessage = String(message || '').trim();
+  const gmailReplyUrl = safeEmail
+    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(safeEmail)}&su=${encodeURIComponent(`Re: ${safeSubject}`)}&body=${encodeURIComponent(`Hi ${safeName},\n\nThank you for reaching out to MORIARTY 2K27.\n\n`)}`
+    : '';
+
+  const mailSubject = `Moriarty 2K27 — New Contact Inquiry #${inquiryId}: ${safeSubject}`;
+  const text = [
+    `You received a new Contact Form Inquiry (#${inquiryId}) on MORIARTY 2K27.`,
+    '',
+    `From: ${safeName} <${safeEmail}>`,
+    `Subject: ${safeSubject}`,
+    '',
+    'Message:',
+    safeMessage,
+    '',
+    gmailReplyUrl ? `Reply in Gmail: ${gmailReplyUrl}` : '',
+  ]
+    .filter((line) => line !== '')
+    .join('\n');
+
+  const html = wrapEmailHtml(
+    `New Contact Form Inquiry (#${escapeHtml(String(inquiryId || ''))})`,
+    `<p>You received a new inquiry from the <strong>MORIARTY 2K27</strong> contact form.</p>
+     <table style="width:100%;border-collapse:collapse;margin:14px 0;font-size:13px;">
+       <tr><td style="padding:6px 10px;border:1px solid #332629;color:#9a948a;width:110px;">Name</td><td style="padding:6px 10px;border:1px solid #332629;color:#f4f1ea;"><strong>${escapeHtml(safeName)}</strong></td></tr>
+       <tr><td style="padding:6px 10px;border:1px solid #332629;color:#9a948a;">Email</td><td style="padding:6px 10px;border:1px solid #332629;color:#d9c46a;">${escapeHtml(safeEmail)}</td></tr>
+       <tr><td style="padding:6px 10px;border:1px solid #332629;color:#9a948a;">Subject</td><td style="padding:6px 10px;border:1px solid #332629;color:#f4f1ea;">${escapeHtml(safeSubject)}</td></tr>
+     </table>
+     <div style="background:#140e10;border:1px solid #3a2b2f;border-radius:4px;padding:14px;white-space:pre-wrap;color:#f4f1ea;font-size:14px;line-height:1.6;">${escapeHtml(safeMessage)}</div>
+     ${
+       gmailReplyUrl
+         ? `<p style="margin-top:18px;"><a href="${gmailReplyUrl}" style="display:inline-block;background:#c1121f;color:#f4f1ea;text-decoration:none;padding:10px 18px;border-radius:3px;font-weight:bold;font-size:13px;">Reply in Gmail</a></p>`
+         : ''
+     }`
+  );
+
+  return sendMail({ to, subject: mailSubject, text, html });
+}

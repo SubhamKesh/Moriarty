@@ -208,7 +208,7 @@
   right: 0;
   bottom: 0;
   z-index: 1;
-  width: min(100vw, calc(var(--ab-fig-h) * 2.2));
+  width: min(100%, calc(var(--ab-fig-h) * 2.2));
   height: calc(var(--ab-fig-h) * 1.6);
   pointer-events: none;
 }

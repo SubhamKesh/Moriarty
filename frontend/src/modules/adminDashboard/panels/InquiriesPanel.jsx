@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  BellRing,
   CheckCircle2,
+  Plus,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -80,6 +82,56 @@ export default function InquiriesPanel() {
   const [editingNoteId, setEditingNoteId] = useState(null);
   const [noteDraft, setNoteDraft] = useState("");
 
+  // Notification recipient emails state
+  const [notifyEmails, setNotifyEmails] = useState([]);
+  const [newEmailInput, setNewEmailInput] = useState("");
+  const [savingEmails, setSavingEmails] = useState(false);
+
+  const loadNotifyEmails = useCallback(async () => {
+    try {
+      const res = await api.get("/admin/inquiries/notification-emails");
+      setNotifyEmails(Array.isArray(res?.emails) ? res.emails : []);
+    } catch {
+      // Non-blocking
+    }
+  }, []);
+
+  const saveNotifyEmails = async (nextEmails, successMsg) => {
+    setSavingEmails(true);
+    try {
+      const res = await api.put("/admin/inquiries/notification-emails", { emails: nextEmails });
+      setNotifyEmails(Array.isArray(res?.emails) ? res.emails : nextEmails);
+      toast.success(successMsg);
+    } catch (err) {
+      toast.error(err.message || "Could not update notification emails.");
+    } finally {
+      setSavingEmails(false);
+    }
+  };
+
+  const handleAddNotifyEmail = async (e) => {
+    e.preventDefault();
+    const parts = newEmailInput
+      .split(/[,;\s]+/)
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    if (!parts.length) return;
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const invalid = parts.find((em) => !emailRe.test(em));
+    if (invalid) {
+      toast.error(`Invalid email address: ${invalid}`);
+      return;
+    }
+    const merged = [...new Set([...notifyEmails, ...parts])];
+    setNewEmailInput("");
+    await saveNotifyEmails(merged, "Inquiry notification email added.");
+  };
+
+  const handleRemoveNotifyEmail = async (emailToRemove) => {
+    const next = notifyEmails.filter((em) => em !== emailToRemove);
+    await saveNotifyEmails(next, "Notification email removed.");
+  };
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -100,6 +152,10 @@ export default function InquiriesPanel() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    loadNotifyEmails();
+  }, [loadNotifyEmails]);
 
   const counts = useMemo(() => {
     const c = { ALL: items.length, NEW: 0, READ: 0, RESOLVED: 0 };
@@ -195,6 +251,67 @@ export default function InquiriesPanel() {
           <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
           Refresh
         </button>
+      </div>
+
+      {/* Inquiry Notification Email Recipients */}
+      <div className="rounded-sm border border-tape/30 bg-board/90 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <BellRing className="mt-0.5 size-4 shrink-0 text-tape" />
+            <div>
+              <h3 className="font-display text-xs uppercase tracking-wider text-tape">
+                New Inquiry Email Alerts
+              </h3>
+              <p className="mt-0.5 text-[11px] text-muted">
+                Every address below automatically receives an email whenever someone submits the Contact Form.
+              </p>
+            </div>
+          </div>
+          <form onSubmit={handleAddNotifyEmail} className="flex w-full max-w-md items-center gap-2">
+            <input
+              type="email"
+              value={newEmailInput}
+              onChange={(e) => setNewEmailInput(e.target.value)}
+              placeholder="Add notification email (e.g. team@gcettb.in)"
+              disabled={savingEmails}
+              className="min-w-0 flex-1 rounded-sm border border-chalk/20 bg-ink px-3 py-1.5 text-xs text-chalk placeholder:text-muted/70 focus:border-tape focus:outline-none disabled:opacity-50"
+            />
+            <button
+              type="submit"
+              disabled={savingEmails || !newEmailInput.trim()}
+              className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-tape/60 bg-tape/15 px-3 py-1.5 font-display text-xs text-tape hover:bg-tape/25 disabled:opacity-50"
+            >
+              <Plus className="size-3.5" /> Add
+            </button>
+          </form>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {notifyEmails.length === 0 ? (
+            <span className="text-[11px] italic text-muted">
+              No alert emails configured yet — add an email above to receive instant alerts.
+            </span>
+          ) : (
+            notifyEmails.map((em) => (
+              <span
+                key={em}
+                className="inline-flex items-center gap-1.5 rounded-sm border border-chalk/20 bg-ink px-2.5 py-1 text-xs text-chalk"
+              >
+                <Mail className="size-3 text-tape" />
+                <span>{em}</span>
+                <button
+                  type="button"
+                  disabled={savingEmails}
+                  onClick={() => handleRemoveNotifyEmail(em)}
+                  title={`Remove ${em}`}
+                  className="ml-0.5 rounded p-0.5 text-muted hover:bg-evidence/20 hover:text-evidence-glow disabled:opacity-40"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
+            ))
+          )}
+        </div>
       </div>
 
       {/* KPI Strip */}
@@ -333,8 +450,10 @@ export default function InquiriesPanel() {
             const isEditingNote = editingNoteId === item.id;
 
             const replyHref = senderEmail
-              ? `mailto:${encodeURIComponent(senderEmail)}?subject=${encodeURIComponent(
+              ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(senderEmail)}&su=${encodeURIComponent(
                   `Re: ${item.subject || "Moriarty 2K27 Inquiry"}`
+                )}&body=${encodeURIComponent(
+                  `Hi ${senderName},\n\nThank you for reaching out to MORIARTY 2K27.\n\n`
                 )}`
               : "";
 
@@ -393,9 +512,12 @@ export default function InquiriesPanel() {
                     {replyHref && (
                       <a
                         href={replyHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Reply directly in Gmail"
                         className="inline-flex items-center gap-1 rounded-sm border border-tape/40 bg-tape/10 px-2.5 py-1 text-[11px] font-medium text-tape hover:bg-tape/20"
                       >
-                        <Mail className="size-3" /> Reply
+                        <Mail className="size-3" /> Reply in Gmail
                       </a>
                     )}
 

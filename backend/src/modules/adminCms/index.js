@@ -32,7 +32,9 @@ import {
   handleListRegistrations,
   handleResendRegistrationEmail,
   handleDeleteInquiry,
+  handleGetInquiryNotificationEmails,
   handleUpdateInquiry,
+  handleUpdateInquiryNotificationEmails,
   handleUnlockRegistrationPayment,
   handleUnlockTeamRoster,
   handleVerifyRegistration,
@@ -90,6 +92,8 @@ export function registerAdminCmsModule(router) {
   registerCrud(router, '/api/v1/admin/faqs', 'faqs', faqsHandlers);
 
   // Contact Inquiries
+  router.get('/api/v1/admin/inquiries/notification-emails', requireAuth, requireSection('inquiries'), handleGetInquiryNotificationEmails);
+  router.put('/api/v1/admin/inquiries/notification-emails', requireAuth, requireCsrf, requireSection('inquiries'), handleUpdateInquiryNotificationEmails);
   router.get('/api/v1/admin/inquiries', requireAuth, requireSection('inquiries'), handleListInquiries);
   router.patch('/api/v1/admin/inquiries/:id', requireAuth, requireCsrf, requireSection('inquiries'), handleUpdateInquiry);
   router.delete('/api/v1/admin/inquiries/:id', requireAuth, requireCsrf, requireSection('inquiries'), handleDeleteInquiry);

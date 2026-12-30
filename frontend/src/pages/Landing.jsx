@@ -42,7 +42,7 @@ export default function Landing() {
   return (
     <>
       <Navbar />
-      <main>
+      <main className="overflow-x-clip">
         {ordered.map((sec) => {
           const Component = SECTION_MAP[sec.key];
           if (!Component) return null;

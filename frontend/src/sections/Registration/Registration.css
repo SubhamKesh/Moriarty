@@ -5,7 +5,7 @@
 @property --sweep { syntax: '<number>'; inherits: true; initial-value: 0; }
 
 .reg-stage {
-  position: relative; height: 260px; margin-top: 8px; display: flex; align-items: center; justify-content: center;
+  position: relative; height: 260px; margin-top: 8px; display: flex; align-items: center; justify-content: center; overflow-x: clip;
   --sweep: 0;
   --d: calc(var(--sweep) - .5);
   --x: calc(.5 + 4.8 * var(--d) * var(--d) * var(--d));              /* lens centre (0 = button's left edge, 1 = right edge): slow in the middle, fast at the ends */

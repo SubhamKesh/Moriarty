@@ -36,12 +36,14 @@
 html {
   scroll-behavior: smooth;
   background: var(--color-ink);
+  overflow-x: clip;
 }
 
 body {
   font-family: var(--font-sans);
   color: var(--color-chalk);
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 /* offset anchor jumps for the sticky navbar */

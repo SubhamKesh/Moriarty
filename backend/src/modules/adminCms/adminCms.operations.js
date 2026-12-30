@@ -720,3 +720,89 @@ export async function handleDeleteInquiry(req, res) {
 
   return sendOk(res, deleted);
 }
+
+const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function getInquiryNotificationRecipients() {
+  const [payRows, siteRows] = await Promise.all([
+    query(`SELECT extra_config_json FROM payment_settings WHERE id = 1 LIMIT 1`),
+    query(`SELECT contact_email FROM site_settings WHERE id = 1 LIMIT 1`),
+  ]);
+
+  const extra = parseJsonField(payRows[0]?.extra_config_json, {});
+  const fallbackContactEmail =
+    typeof siteRows[0]?.contact_email === 'string' && SIMPLE_EMAIL_RE.test(siteRows[0].contact_email.trim())
+      ? siteRows[0].contact_email.trim().toLowerCase()
+      : null;
+
+  if (Array.isArray(extra.inquiryNotificationEmails)) {
+    const cleaned = [...new Set(
+      extra.inquiryNotificationEmails
+        .map((e) => String(e || '').trim().toLowerCase())
+        .filter((e) => SIMPLE_EMAIL_RE.test(e))
+    )];
+    return { emails: cleaned, isConfigured: true, fallbackContactEmail };
+  }
+
+  return {
+    emails: fallbackContactEmail ? [fallbackContactEmail] : [],
+    isConfigured: false,
+    fallbackContactEmail,
+  };
+}
+
+export async function handleGetInquiryNotificationEmails(_req, res) {
+  const data = await getInquiryNotificationRecipients();
+  return sendOk(res, data);
+}
+
+export async function handleUpdateInquiryNotificationEmails(req, res) {
+  const b = await readJsonBody(req);
+  if (!Array.isArray(b.emails)) {
+    throw new AppError('VALIDATION_ERROR', 'emails must be an array of email addresses.', 400);
+  }
+
+  const normalized = [];
+  const seen = new Set();
+  for (const raw of b.emails) {
+    const email = String(raw || '').trim().toLowerCase();
+    if (!email) continue;
+    if (!SIMPLE_EMAIL_RE.test(email) || email.length > 254) {
+      throw new AppError('VALIDATION_ERROR', `Invalid email address: "${raw}"`, 400);
+    }
+    if (!seen.has(email)) {
+      seen.add(email);
+      normalized.push(email);
+    }
+  }
+
+  if (normalized.length > 20) {
+    throw new AppError('VALIDATION_ERROR', 'You can configure up to 20 notification email addresses.', 400);
+  }
+
+  await withTransaction(async (conn) => {
+    const [rows] = await conn.execute(
+      `SELECT extra_config_json FROM payment_settings WHERE id = 1 LIMIT 1 FOR UPDATE`
+    );
+    const prevExtra = parseJsonField(rows[0]?.extra_config_json, {});
+    const nextExtra = {
+      ...prevExtra,
+      inquiryNotificationEmails: normalized,
+    };
+
+    await conn.execute(
+      `UPDATE payment_settings SET extra_config_json = ?, updated_by = ? WHERE id = 1`,
+      [JSON.stringify(nextExtra), req.user.id]
+    );
+
+    await logAdminAudit(conn, req, {
+      sectionKey: 'inquiries',
+      action: 'UPDATE_INQUIRY_NOTIFICATION_EMAILS',
+      entityId: '1',
+      beforeSnapshot: { inquiryNotificationEmails: prevExtra.inquiryNotificationEmails || [] },
+      afterSnapshot: { inquiryNotificationEmails: normalized },
+    });
+  });
+
+  return sendOk(res, { emails: normalized, isConfigured: true });
+}
