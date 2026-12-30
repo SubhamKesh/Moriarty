@@ -27,6 +27,7 @@ const ChangePasswordPage = lazy(() => import("@/modules/auth/ChangePasswordPage"
 const OnboardingWizard = lazy(() => import("@/modules/userPortal/OnboardingWizard"));
 const UserDashboard = lazy(() => import("@/modules/userPortal/UserDashboard"));
 const PaymentPage = lazy(() => import("@/modules/userPortal/PaymentPage"));
+const PaymentPendingPage = lazy(() => import("@/modules/userPortal/PaymentPendingPage"));
 const SubmitPptPage = lazy(() => import("@/modules/userPortal/SubmitPptPage"));
 const Round2SelectedPage = lazy(() => import("@/modules/userPortal/Round2SelectedPage"));
 const OfflineRoundPage = lazy(() => import("@/modules/userPortal/OfflineRoundPage"));
@@ -338,6 +339,16 @@ export default function App() {
                       <MaintenanceGate>
                         <RequireRole allowedRoles={[ROLES.USER]}>
                           <PaymentPage />
+                        </RequireRole>
+                      </MaintenanceGate>
+                    }
+                  />
+                  <Route
+                    path="/payment-pending"
+                    element={
+                      <MaintenanceGate>
+                        <RequireRole allowedRoles={[ROLES.USER]}>
+                          <PaymentPendingPage />
                         </RequireRole>
                       </MaintenanceGate>
                     }

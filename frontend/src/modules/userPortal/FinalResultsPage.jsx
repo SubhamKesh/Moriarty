@@ -86,24 +86,24 @@ export default function FinalResultsPage() {
             <div className="space-y-6">
               {/* Personalized 1st / 2nd / 3rd Place Podium Congrats OR Custom Better-Luck-Next-Time Banner */}
               {isTopThree ? (
-                <div className="rounded-sm border-2 border-tape/70 bg-gradient-to-b from-[#231b12] to-board p-8 text-center shadow-[0_0_60px_rgba(217,196,106,0.18)] md:p-10">
+                <div className="rounded-sm border-2 border-tape/70 bg-gradient-to-b from-[#231b12] to-board p-5 text-center shadow-[0_0_60px_rgba(217,196,106,0.18)] sm:p-8 md:p-10">
                   <div className="mx-auto grid size-16 place-items-center rounded-full border border-tape bg-tape/20 text-tape">
                     <Crown className="size-8" />
                   </div>
                   <p className="mt-4 font-display text-xs uppercase tracking-[0.3em] text-tape">
                     {getPodiumLabel(myEntry.rank, trackLabel)}
                   </p>
-                  <h1 className="mt-2 font-display text-3xl text-chalk md:text-5xl">
+                  <h1 className="mt-2 font-display text-2xl text-chalk sm:text-3xl md:text-5xl">
                     {step6.podiumTitle || "Grand Podium Winner!"}
                   </h1>
                   <p className="mt-3 font-display text-lg text-emerald-300">
                     {team?.name} · Final Score: {myEntry.score}
                   </p>
 
-                  <div className="mx-auto mt-6 max-w-2xl rounded-sm border border-tape/40 bg-ink/90 p-6 text-left">
-                    <p className="whitespace-pre-line text-sm leading-relaxed text-chalk/90">
-                      {step6.podiumMessage}
-                    </p>
+                  <div className="mx-auto mt-6 max-w-2xl rounded-sm border border-tape/40 bg-ink/90 p-4 text-left sm:p-6">
+                    <div className="whitespace-pre-line text-sm leading-relaxed text-chalk/90">
+                      <RichContent text={step6.podiumMessage} />
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -166,7 +166,7 @@ export default function FinalResultsPage() {
                   </p>
                 ) : (
                   <div className="mt-6 overflow-x-auto">
-                    <table className="w-full border-collapse text-left text-sm">
+                    <table className="w-full min-w-[540px] border-collapse text-left text-sm">
                       <thead>
                         <tr className="border-b border-chalk/15 font-display text-xs uppercase tracking-wider text-muted">
                           <th className="py-3 pr-4">Rank</th>
@@ -206,7 +206,7 @@ export default function FinalResultsPage() {
                                 </span>
                               </td>
                               <td className="py-3 pr-4">
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                   <span className="font-medium text-chalk">{row.teamName}</span>
                                   <span className="font-display text-[11px] text-muted">
                                     ({row.teamCode})

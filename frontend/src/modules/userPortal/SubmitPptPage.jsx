@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, FileUp, ExternalLink, CircleCheck } from "lucide-react";
+import { ArrowLeft, FileUp, ExternalLink, CircleCheck, Lock, TriangleAlert } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
+import Modal from "@/components/ui/Modal";
 import { FieldError, inputBorderClass } from "@/components/ui/FieldError";
 import { api } from "@/lib/apiClient";
 import { uploadPptFile } from "@/lib/cloudinaryUpload";
@@ -22,12 +23,21 @@ export default function SubmitPptPage() {
   const [progress, setProgress] = useState(0);
   const [stageLabel, setStageLabel] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [isRosterLocked, setIsRosterLocked] = useState(false);
+  const [teamName, setTeamName] = useState("");
+  const [lockPopupOpen, setLockPopupOpen] = useState(false);
+  const [lockAckChecked, setLockAckChecked] = useState(false);
 
   useEffect(() => {
-    api
-      .get("/submissions/ppt")
-      .then((res) => setExisting(res))
-      .catch(() => {});
+    Promise.allSettled([api.get("/submissions/ppt"), api.get("/user/dashboard")]).then(
+      ([pptRes, dashRes]) => {
+        if (pptRes.status === "fulfilled") setExisting(pptRes.value);
+        if (dashRes.status === "fulfilled" && dashRes.value?.team) {
+          setIsRosterLocked(Boolean(dashRes.value.team.isRosterLocked));
+          setTeamName(dashRes.value.team.name || "");
+        }
+      }
+    );
   }, []);
 
   const validateFile = (selectedFile) => {
@@ -48,13 +58,7 @@ export default function SubmitPptPage() {
     return "";
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const errMsg = validateFile(file);
-    if (errMsg) {
-      setFileError(errMsg);
-      return;
-    }
+  const executeUploadAndSubmit = async () => {
     setFileError("");
     setSubmitting(true);
     setProgress(5);
@@ -96,6 +100,21 @@ export default function SubmitPptPage() {
       setSubmitting(false);
       setStageLabel("");
     }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const errMsg = validateFile(file);
+    if (errMsg) {
+      setFileError(errMsg);
+      return;
+    }
+    if (!isRosterLocked) {
+      setLockAckChecked(false);
+      setLockPopupOpen(true);
+      return;
+    }
+    void executeUploadAndSubmit();
   };
 
   const existingPages = existing?.pageCount ?? existing?.declaredPageCount;
@@ -175,6 +194,54 @@ export default function SubmitPptPage() {
           </form>
         </Container>
       </main>
+
+      <Modal
+        open={lockPopupOpen}
+        onClose={() => !submitting && setLockPopupOpen(false)}
+        title="Permanently Lock Team & Submit PPT?"
+      >
+        <div className="space-y-4 text-sm text-chalk/85">
+          <div className="flex items-start gap-2.5 rounded-sm border border-evidence/50 bg-[#240b0d] p-3.5 text-xs text-chalk">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-evidence-glow" />
+            <p>
+              <strong>Warning:</strong> Submitting your PPT will <strong>permanently lock your team</strong>
+              {teamName ? ` ("${teamName}")` : ""}. Once locked, you <strong>cannot add or remove any team member</strong>.
+            </p>
+          </div>
+          <label className="flex cursor-pointer items-start gap-2.5 text-xs text-chalk">
+            <input
+              type="checkbox"
+              checked={lockAckChecked}
+              onChange={(e) => setLockAckChecked(e.target.checked)}
+              className="mt-0.5 accent-evidence"
+            />
+            <span>
+              I understand that submitting this PPT will permanently lock our team and we will not be able to add or remove any team member.
+            </span>
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setLockPopupOpen(false)}
+              className={buttonClasses("ghost", "text-xs")}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!lockAckChecked || submitting}
+              onClick={() => {
+                setLockPopupOpen(false);
+                void executeUploadAndSubmit();
+              }}
+              className={buttonClasses("primary", "gap-1.5 text-xs disabled:opacity-50")}
+            >
+              <Lock className="size-3.5" /> Lock Team &amp; Submit PPT
+            </button>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }

@@ -148,17 +148,17 @@ export async function sendPaymentStatusEmail({
     : `Moriarty Hackathon — Payment Needs Attention (${teamName})`;
 
   const text = approved
-    ? `Great news! Payment for team "${teamName}" (${teamCode}) has been verified and approved. Your team status is now REGISTERED and PPT submission will unlock once the submission window is open.`
-    : `Payment for team "${teamName}" (${teamCode}) could not be verified.${rejectionReason ? ` Reason: ${rejectionReason}` : ''} Your team roster has been unlocked so your team leader can review details and resubmit payment proof from the dashboard.`;
+    ? `Great news! Offline Round payment for team "${teamName}" (${teamCode}) has been verified and approved. Your team is officially confirmed and eligible for the Offline Round at GCETTB!`
+    : `Offline Round payment for team "${teamName}" (${teamCode}) could not be verified.${rejectionReason ? ` Reason: ${rejectionReason}` : ''} Your team leader can review details and resubmit payment proof from the Offline Round payment page.`;
 
   const html = wrapEmailHtml(
-    approved ? 'Payment Approved — You Are Registered!' : 'Payment Verification Issue',
+    approved ? 'Payment Approved — Offline Round Seat Confirmed!' : 'Payment Verification Issue',
     approved
-      ? `<p>Payment for team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>) has been verified.</p>
-         <p>Your team stage is now <strong>REGISTERED</strong>. You can check your team dashboard for updates and PPT submission windows.</p>`
+      ? `<p>Offline Round payment for team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>) has been verified.</p>
+         <p>Your team is now <strong>officially eligible for the Grand Offline Round at GCETTB</strong>! Check your dashboard for reporting instructions and directions.</p>`
       : `<p>Payment for team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>) was not approved.</p>
          ${rejectionReason ? `<p><strong>Reason:</strong> ${escapeHtml(rejectionReason)}</p>` : ''}
-         <p>Your team roster has been unlocked so your team leader can correct details and resubmit payment proof.</p>`
+         <p>Your team leader can review details and resubmit payment proof from the dashboard.</p>`
   );
 
   return sendMail({ to, subject, text, html });
@@ -199,10 +199,10 @@ export async function sendRoundStageEmail({
 
     case 'OFFLINE_ROUND_SELECTED':
       subject = `Moriarty Hackathon — Selected for Offline Round at GCETTB (${teamName})`;
-      heading = 'Congratulations — Offline Round at GCETTB!';
-      defaultBodyText = `Congratulations! Team "${teamName}" (${teamCode}) has qualified for the Offline Round at GCETTB. Log in to your dashboard for full details and directions on how to reach college.`;
-      defaultBodyHtml = `<p>Congratulations! Team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>) has officially qualified for the <strong>Offline Round at GCETTB</strong>!</p>
-         <p>Log in to your team dashboard to view reporting instructions and directions on how to reach college.</p>`;
+      heading = 'Congratulations — Selected for Offline Round at GCETTB!';
+      defaultBodyText = `Congratulations! Team "${teamName}" (${teamCode}) has qualified for the Offline Round at GCETTB. Please log in to your dashboard and complete the Offline Round payment to confirm your eligibility.`;
+      defaultBodyHtml = `<p>Congratulations! Team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>) has qualified for the <strong>Offline Round at GCETTB</strong>!</p>
+         <p>To confirm your eligibility for the offline finale, please log in to your team dashboard and have your team leader complete the Offline Round payment.</p>`;
       break;
 
     case 'OFFLINE_ROUND_NOT_SELECTED':
@@ -298,12 +298,12 @@ export async function sendTeamMemberJoinedEmail({
 }) {
   const displayMember = memberName || memberEmail || 'A participant';
   const subject = `Moriarty Hackathon — ${displayMember} joined ${teamName}`;
-  const text = `${displayMember}${memberEmail ? ` (${memberEmail})` : ''} has joined your team "${teamName}" (${teamCode}). Your team now has ${memberCount} member(s). Remember that team changes are allowed only until payment is submitted.`;
+  const text = `${displayMember}${memberEmail ? ` (${memberEmail})` : ''} has joined your team "${teamName}" (${teamCode}). Your team now has ${memberCount} member(s). Remember that team changes are allowed only until the team is locked or your PPT is submitted.`;
   const html = wrapEmailHtml(
     'New Teammate Joined',
     `<p><strong>${escapeHtml(displayMember)}</strong>${memberEmail ? ` (${escapeHtml(memberEmail)})` : ''} has joined your team <strong>${escapeHtml(teamName)}</strong> (<code>${escapeHtml(teamCode)}</code>).</p>
      <p>Your team now has <strong>${escapeHtml(memberCount)}</strong> member(s).</p>
-     <p style="font-size:13px;color:#9a948a;">Team members can join or leave freely until payment is submitted.</p>`
+     <p style="font-size:13px;color:#9a948a;">Team members can join or leave freely until your team is locked or your First Round PPT is submitted.</p>`
   );
 
   return sendMail({ to, subject, text, html });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, X, Download, Eye, Search, ChevronLeft, ChevronRight, ExternalLink, Trash2, LockOpen } from "lucide-react";
+import { Check, X, Download, Eye, Search, ChevronLeft, ChevronRight, ExternalLink, Trash2, LockOpen, Lock } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import { downloadCsv } from "@/lib/textFormat";
@@ -30,6 +30,9 @@ export default function RegistrationsPanel() {
   const [unlockReason, setUnlockReason] = useState("");
   const [unlockCredit, setUnlockCredit] = useState("0");
   const [unlockingTeam, setUnlockingTeam] = useState(false);
+  const [rosterUnlockRow, setRosterUnlockRow] = useState(null);
+  const [rosterUnlockReason, setRosterUnlockReason] = useState("");
+  const [unlockingRoster, setUnlockingRoster] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -106,7 +109,7 @@ export default function RegistrationsPanel() {
       toast.success("Payment rejected. Rejection mail sent to the team.");
       if (inspectRow?.id === rejectRow.id) {
         setInspectRow((prev) =>
-          prev ? { ...prev, paymentStatus: "REJECTED", stageStatus: "ONBOARDING", rejectionReason: reason } : prev
+          prev ? { ...prev, paymentStatus: "REJECTED", stageStatus: prev.stageStatus === "OFFLINE_ROUND_SELECTED" ? "OFFLINE_ROUND_SELECTED" : prev.stageStatus, rejectionReason: reason } : prev
         );
       }
       setRejectRow(null);
@@ -158,7 +161,7 @@ export default function RegistrationsPanel() {
             ? {
                 ...prev,
                 paymentStatus: "UNPAID",
-                stageStatus: "ONBOARDING",
+                stageStatus: res?.stageStatus || prev.stageStatus,
                 isRosterLocked: false,
                 utr: null,
                 utrNumber: null,
@@ -183,6 +186,33 @@ export default function RegistrationsPanel() {
       toast.error(err.message || "Could not unlock team payment.");
     } finally {
       setUnlockingTeam(false);
+    }
+  };
+
+  const openRosterUnlockModal = (row) => {
+    setRosterUnlockRow(row);
+    setRosterUnlockReason("Emergency roster unlock requested by team.");
+  };
+
+  const handleUnlockRoster = async (e) => {
+    e.preventDefault();
+    if (!rosterUnlockRow || unlockingRoster) return;
+    setUnlockingRoster(true);
+    try {
+      await api.post(`/admin/registrations/${rosterUnlockRow.id}/unlock-team`, {
+        reason: rosterUnlockReason.trim() || "Emergency roster unlock by admin.",
+      });
+      toast.success(`Team roster unlocked for ${rosterUnlockRow.teamName || rosterUnlockRow.name}.`);
+      if (inspectRow?.id === rosterUnlockRow.id) {
+        setInspectRow((prev) => (prev ? { ...prev, isRosterLocked: false } : prev));
+      }
+      setRosterUnlockRow(null);
+      setRosterUnlockReason("");
+      await load();
+    } catch (err) {
+      toast.error(err.message || "Could not unlock team roster.");
+    } finally {
+      setUnlockingRoster(false);
     }
   };
 
@@ -311,6 +341,15 @@ export default function RegistrationsPanel() {
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="font-medium text-chalk">{r.teamName || r.name}</p>
+                      {r.isRosterLocked ? (
+                        <span className="inline-flex items-center gap-1 rounded-sm border border-emerald-500/40 bg-emerald-950/40 px-1.5 py-0.5 font-display text-[10px] uppercase text-emerald-300">
+                          <Lock className="size-2.5" /> Locked
+                        </span>
+                      ) : (
+                        <span className="rounded-sm border border-chalk/20 bg-ink px-1.5 py-0.5 font-display text-[10px] uppercase text-muted">
+                          Open
+                        </span>
+                      )}
                       {Number(r.paymentHistoryCount || 0) > 0 && (
                         <span className="rounded-sm border border-amber-400/40 bg-amber-950/40 px-1.5 py-0.5 font-display text-[10px] text-amber-200">
                           {r.paymentHistoryCount} prev
@@ -371,6 +410,16 @@ export default function RegistrationsPanel() {
                       >
                         <X className="size-3.5" />
                       </button>
+                      {r.isRosterLocked && (
+                        <button
+                          type="button"
+                          title="Emergency: unlock team roster so members can be added or removed"
+                          onClick={() => openRosterUnlockModal(r)}
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-sky-400/60 bg-sky-950/40 px-2.5 py-1.5 text-xs text-sky-200 hover:bg-sky-900/50"
+                        >
+                          <LockOpen className="size-3.5" /> Unlock Team
+                        </button>
+                      )}
                       {r.paymentStatus === "APPROVED" && (
                         <button
                           type="button"
@@ -654,6 +703,48 @@ export default function RegistrationsPanel() {
                 className="rounded-sm border border-amber-400/60 bg-amber-500/20 px-4 py-2 font-display text-xs text-amber-200 hover:bg-amber-500/30 disabled:opacity-50"
               >
                 {unlockingTeam ? "Unlocking..." : "Confirm Unlock Payment & Roster"}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(rosterUnlockRow)}
+        onClose={() => !unlockingRoster && setRosterUnlockRow(null)}
+        title="Emergency Unlock Team Roster"
+      >
+        {rosterUnlockRow && (
+          <form onSubmit={handleUnlockRoster} className="space-y-4 text-xs">
+            <p className="text-chalk/90">
+              Unlock the team roster for <strong className="text-tape">{rosterUnlockRow.teamName || rosterUnlockRow.name}</strong>? Members will temporarily be able to join, leave, or be removed by the leader until the team is locked again. Their PPT submission and round stage remain untouched.
+            </p>
+            <div>
+              <label className="mb-1 block uppercase text-muted">Emergency Reason *</label>
+              <textarea
+                rows={3}
+                required
+                value={rosterUnlockReason}
+                onChange={(e) => setRosterUnlockReason(e.target.value)}
+                placeholder="Reason for emergency team unlock..."
+                className="w-full rounded-sm border border-chalk/20 bg-ink p-3 text-sm text-chalk"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={unlockingRoster}
+                onClick={() => setRosterUnlockRow(null)}
+                className={buttonClasses("ghost", "text-xs disabled:opacity-50")}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={unlockingRoster}
+                className="rounded-sm border border-sky-400/60 bg-sky-500/20 px-4 py-2 font-display text-xs text-sky-200 hover:bg-sky-500/30 disabled:opacity-50"
+              >
+                {unlockingRoster ? "Unlocking..." : "Confirm Unlock Team"}
               </button>
             </div>
           </form>

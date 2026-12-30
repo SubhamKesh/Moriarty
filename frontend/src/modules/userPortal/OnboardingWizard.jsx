@@ -358,7 +358,7 @@ export default function OnboardingWizard() {
                         }`}
                       >
                         <p className="font-display text-base">{t.label}</p>
-                        <p className="mt-1 text-xs text-tape">₹{t.fee} per person</p>
+                        <p className="mt-1 text-xs text-tape">Free for Rounds 1–2 · ₹{t.fee}/person if selected for Offline Finale</p>
                       </button>
                     ))}
                   </div>

@@ -1,4 +1,7 @@
-import { buildUserReferralDashboard } from '../referrals/referralService.js';
+import {
+  buildUserReferralDashboard,
+  reconcileReferralsForTeamLock,
+} from '../referrals/referralService.js';
 import { isValidCloudinaryUrl, signCloudinaryUpload } from '../../core/cloudinarySign.js';
 import { query, withTransaction } from '../../core/db.js';
 import {
@@ -257,11 +260,7 @@ async function handleUserTeamLookup(req, res) {
 }
 
 function isTeamLockedForRoster(team) {
-  return (
-    Boolean(team.is_roster_locked) ||
-    team.payment_status === 'PENDING_VERIFICATION' ||
-    team.payment_status === 'APPROVED'
-  );
+  return Boolean(team.is_roster_locked);
 }
 
 /**
@@ -307,7 +306,7 @@ async function handleJoinTeam(req, res) {
     if (isTeamLockedForRoster(team)) {
       throw new AppError(
         'TEAM_ROSTER_LOCKED',
-        'This team roster is locked because payment has already been submitted.',
+        'This team roster has been permanently locked. No members can be added.',
         409
       );
     }
@@ -394,7 +393,7 @@ async function handleLeaveTeam(req, res) {
     }
 
     const [teamRows] = await conn.execute(
-      `SELECT id, team_code, team_name, leader_user_id, is_roster_locked, payment_status
+      `SELECT id, team_code, team_name, leader_user_id, is_roster_locked, payment_status, stage_status
        FROM teams
        WHERE id = ?
        LIMIT 1
@@ -408,7 +407,7 @@ async function handleLeaveTeam(req, res) {
     if (isTeamLockedForRoster(team)) {
       throw new AppError(
         'TEAM_ROSTER_LOCKED',
-        'You cannot leave the team after payment has been submitted.',
+        'This team roster has been permanently locked. Members can no longer leave or disband the team.',
         409
       );
     }
@@ -421,6 +420,13 @@ async function handleLeaveTeam(req, res) {
     const isLeader = Number(team.leader_user_id) === Number(actor.id);
 
     if (isLeader) {
+      if (team.stage_status !== 'ONBOARDING' || team.payment_status !== 'UNPAID') {
+        throw new AppError(
+          'CANNOT_DISBAND_AFTER_SUBMISSION',
+          'This team has already progressed past onboarding or submitted a PPT and cannot be disbanded. You can still add or remove members while unlocked.',
+          409
+        );
+      }
       // Stash all team members (detach everyone from the team) and delete the unpaid team
       await conn.execute(
         'UPDATE users SET team_id = NULL, is_leader = 0 WHERE team_id = ?',
@@ -526,7 +532,7 @@ async function handleRemoveTeamMember(req, res) {
     if (isTeamLockedForRoster(team)) {
       throw new AppError(
         'TEAM_ROSTER_LOCKED',
-        'Cannot modify roster after payment has been submitted.',
+        'This team roster has been permanently locked. Members can no longer be removed.',
         409
       );
     }
@@ -586,6 +592,57 @@ async function handleRemoveTeamMember(req, res) {
 
   const { _notifyEmails, _memberName, _memberEmail, ...responsePayload } = outcome;
   sendOk(res, responsePayload);
+}
+
+/**
+ * POST /api/v1/user/team/lock  (alias: POST /api/v1/teams/lock)
+ * Leader-only permanent team roster lock. Transitions ONBOARDING -> REGISTERED and reconciles Round 1 referrals.
+ */
+async function handleLockTeam(req, res) {
+  if (!req.user.teamId) {
+    throw new AppError('TEAM_REQUIRED', 'Join or create a team before locking your roster.', 400);
+  }
+
+  const outcome = await withTransaction(async (conn) => {
+    const [teamRows] = await conn.execute(
+      `SELECT id, team_code, team_name, leader_user_id, is_roster_locked, stage_status
+       FROM teams
+       WHERE id = ?
+       LIMIT 1
+       FOR UPDATE`,
+      [req.user.teamId]
+    );
+    if (!teamRows.length) {
+      throw new AppError('TEAM_NOT_FOUND', 'Team not found.', 404);
+    }
+    const team = teamRows[0];
+    if (Number(team.leader_user_id) !== Number(req.user.id)) {
+      throw new AppError('LEADER_ONLY', 'Only the team leader can lock the team roster.', 403);
+    }
+
+    const nextStage = team.stage_status === 'ONBOARDING' ? 'REGISTERED' : team.stage_status;
+    if (!team.is_roster_locked || nextStage !== team.stage_status) {
+      await conn.execute(
+        `UPDATE teams
+         SET is_roster_locked = 1,
+             stage_status = ?
+         WHERE id = ?`,
+        [nextStage, team.id]
+      );
+    }
+
+    await reconcileReferralsForTeamLock(conn, { teamId: team.id, locked: true });
+
+    return {
+      teamId: team.id,
+      teamCode: team.team_code,
+      teamName: team.team_name,
+      isRosterLocked: true,
+      stageStatus: nextStage,
+    };
+  });
+
+  sendOk(res, outcome);
 }
 
 /**
@@ -789,22 +846,22 @@ async function handleSignUserUpload(req, res) {
         403
       );
     }
+    const teamRows = await query(
+      'SELECT stage_status FROM teams WHERE id = ? LIMIT 1',
+      [req.user.teamId]
+    );
+    if (!teamRows.length || teamRows[0].stage_status !== 'OFFLINE_ROUND_SELECTED') {
+      throw new AppError(
+        'PAYMENT_NOT_REQUIRED_YET',
+        'Payment is only required after your team is selected for the Offline Round.',
+        403
+      );
+    }
   }
 
   if (purpose === 'ppt_submission') {
     if (!req.user.teamId) {
       throw new AppError('TEAM_REQUIRED', 'Join or create a team before uploading a PPT.', 400);
-    }
-    const teamRows = await query(
-      'SELECT payment_status FROM teams WHERE id = ? LIMIT 1',
-      [req.user.teamId]
-    );
-    if (!teamRows.length || teamRows[0].payment_status !== 'APPROVED') {
-      throw new AppError(
-        'PAYMENT_NOT_VERIFIED',
-        'PPT upload unlocks only after your team payment is verified.',
-        403
-      );
     }
     const limits = await getSiteLimits();
     if (limits.hasRow && !limits.pptSubmissionOpen) {
@@ -871,8 +928,9 @@ function createPaymentQrHandler({ leaderOnly }) {
 
     const teamRows = await query(
       `SELECT t.id, t.team_code, t.team_name, t.track, t.leader_user_id,
-              t.is_roster_locked, t.payment_status, t.rejection_reason,
-              t.amount_expected_inr, t.extra_payment_fields_json, l.full_name AS leader_name
+              t.is_roster_locked, t.payment_status, t.stage_status, t.rejection_reason,
+              t.amount_expected_inr, t.utr_number, t.payment_submitted_at,
+              t.extra_payment_fields_json, l.full_name AS leader_name
        FROM teams t
        INNER JOIN users l ON l.id = t.leader_user_id
        WHERE t.id = ?
@@ -889,6 +947,15 @@ function createPaymentQrHandler({ leaderOnly }) {
 
     if (leaderOnly && !isLeader) {
       throw new AppError('LEADER_ONLY', 'Only the team leader can fetch the payment QR code.', 403);
+    }
+
+    const isEligibleForPayment = team.stage_status === 'OFFLINE_ROUND_SELECTED';
+    if (!isEligibleForPayment && team.payment_status === 'UNPAID') {
+      throw new AppError(
+        'PAYMENT_NOT_REQUIRED_YET',
+        'No payment is required for Round 1 or Round 2. Payment unlocks only after your team is selected for the Offline Round.',
+        403
+      );
     }
 
     const memberRows = await query(
@@ -964,13 +1031,20 @@ function createPaymentQrHandler({ leaderOnly }) {
       upiUri,
       upiId,
       payeeName,
+      stageStatus: team.stage_status,
       paymentStatus: team.payment_status,
+      utrNumber: team.utr_number,
+      paymentSubmittedAt: team.payment_submitted_at,
       rejectionReason: team.rejection_reason,
       isRosterLocked: Boolean(team.is_roster_locked),
       confirmationEtaText: paySettings.confirmationEtaText,
       instructionsText: paySettings.instructionsText,
       refundPolicyNote: paySettings.refundPolicyNote,
       prePaymentPopupText: paySettings.prePaymentPopupText,
+      offlinePaymentEligibilityTitle: paySettings.offlinePaymentEligibilityTitle,
+      offlinePaymentEligibilityText: paySettings.offlinePaymentEligibilityText,
+      paymentPendingTitle: paySettings.paymentPendingTitle,
+      paymentPendingText: paySettings.paymentPendingText,
     });
   };
 }
@@ -1003,7 +1077,7 @@ async function handleSubmitPayment(req, res) {
 
   const result = await withTransaction(async (conn) => {
     const [teamRows] = await conn.execute(
-      `SELECT id, team_code, team_name, track, leader_user_id, payment_status,
+      `SELECT id, team_code, team_name, track, leader_user_id, payment_status, stage_status,
               idempotency_key, team_size_snapshot, amount_expected_inr, utr_number,
               payer_account_holder_name, payment_proof_url, extra_payment_fields_json,
               payment_submitted_at, rejection_reason
@@ -1029,7 +1103,7 @@ async function handleSubmitPayment(req, res) {
         teamId: team.id,
         teamCode: team.team_code,
         paymentStatus: team.payment_status,
-        stageStatus: 'ONBOARDING',
+        stageStatus: team.stage_status,
         teamSizeSnapshot: team.team_size_snapshot,
         amountExpectedInr: team.amount_expected_inr,
         utrNumber: team.utr_number,
@@ -1038,6 +1112,13 @@ async function handleSubmitPayment(req, res) {
       };
     }
 
+    if (team.stage_status !== 'OFFLINE_ROUND_SELECTED') {
+      throw new AppError(
+        'PAYMENT_NOT_REQUIRED_YET',
+        'Payment is only required after your team is selected for the Offline Round.',
+        403
+      );
+    }
     if (team.payment_status === 'APPROVED') {
       throw new AppError('ALREADY_PAID', 'Your team payment has already been approved.', 409);
     }
@@ -1150,7 +1231,6 @@ async function handleSubmitPayment(req, res) {
          SET is_roster_locked = 1,
              assigned_qr_id = NULL,
              payment_status = 'PENDING_VERIFICATION',
-             stage_status = 'ONBOARDING',
              idempotency_key = ?,
              team_size_snapshot = ?,
              amount_expected_inr = ?,
@@ -1203,7 +1283,7 @@ async function handleSubmitPayment(req, res) {
       teamId: team.id,
       teamCode: team.team_code,
       paymentStatus: 'PENDING_VERIFICATION',
-      stageStatus: 'ONBOARDING',
+      stageStatus: team.stage_status,
       teamSizeSnapshot: memberCount,
       baseAmountInr,
       creditAmountInr,
@@ -1346,13 +1426,6 @@ async function handleSubmitPpt(req, res) {
     }
 
     const team = teamRows[0];
-    if (team.payment_status !== 'APPROVED') {
-      throw new AppError(
-        'PAYMENT_NOT_VERIFIED',
-        'Your team payment must be verified and approved before uploading a PPT.',
-        403
-      );
-    }
 
     await conn.execute(
       `INSERT INTO ppt_submissions (
@@ -1385,13 +1458,13 @@ async function handleSubmitPpt(req, res) {
         ? 'FIRST_ROUND'
         : team.stage_status;
 
-    if (nextStage !== team.stage_status) {
-      await conn.execute('UPDATE teams SET stage_status = ? WHERE id = ?', [
-        nextStage,
-        team.id,
-      ]);
-    }
+    // Automatically and permanently lock team roster upon PPT submission
+    await conn.execute(
+      'UPDATE teams SET is_roster_locked = 1, stage_status = ? WHERE id = ?',
+      [nextStage, team.id]
+    );
 
+    await reconcileReferralsForTeamLock(conn, { teamId: team.id, locked: true });
     await markMediaAttached(conn, fileAssetId, req.user.id);
 
     const [pptRows] = await conn.execute(
@@ -1414,6 +1487,7 @@ async function handleSubmitPpt(req, res) {
       pageCount: detectedPageCount,
       declaredPageCount: detectedPageCount,
       stageStatus: nextStage,
+      isRosterLocked: true,
       submittedAt: pptRows[0].submitted_at,
       updatedAt: pptRows[0].updated_at,
     };
@@ -1472,6 +1546,8 @@ export function registerUserPortalModule(router) {
   router.post('/api/v1/user/team/leave', ...userMutateGuards, handleLeaveTeam);
   router.post('/api/v1/teams/leave', ...userMutateGuards, handleLeaveTeam);
   router.post('/api/v1/teams/members/:memberId/remove', ...userMutateGuards, handleRemoveTeamMember);
+  router.post('/api/v1/user/team/lock', ...userMutateGuards, handleLockTeam);
+  router.post('/api/v1/teams/lock', ...userMutateGuards, handleLockTeam);
 
   // Signed Cloudinary uploads (profile_image, payment_proof, ppt_submission)
   router.post('/api/v1/user/uploads/sign', ...userMutateGuards, uploadSignLimiter, handleSignUserUpload);

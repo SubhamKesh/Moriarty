@@ -10,7 +10,15 @@ import {
 
 const VALID_TRACKS = new Set(['HARDWARE', 'SOFTWARE']);
 const DEFAULT_PRE_PAYMENT_POPUP_TEXT =
-  'Once you pay your whole team would get locked. Only team leader pays for the whole team.';
+  'All offline round fees are strictly non-refundable. Only the team leader pays for the entire team.';
+const DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TITLE =
+  'Complete Payment to Confirm Offline Round Eligibility';
+const DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TEXT =
+  'Congratulations on qualifying for the Grand Offline Round at GCETTB! To confirm your team\'s seat and be eligible for the offline finale, your team leader must complete the registration fee payment and submit payment proof below.';
+const DEFAULT_PAYMENT_PENDING_TITLE =
+  'Payment Proof Received — Verification Pending';
+const DEFAULT_PAYMENT_PENDING_TEXT =
+  'Thank you for submitting your offline round payment proof. Our organising team is manually verifying your transaction. Please do not pay again—you will receive a confirmation email once verified and your Offline Round seat is confirmed.';
 const SUPERADMIN_UPLOAD_PURPOSES = new Set(['payment_qr', 'judge_reference', 'swag_image', 'collaborator_logo']);
 
 export async function handleSuperAdminUploadSign(req, res) {
@@ -27,10 +35,8 @@ export async function handleGetPaymentSettings(req, res) {
   if (!rows.length) throw new AppError('NOT_FOUND', 'Payment settings not initialized.', 404);
   const r = rows[0];
   const extraConfig = parseJsonField(r.extra_config_json, {});
-  const prePaymentPopupText =
-    typeof extraConfig.prePaymentPopupText === 'string' && extraConfig.prePaymentPopupText.trim()
-      ? extraConfig.prePaymentPopupText
-      : DEFAULT_PRE_PAYMENT_POPUP_TEXT;
+  const pickExtra = (key, fallback) =>
+    typeof extraConfig[key] === 'string' && extraConfig[key].trim() ? extraConfig[key] : fallback;
   return sendOk(res, {
     isPaymentRequired: Boolean(r.is_payment_required),
     portalEnabled: Boolean(r.is_payment_required),
@@ -44,7 +50,17 @@ export async function handleGetPaymentSettings(req, res) {
     confirmationEta: r.confirmation_eta_text,
     instructionsText: r.instructions_text,
     refundPolicyNote: r.refund_policy_note,
-    prePaymentPopupText,
+    prePaymentPopupText: pickExtra('prePaymentPopupText', DEFAULT_PRE_PAYMENT_POPUP_TEXT),
+    offlinePaymentEligibilityTitle: pickExtra(
+      'offlinePaymentEligibilityTitle',
+      DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TITLE
+    ),
+    offlinePaymentEligibilityText: pickExtra(
+      'offlinePaymentEligibilityText',
+      DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TEXT
+    ),
+    paymentPendingTitle: pickExtra('paymentPendingTitle', DEFAULT_PAYMENT_PENDING_TITLE),
+    paymentPendingText: pickExtra('paymentPendingText', DEFAULT_PAYMENT_PENDING_TEXT),
     extraConfig,
     version: r.version,
     updatedAt: r.updated_at,
@@ -81,10 +97,17 @@ export async function handleUpdatePaymentSettings(req, res) {
       ...prevExtraConfig,
       ...(b.extraConfig && typeof b.extraConfig === 'object' ? b.extraConfig : {}),
     };
-    if (b.prePaymentPopupText !== undefined) {
-      const popupVal = typeof b.prePaymentPopupText === 'string' ? b.prePaymentPopupText.trim() : '';
-      mergedExtraConfig.prePaymentPopupText = popupVal || DEFAULT_PRE_PAYMENT_POPUP_TEXT;
-    }
+    const applyExtraText = (key, fallback) => {
+      if (b[key] !== undefined) {
+        const val = typeof b[key] === 'string' ? b[key].trim() : '';
+        mergedExtraConfig[key] = val || fallback;
+      }
+    };
+    applyExtraText('prePaymentPopupText', DEFAULT_PRE_PAYMENT_POPUP_TEXT);
+    applyExtraText('offlinePaymentEligibilityTitle', DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TITLE);
+    applyExtraText('offlinePaymentEligibilityText', DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TEXT);
+    applyExtraText('paymentPendingTitle', DEFAULT_PAYMENT_PENDING_TITLE);
+    applyExtraText('paymentPendingText', DEFAULT_PAYMENT_PENDING_TEXT);
 
     await conn.execute(
       `UPDATE payment_settings
@@ -121,6 +144,14 @@ export async function handleUpdatePaymentSettings(req, res) {
       upiId: nextUpiId,
       payeeName: nextPayeeName,
       prePaymentPopupText: mergedExtraConfig.prePaymentPopupText || DEFAULT_PRE_PAYMENT_POPUP_TEXT,
+      offlinePaymentEligibilityTitle:
+        mergedExtraConfig.offlinePaymentEligibilityTitle || DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TITLE,
+      offlinePaymentEligibilityText:
+        mergedExtraConfig.offlinePaymentEligibilityText || DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TEXT,
+      paymentPendingTitle:
+        mergedExtraConfig.paymentPendingTitle || DEFAULT_PAYMENT_PENDING_TITLE,
+      paymentPendingText:
+        mergedExtraConfig.paymentPendingText || DEFAULT_PAYMENT_PENDING_TEXT,
     };
   });
 

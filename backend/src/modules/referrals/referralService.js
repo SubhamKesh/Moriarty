@@ -435,6 +435,13 @@ export async function attachReferralAtSignup(conn, { referredUserId, referredEma
  * - Idempotent: UNIQUE(referred_user_id) + credited_at guarantees at-most-once credit
  * - Revokes credit cleanly if payment is later REJECTED
  */
+export async function reconcileReferralsForTeamLock(conn, { teamId, locked = true }) {
+  return reconcileReferralsForTeamPayment(conn, {
+    teamId,
+    decision: locked ? 'APPROVED' : 'REJECTED',
+  });
+}
+
 export async function reconcileReferralsForTeamPayment(conn, { teamId, decision }) {
   const settings = await getReferralSettings(conn);
 
@@ -591,12 +598,15 @@ function deriveParticipantState(row) {
   if (!row.team_id) return 'Onboarding';
   const pay = String(row.payment_status || 'UNPAID').toUpperCase();
   const stage = String(row.stage_status || 'ONBOARDING').toUpperCase();
-  if (stage === 'FIRST_ROUND') return 'PPT Submitted';
+  const locked = Boolean(row.is_roster_locked);
+  if (stage === 'OFFLINE_ROUND_SELECTED') {
+    if (pay === 'APPROVED') return 'Offline Confirmed';
+    if (pay === 'PENDING_VERIFICATION') return 'Offline Payment Pending';
+    return 'Offline Payment Due';
+  }
   if (stage === 'SECOND_ROUND_SELECTED') return 'Round 2 Selected';
-  if (stage === 'OFFLINE_ROUND_SELECTED') return 'Offline Round';
-  if (pay === 'APPROVED') return 'Fully Registered';
-  if (pay === 'PENDING_VERIFICATION') return 'Payment Pending';
-  if (pay === 'REJECTED') return 'Payment Rejected';
+  if (stage === 'FIRST_ROUND') return 'PPT Submitted';
+  if (locked || stage === 'REGISTERED') return 'Team Locked';
   return 'Onboarding';
 }
 
@@ -618,7 +628,7 @@ export async function buildUserReferralDashboard(userId) {
   const invitedRows = await query(
     `SELECT r.id, r.status, r.disqualification_reason, r.created_at,
             u.full_name, u.college_name, u.selected_track, u.team_id,
-            t.track AS team_track, t.payment_status, t.stage_status
+            t.track AS team_track, t.payment_status, t.stage_status, t.is_roster_locked
      FROM referrals r
      JOIN users u ON u.id = r.referred_user_id
      LEFT JOIN teams t ON t.id = u.team_id
@@ -650,7 +660,7 @@ export async function buildUserReferralDashboard(userId) {
 
   // Build leaderboard maintained by Benefit Points (with tie-breaker on successful referrals)
   const requirePaidClause = settings.requireReferrerPaid
-    ? "AND rt.payment_status = 'APPROVED'"
+    ? "AND (rt.is_roster_locked = 1 OR rt.payment_status = 'APPROVED')"
     : '';
 
   const lbRows = await query(

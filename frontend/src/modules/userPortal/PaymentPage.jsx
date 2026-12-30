@@ -21,6 +21,7 @@ export default function PaymentPage() {
   const [info, setInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [qrUnavailable, setQrUnavailable] = useState(false);
+  const [notRequiredYet, setNotRequiredYet] = useState(false);
 
   const [screenshotUrl, setScreenshotUrl] = useState("");
   const [utr, setUtr] = useState("");
@@ -43,13 +44,14 @@ export default function PaymentPage() {
       const res = await api.get("/payments/checkout-info");
       const currentStatus = String(res?.paymentStatus || res?.payment_status || "UNPAID").toUpperCase();
       if (currentStatus === "PENDING_VERIFICATION") {
-        toast.error("Payment is already pending verification. Redirected to prevent double payment.");
-        navigate("/dashboard", { replace: true, state: { paymentNotice: "ALREADY_PENDING" } });
+        navigate("/payment-pending", { replace: true });
         return;
       }
       setInfo(res);
     } catch (err) {
-      if (err.code === "PAYMENT_QR_UNAVAILABLE") {
+      if (err.code === "PAYMENT_NOT_REQUIRED_YET") {
+        setNotRequiredYet(true);
+      } else if (err.code === "PAYMENT_QR_UNAVAILABLE") {
         setQrUnavailable(true);
       } else {
         toast.error(err.message || "Could not load payment details.");
@@ -133,7 +135,7 @@ export default function PaymentPage() {
           ? "Updated team submitted for verification (₹0 payable)."
           : "Payment proof submitted! Status is now Pending Verification."
       );
-      navigate("/dashboard", { replace: true, state: { paymentNotice: "JUST_SUBMITTED" } });
+      navigate("/payment-pending", { replace: true });
     } catch (err) {
       toast.error(err.message || "Could not submit payment proof.");
     } finally {
@@ -149,10 +151,20 @@ export default function PaymentPage() {
           <Link to="/dashboard" className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-chalk">
             <ArrowLeft className="size-3.5" /> Back to Dashboard
           </Link>
-          <h1 className="mt-3 font-display text-3xl text-chalk">Team Registration Payment</h1>
+          <h1 className="mt-3 font-display text-2xl text-chalk sm:text-3xl">Offline Round Eligibility Payment</h1>
 
           {loading ? (
             <p className="py-12 text-center font-display text-sm text-muted">Loading checkout info...</p>
+          ) : notRequiredYet ? (
+            <div className="mt-6 space-y-4 rounded-sm border border-tape/40 bg-board p-6 text-sm text-chalk">
+              <p className="font-display text-lg text-tape">No Payment Required Yet</p>
+              <p className="text-muted">
+                Round 1 (PPT Submission) and Round 2 (Online Evaluation) are completely free. Payment only unlocks if your team is selected for the Grand Offline Round at GCETTB.
+              </p>
+              <Link to="/dashboard" className={buttonClasses("primary", "inline-flex text-xs")}>
+                Return to Dashboard
+              </Link>
+            </div>
           ) : qrUnavailable ? (
             <div className="mt-6 rounded-sm border border-evidence/50 bg-[#230c0e] p-6 text-sm text-chalk">
               <TriangleAlert className="mb-2 size-5 text-evidence-glow" />
@@ -207,7 +219,7 @@ export default function PaymentPage() {
                   {status === "APPROVED" || status === "VERIFIED" ? (
                     <div className="flex items-center gap-3 rounded-sm border border-emerald-500/40 bg-emerald-950/30 p-6 text-sm text-emerald-200">
                       <CircleCheck className="size-6 shrink-0" />
-                      Payment verified! Your team is fully registered and PPT upload is now unlocked.
+                      Payment verified! Your team is officially confirmed and eligible for the Grand Offline Round at GCETTB.
                     </div>
                   ) : noAdditionalPaymentRequired ? (
                     <form
@@ -241,7 +253,7 @@ export default function PaymentPage() {
                         <p className="font-display text-sm text-tape">Scan Fixed-Amount UPI QR</p>
                         {qrUrl ? (
                           <div className="mt-4 inline-block rounded-sm bg-white p-3">
-                            <img src={qrUrl} alt={`UPI QR for ₹${totalAmount}`} className="h-56 w-56 object-contain" />
+                            <img src={qrUrl} alt={`UPI QR for ₹${totalAmount}`} className="h-auto w-56 max-w-full object-contain" />
                           </div>
                         ) : (
                           <p className="mt-6 text-xs text-muted">QR image not configured yet.</p>
@@ -398,7 +410,7 @@ export default function PaymentPage() {
             Your payment status is now <strong className="text-tape">Pending Verification</strong>.
           </p>
           <p className="text-muted">
-            Manual verification takes approximately <strong>1 week</strong>. Once verified by our team, you will receive a confirmation email and your PPT upload portal will unlock automatically.
+            Once verified by our organising team, you will receive a confirmation email and your Offline Round seat at GCETTB will be officially confirmed.
           </p>
           <button type="button" onClick={() => setPendingModalOpen(false)} className={buttonClasses("primary", "mt-2 w-full text-xs")}>
             Got It

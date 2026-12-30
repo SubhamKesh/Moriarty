@@ -8,7 +8,15 @@ import RichContentEditor from "@/components/ui/RichContentEditor";
 
 const UPI_REGEX = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,64}$/;
 const DEFAULT_PRE_PAYMENT_POPUP_TEXT =
-  "Once you pay your whole team would get locked. Only team leader pays for the whole team.";
+  "All offline round fees are strictly non-refundable. Only the team leader pays for the entire team.";
+const DEFAULT_OFFLINE_ELIGIBILITY_TITLE =
+  "Complete Payment to Confirm Offline Round Eligibility";
+const DEFAULT_OFFLINE_ELIGIBILITY_TEXT =
+  "Congratulations on qualifying for the Grand Offline Round at GCETTB! To confirm your team's seat and be eligible for the offline finale, your team leader must complete the registration fee payment and submit payment proof below.";
+const DEFAULT_PAYMENT_PENDING_TITLE =
+  "Payment Proof Received — Verification Pending";
+const DEFAULT_PAYMENT_PENDING_TEXT =
+  "Thank you for submitting your offline round payment proof. Our organising team is manually verifying your transaction. Please do not pay again—you will receive a confirmation email once verified and your Offline Round seat is confirmed.";
 
 export default function PaymentSettingsPanel() {
   const toast = useToast();
@@ -20,6 +28,10 @@ export default function PaymentSettingsPanel() {
     confirmationEta: "Approximately 1 week",
     instructionsText: "",
     prePaymentPopupText: DEFAULT_PRE_PAYMENT_POPUP_TEXT,
+    offlinePaymentEligibilityTitle: DEFAULT_OFFLINE_ELIGIBILITY_TITLE,
+    offlinePaymentEligibilityText: DEFAULT_OFFLINE_ELIGIBILITY_TEXT,
+    paymentPendingTitle: DEFAULT_PAYMENT_PENDING_TITLE,
+    paymentPendingText: DEFAULT_PAYMENT_PENDING_TEXT,
     portalEnabled: true,
     version: 1,
   });
@@ -43,6 +55,22 @@ export default function PaymentSettingsPanel() {
               res.prePaymentPopupText ??
               res.extraConfig?.prePaymentPopupText ??
               DEFAULT_PRE_PAYMENT_POPUP_TEXT,
+            offlinePaymentEligibilityTitle:
+              res.offlinePaymentEligibilityTitle ??
+              res.extraConfig?.offlinePaymentEligibilityTitle ??
+              DEFAULT_OFFLINE_ELIGIBILITY_TITLE,
+            offlinePaymentEligibilityText:
+              res.offlinePaymentEligibilityText ??
+              res.extraConfig?.offlinePaymentEligibilityText ??
+              DEFAULT_OFFLINE_ELIGIBILITY_TEXT,
+            paymentPendingTitle:
+              res.paymentPendingTitle ??
+              res.extraConfig?.paymentPendingTitle ??
+              DEFAULT_PAYMENT_PENDING_TITLE,
+            paymentPendingText:
+              res.paymentPendingText ??
+              res.extraConfig?.paymentPendingText ??
+              DEFAULT_PAYMENT_PENDING_TEXT,
             portalEnabled: res.isPaymentRequired ?? res.portalEnabled ?? true,
             version: res.version ?? 1,
           }));
@@ -176,6 +204,60 @@ export default function PaymentSettingsPanel() {
           defaultPreview
           previewTitle="Live Payment Instructions Preview"
         />
+
+        <div className="space-y-3 rounded-sm border border-tape/30 bg-board/60 p-4">
+          <p className="font-display text-xs uppercase tracking-wider text-tape">
+            Offline Round Selected — Payment Eligibility Page
+          </p>
+          <div>
+            <label className="mb-1 block text-xs uppercase text-muted">Page Headline</label>
+            <input
+              type="text"
+              value={settings.offlinePaymentEligibilityTitle}
+              onChange={(e) =>
+                setSettings((prev) => ({ ...prev, offlinePaymentEligibilityTitle: e.target.value }))
+              }
+              className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk"
+            />
+          </div>
+          <RichContentEditor
+            label="Offline Payment Eligibility Page Content"
+            value={settings.offlinePaymentEligibilityText}
+            onChange={(val) =>
+              setSettings((prev) => ({ ...prev, offlinePaymentEligibilityText: val }))
+            }
+            placeholder="Shown to teams selected for the Offline Round before they pay..."
+            minHeight={110}
+            defaultPreview
+            previewTitle="Live Offline Payment Eligibility Preview"
+          />
+        </div>
+
+        <div className="space-y-3 rounded-sm border border-chalk/20 bg-board/60 p-4">
+          <p className="font-display text-xs uppercase tracking-wider text-tape">
+            Payment Pending Confirmation Page (/payment-pending)
+          </p>
+          <div>
+            <label className="mb-1 block text-xs uppercase text-muted">Page Headline</label>
+            <input
+              type="text"
+              value={settings.paymentPendingTitle}
+              onChange={(e) =>
+                setSettings((prev) => ({ ...prev, paymentPendingTitle: e.target.value }))
+              }
+              className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk"
+            />
+          </div>
+          <RichContentEditor
+            label="Payment Pending Confirmation Page Content"
+            value={settings.paymentPendingText}
+            onChange={(val) => setSettings((prev) => ({ ...prev, paymentPendingText: val }))}
+            placeholder="Shown immediately after the leader submits offline payment proof..."
+            minHeight={110}
+            defaultPreview
+            previewTitle="Live Payment Pending Confirmation Preview"
+          />
+        </div>
 
         <label className="flex items-center gap-2 text-sm text-chalk">
           <input

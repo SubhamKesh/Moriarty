@@ -381,28 +381,20 @@ export async function handleVerifyRegistration(req, res) {
         [nextStage, req.user.id, b.adminNotes?.trim() || null, teamId]
       );
     } else {
-      if (
-        team.stage_status === 'FIRST_ROUND' ||
-        team.stage_status === 'SECOND_ROUND_SELECTED' ||
-        team.stage_status === 'SECOND_ROUND_NOT_SELECTED'
-      ) {
-        throw new AppError(
-          'INVALID_STATE',
-          'Cannot reject payment for a team that has already entered judging rounds.',
-          409
-        );
-      }
+      const nextStage = team.stage_status === 'OFFLINE_ROUND_SELECTED' ? 'OFFLINE_ROUND_SELECTED' : team.stage_status;
       await conn.execute(
         `UPDATE teams
-         SET payment_status = 'REJECTED', stage_status = 'ONBOARDING', is_roster_locked = 0,
+         SET payment_status = 'REJECTED', stage_status = ?,
              reviewed_by = ?, reviewed_at = UTC_TIMESTAMP(),
              rejection_reason = ?, admin_notes = ?
          WHERE id = ?`,
-        [req.user.id, b.rejectionReason.trim(), b.adminNotes?.trim() || null, teamId]
+        [nextStage, req.user.id, b.rejectionReason.trim(), b.adminNotes?.trim() || null, teamId]
       );
     }
 
-    await reconcileReferralsForTeamPayment(conn, { teamId, decision });
+    if (decision === 'APPROVED') {
+      await reconcileReferralsForTeamPayment(conn, { teamId, decision });
+    }
 
     await logAdminAudit(conn, req, {
       sectionKey: 'registrations',
@@ -456,17 +448,7 @@ export async function handleUnlockRegistrationPayment(req, res) {
       );
     }
 
-    if (
-      team.stage_status === 'FIRST_ROUND' ||
-      team.stage_status === 'SECOND_ROUND_SELECTED' ||
-      team.stage_status === 'SECOND_ROUND_NOT_SELECTED'
-    ) {
-      throw new AppError(
-        'INVALID_STATE',
-        'Cannot unlock payment for a team that has already entered judging rounds.',
-        409
-      );
-    }
+    // Allow unlocking verified offline payment while keeping current stage_status intact
 
     const prevExtra = parseJsonField(team.extra_payment_fields_json, {});
     const history = Array.isArray(prevExtra.paymentHistory) ? [...prevExtra.paymentHistory] : [];
@@ -499,10 +481,11 @@ export async function handleUnlockRegistrationPayment(req, res) {
       lastUnlockedAt: new Date().toISOString(),
     };
 
+    const preservedStage = team.stage_status === 'OFFLINE_ROUND_SELECTED' ? 'OFFLINE_ROUND_SELECTED' : 'ONBOARDING';
     await conn.execute(
       `UPDATE teams
        SET payment_status = 'UNPAID',
-           stage_status = 'ONBOARDING',
+           stage_status = ?,
            is_roster_locked = 0,
            idempotency_key = NULL,
            utr_number = NULL,
@@ -516,10 +499,8 @@ export async function handleUnlockRegistrationPayment(req, res) {
            reviewed_by = ?,
            reviewed_at = UTC_TIMESTAMP()
        WHERE id = ?`,
-      [reason, JSON.stringify(nextExtra), req.user.id, teamId]
+      [preservedStage, reason, JSON.stringify(nextExtra), req.user.id, teamId]
     );
-
-    await reconcileReferralsForTeamPayment(conn, { teamId, decision: 'REJECTED' });
 
     await logAdminAudit(conn, req, {
       sectionKey: 'registrations',
@@ -533,7 +514,7 @@ export async function handleUnlockRegistrationPayment(req, res) {
       },
       afterSnapshot: {
         paymentStatus: 'UNPAID',
-        stageStatus: 'ONBOARDING',
+        stageStatus: preservedStage,
         isRosterLocked: false,
         creditAmountInr: deductAmountInr,
         reason,
@@ -546,7 +527,7 @@ export async function handleUnlockRegistrationPayment(req, res) {
       payload: {
         teamId,
         paymentStatus: 'UNPAID',
-        stageStatus: 'ONBOARDING',
+        stageStatus: preservedStage,
         isRosterLocked: false,
         creditAmountInr: deductAmountInr,
         paymentHistory: history,
@@ -589,6 +570,62 @@ export async function handleUnlockRegistrationPayment(req, res) {
   }
 
   return sendOk(res, outcome.payload);
+}
+
+export async function handleUnlockTeamRoster(req, res) {
+  const teamId = parsePositiveInt(req.params.teamId, 'teamId');
+  const b = await readJsonBody(req);
+  const reason = typeof b.reason === 'string' && b.reason.trim()
+    ? b.reason.trim().slice(0, 500)
+    : 'Emergency team roster unlock by admin.';
+
+  const payload = await withTransaction(async (conn) => {
+    const [rows] = await conn.execute(`SELECT * FROM teams WHERE id = ? FOR UPDATE`, [teamId]);
+    if (!rows.length) throw new AppError('NOT_FOUND', 'Team not found.', 404);
+    const team = rows[0];
+
+    if (!team.is_roster_locked) {
+      return {
+        teamId,
+        isRosterLocked: false,
+        stageStatus: team.stage_status,
+        alreadyUnlocked: true,
+      };
+    }
+
+    await conn.execute(
+      `UPDATE teams
+       SET is_roster_locked = 0,
+           admin_notes = ?
+       WHERE id = ?`,
+      [reason, teamId]
+    );
+
+    await logAdminAudit(conn, req, {
+      sectionKey: 'registrations',
+      action: 'UNLOCK_TEAM_ROSTER',
+      entityId: teamId,
+      beforeSnapshot: {
+        isRosterLocked: true,
+        stageStatus: team.stage_status,
+        paymentStatus: team.payment_status,
+      },
+      afterSnapshot: {
+        isRosterLocked: false,
+        stageStatus: team.stage_status,
+        reason,
+      },
+    });
+
+    return {
+      teamId,
+      isRosterLocked: false,
+      stageStatus: team.stage_status,
+      reason,
+    };
+  });
+
+  return sendOk(res, payload);
 }
 
 export async function handleResendRegistrationEmail(req, res) {

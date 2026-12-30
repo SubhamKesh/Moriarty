@@ -24,6 +24,7 @@ import {
   Award,
   XCircle,
   Gift,
+  Clock,
 } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Container from "@/components/ui/Container";
@@ -35,6 +36,7 @@ import { useToast } from "@/components/ui/Toast";
 import { TEAM_STAGES } from "@/lib/constants";
 import { parseYouTubeUrl } from "@/lib/youtube";
 import { buttonClasses } from "@/components/ui/buttonStyles";
+import { RichContent } from "@/lib/textFormat";
 import ReferralDashboardModal from "@/modules/userPortal/ReferralDashboardModal";
 
 function getPodiumLabel(rank, track) {
@@ -60,9 +62,12 @@ export default function UserDashboard() {
   const [demoVideoModalOpen, setDemoVideoModalOpen] = useState(false);
   const [referralOpen, setReferralOpen] = useState(false);
 
-  // Leave / disband team state
+  // Leave / disband & permanent lock team state
   const [leaveModalOpen, setLeaveModalOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [lockModalOpen, setLockModalOpen] = useState(false);
+  const [lockAckChecked, setLockAckChecked] = useState(false);
+  const [lockingTeam, setLockingTeam] = useState(false);
 
   // Join / create team state when user is stashed or not in a team
   const [joinCode, setJoinCode] = useState("");
@@ -119,7 +124,7 @@ export default function UserDashboard() {
       setPaymentNotice(notice);
       setPaymentModalOpen(true);
       navigate(location.pathname, { replace: true, state: {} });
-    } else if (stg === "ONBOARDING" || status === "PENDING_VERIFICATION" || status === "REJECTED") {
+    } else if (stg === "OFFLINE_ROUND_SELECTED" && status === "REJECTED") {
       setPaymentModalOpen(true);
     }
   }, [loading, data, location.state, location.pathname, navigate]);
@@ -137,7 +142,7 @@ export default function UserDashboard() {
     paymentStatus === "APPROVED" ||
     paymentStatus === "VERIFIED";
   const isRosterLocked = Boolean(
-    team?.isRosterLocked || team?.is_roster_locked || isPaymentSubmittedOrPaid
+    team?.isRosterLocked || team?.is_roster_locked
   );
   const isPaidVerified = paymentStatus === "APPROVED" || paymentStatus === "VERIFIED";
   const stage = String(team?.stage || team?.round_stage || "ONBOARDING").toUpperCase();
@@ -153,7 +158,7 @@ export default function UserDashboard() {
   // Step 6 (Final Results) only applies to teams that actually qualified for the Offline Finale.
   // Never promote ONBOARDING / REGISTERED / FIRST_ROUND / eliminated teams to Step 6 just because
   // final_results_published is globally enabled.
-  const showStep6 = finalResultsPublished && isOfflineSelected;
+  const showStep6 = finalResultsPublished && isOfflineSelected && isPaidVerified;
 
   const stageOrderMap = {
     ONBOARDING: 0,
@@ -192,6 +197,22 @@ export default function UserDashboard() {
       await Promise.all([loadDashboard(), refreshAuth?.()]);
     } catch (err) {
       toast.error(err.message || "Could not update team roster.");
+    }
+  };
+
+  const handleConfirmLockTeam = async () => {
+    if (isRosterLocked || !isLeader || lockingTeam) return;
+    setLockingTeam(true);
+    try {
+      await api.post("/user/team/lock", {});
+      setLockModalOpen(false);
+      setLockAckChecked(false);
+      toast.success("Your team roster is now permanently locked.");
+      await Promise.all([loadDashboard(), refreshAuth?.()]);
+    } catch (err) {
+      toast.error(err.message || "Could not lock team.");
+    } finally {
+      setLockingTeam(false);
     }
   };
 
@@ -286,10 +307,10 @@ export default function UserDashboard() {
               {team.name} · Final Score: {myEntry.score}
             </p>
             {step6?.podiumMessage && (
-              <div className="mx-auto mt-5 max-w-2xl rounded-sm border border-tape/40 bg-ink/90 p-5 text-left">
-                <p className="whitespace-pre-line text-sm leading-relaxed text-chalk/90">
-                  {step6.podiumMessage}
-                </p>
+              <div className="mx-auto mt-5 max-w-2xl rounded-sm border border-tape/40 bg-ink/90 p-4 sm:p-5 text-left">
+                <div className="whitespace-pre-line text-sm leading-relaxed text-chalk/90">
+                  <RichContent text={step6.podiumMessage} />
+                </div>
               </div>
             )}
             <div className="mt-6 flex justify-center">
@@ -332,46 +353,124 @@ export default function UserDashboard() {
             </div>
           </div>
           {step6?.notSelectedMessage && (
-            <div className="mt-5 rounded-sm border border-chalk/15 bg-ink p-5">
-              <p className="whitespace-pre-line text-sm leading-relaxed text-chalk/90">
-                {step6.notSelectedMessage}
-              </p>
+            <div className="mt-5 rounded-sm border border-chalk/15 bg-ink p-4 sm:p-5">
+              <div className="whitespace-pre-line text-sm leading-relaxed text-chalk/90">
+                <RichContent text={step6.notSelectedMessage} />
+              </div>
             </div>
           )}
         </section>
       );
     }
 
-    // Step 5: Offline Round Selected (Congratulations)
+    // Step 5: Offline Round Selected (Payment Gate -> Pending -> Confirmed Eligible)
     if (isOfflineSelected) {
+      if (isPaidVerified) {
+        return (
+          <section className="rounded-sm border border-emerald-500/50 bg-board p-7 text-center shadow-[0_0_50px_rgba(16,185,129,0.12)] md:p-9">
+            <div className="mx-auto grid size-14 place-items-center rounded-full border border-emerald-400/50 bg-emerald-950/50 text-emerald-300">
+              <ShieldCheck className="size-7" />
+            </div>
+            <p className="mt-4 font-display text-xs uppercase tracking-[0.28em] text-emerald-300">
+              Step 5 · Payment Verified · Officially Eligible · {team.track} Track
+            </p>
+            <h2 className="mt-2 font-display text-3xl text-chalk md:text-4xl">
+              Congratulations, {team.name}!
+            </h2>
+            <p className="mt-2 font-display text-sm uppercase tracking-wider text-tape">
+              Confirmed for the Grand Offline Round at GCETTB
+            </p>
+
+            <div className="mx-auto mt-6 max-w-2xl rounded-sm border border-[#c8b183]/45 bg-ink/90 p-5 text-left">
+              <p className="font-display text-[11px] uppercase tracking-[0.22em] text-tape">
+                Offline Round Summons — GCETTB Campus
+              </p>
+              <div className="mt-3 whitespace-pre-line text-sm leading-relaxed text-chalk/90">
+                <RichContent
+                  text={
+                    step5?.selectedMessage ||
+                    "You have officially qualified for the Offline Round at GCETTB! Pack your gear, plan your route using the directions below, and get ready for the Grand Finale."
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <Link to="/#how-to-reach" className={buttonClasses("primary", "gap-2 px-6 py-3 text-xs")}>
+                <MapPin className="size-4" /> How to Reach College
+              </Link>
+              <Link to="/offline-round" className={buttonClasses("ghost", "text-xs")}>
+                Open Offline Round Page
+              </Link>
+            </div>
+          </section>
+        );
+      }
+
+      if (paymentStatus === "PENDING_VERIFICATION") {
+        return (
+          <section className="rounded-sm border border-tape/55 bg-board p-7 text-center shadow-[0_0_45px_rgba(217,196,106,0.12)] md:p-9">
+            <div className="mx-auto grid size-14 place-items-center rounded-full border border-tape/50 bg-tape/15 text-tape">
+              <Clock className="size-7" />
+            </div>
+            <p className="mt-4 font-display text-xs uppercase tracking-[0.28em] text-tape">
+              Step 5 · Offline Round Selected · Payment Verification Pending
+            </p>
+            <h2 className="mt-2 font-display text-3xl text-chalk">
+              {step5?.paymentPendingTitle || "Payment Proof Received — Verification Pending"}
+            </h2>
+            <div className="mx-auto mt-5 max-w-2xl rounded-sm border border-[#c8b183]/40 bg-ink/90 p-5 text-left">
+              <div className="whitespace-pre-line text-sm leading-relaxed text-chalk/90">
+                <RichContent
+                  text={
+                    step5?.paymentPendingText ||
+                    "Thank you for submitting your offline round payment proof. Our organising team is manually verifying your transaction."
+                  }
+                />
+              </div>
+            </div>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <Link to="/payment-pending" className={buttonClasses("primary", "gap-2 text-xs")}>
+                <Clock className="size-4" /> View Payment Pending Confirmation
+              </Link>
+            </div>
+          </section>
+        );
+      }
+
       return (
-        <section className="rounded-sm border border-tape/55 bg-board p-7 text-center shadow-[0_0_50px_rgba(217,196,106,0.12)] md:p-9">
+        <section className="rounded-sm border-2 border-tape/60 bg-board p-7 text-center shadow-[0_0_50px_rgba(217,196,106,0.14)] md:p-9">
           <div className="mx-auto grid size-14 place-items-center rounded-full border border-tape/50 bg-tape/15 text-tape">
             <PartyPopper className="size-7" />
           </div>
           <p className="mt-4 font-display text-xs uppercase tracking-[0.28em] text-tape">
-            Step 5 · Grand Offline Finale · {team.track} Track
+            Step 5 · Selected for Offline Round · Payment Required for Eligibility
           </p>
           <h2 className="mt-2 font-display text-3xl text-chalk md:text-4xl">
-            Congratulations, {team.name}!
+            {step5?.offlinePaymentEligibilityTitle || "Complete Payment to Confirm Offline Round Eligibility"}
           </h2>
           <p className="mt-2 font-display text-sm uppercase tracking-wider text-emerald-300">
-            Selected for the Offline Round at GCETTB
+            Congratulations, {team.name}! Pay to confirm your GCETTB Offline Round seat.
           </p>
 
           <div className="mx-auto mt-6 max-w-2xl rounded-sm border border-[#c8b183]/45 bg-ink/90 p-5 text-left">
             <p className="font-display text-[11px] uppercase tracking-[0.22em] text-tape">
-              Offline Round Summons — GCETTB Campus
+              Offline Round Payment &amp; Eligibility Notice
             </p>
-            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-chalk/90">
-              {step5?.selectedMessage ||
-                "You have officially qualified for the Offline Round at GCETTB! Pack your gear, plan your route using the directions below, and get ready for the Grand Finale."}
-            </p>
+            <div className="mt-3 whitespace-pre-line text-sm leading-relaxed text-chalk/90">
+              <RichContent
+                text={
+                  step5?.offlinePaymentEligibilityText ||
+                  "Congratulations on qualifying for the Grand Offline Round at GCETTB! To confirm your team's seat and be eligible for the offline finale, your team leader must complete the registration fee payment."
+                }
+              />
+            </div>
           </div>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <Link to="/#how-to-reach" className={buttonClasses("primary", "gap-2 px-6 py-3 text-xs")}>
-              <MapPin className="size-4" /> How to Reach College
+            <Link to="/offline-round" className={buttonClasses("primary", "gap-2 px-6 py-3 text-xs")}>
+              <CreditCard className="size-4" />{" "}
+              {isLeader ? "View Eligibility & Proceed to Payment" : "View Offline Payment Details"}
             </Link>
           </div>
         </section>
@@ -570,7 +669,7 @@ export default function UserDashboard() {
                     </h2>
                     <p className="mt-1 text-sm text-muted">
                       You can join an existing unpaid team with an 8-character join code, or create
-                      a new team below. You can freely leave or switch teams until payment is
+                      a new team below. You can freely leave or switch teams until your team is
                       submitted.
                     </p>
                   </div>
@@ -667,7 +766,7 @@ export default function UserDashboard() {
                   </div>
                 </div>
 
-                <ol className="mt-4 grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                <ol className="mt-4 grid grid-cols-2 items-stretch gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
                   {TEAM_STAGES.map((s, idx) => {
                     const isFailedStep =
                       (idx === 3 && isRound2NotSelected) || (idx === 4 && isOfflineNotSelected);
@@ -694,7 +793,7 @@ export default function UserDashboard() {
                       <li key={s.key} className="h-full">
                         <div
                           aria-current={isCurrent ? "step" : undefined}
-                          className={`flex h-full min-h-[92px] cursor-default select-none flex-col justify-between rounded-sm border px-3.5 py-3 text-xs transition ${cardStateClass}`}
+                          className={`flex h-full min-h-[76px] sm:min-h-[92px] cursor-default select-none flex-col justify-between rounded-sm border px-3 py-2.5 sm:px-3.5 sm:py-3 text-xs transition ${cardStateClass}`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span
@@ -737,51 +836,53 @@ export default function UserDashboard() {
               {/* Inline Step 4 / Step 5 / Step 6 Dispatch Directly Below Hackathon Progress */}
               {renderInlineRoundSection()}
 
-              {/* Payment & PPT Action Cards (Hidden once Round 1 selection results are out) */}
+              {/* Team Lock & Free Round 1 PPT Action Cards (Hidden once Round 1 selection results are out) */}
               {!hidePreSelectionCards && (
                 <div className="grid gap-6 md:grid-cols-2">
                   <div className="flex flex-col justify-between rounded-sm border border-[#c8b183]/25 bg-board p-6">
                     <div>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <h2 className="flex items-center gap-2 font-display text-lg text-chalk">
-                          <CreditCard className="size-5 text-tape" /> Registration Payment
+                          <Lock className="size-5 text-tape" /> Team Lock &amp; Free Round 1
                         </h2>
-                        <button
-                          type="button"
-                          onClick={() => setPaymentModalOpen(true)}
-                          className="rounded-sm border border-tape/50 bg-tape/10 px-2.5 py-0.5 font-display text-[11px] uppercase text-tape hover:bg-tape/20"
+                        <span
+                          className={`rounded-sm border px-2.5 py-0.5 font-display text-[11px] uppercase ${
+                            isRosterLocked
+                              ? "border-emerald-500/50 bg-emerald-950/40 text-emerald-300"
+                              : "border-tape/50 bg-tape/10 text-tape"
+                          }`}
                         >
-                          {paymentStatus.replace(/_/g, " ")}
-                        </button>
+                          {isRosterLocked ? "Team Locked" : "Roster Open"}
+                        </span>
                       </div>
                       <p className="mt-2 text-sm text-muted">
-                        {isPaidVerified
-                          ? "Your payment has been verified. You are fully registered!"
+                        {isRosterLocked
+                          ? "Your team roster is permanently locked. No fee is required for Round 1 or Round 2—payment only applies if your team qualifies for the Offline Round."
                           : isLeader
-                            ? "Scan your team-size UPI QR code and submit payment proof to lock your registration. Payments are non-refundable."
-                            : "Your team leader handles payment for the entire team. Check live payment status anytime."}
+                            ? "Round 1 & Round 2 are completely free! Once all members have joined, lock your team below (or it will automatically lock when you submit your Round 1 PPT)."
+                            : "Round 1 & Round 2 are completely free! Your team leader can lock the roster once everyone has joined, or it will lock automatically when a PPT is submitted."}
                       </p>
                     </div>
                     <div className="mt-5 flex flex-wrap items-center gap-2.5">
-                      {paymentStatus === "PENDING_VERIFICATION" ? (
+                      {!isRosterLocked && isLeader ? (
                         <button
                           type="button"
                           onClick={() => {
-                            setPaymentNotice("ALREADY_PENDING");
-                            setPaymentModalOpen(true);
+                            setLockAckChecked(false);
+                            setLockModalOpen(true);
                           }}
-                          className="inline-flex items-center justify-center rounded-sm border border-tape/70 bg-tape/15 px-4 py-2.5 font-display text-xs font-semibold uppercase tracking-wider text-chalk transition hover:bg-tape/25"
+                          className={buttonClasses("primary", "gap-1.5 text-xs")}
                         >
-                          View Payment Status (Pending)
+                          <Lock className="size-3.5" /> Lock Team Permanently
                         </button>
+                      ) : isRosterLocked ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-500/40 bg-emerald-950/30 px-3.5 py-2 text-xs text-emerald-200">
+                          <ShieldCheck className="size-4" /> Team Roster Permanently Locked
+                        </span>
                       ) : (
-                        <Link to="/payment" className={buttonClasses("primary", "text-xs")}>
-                          {isLeader
-                            ? isPaidVerified
-                              ? "View Payment Receipt"
-                              : "Proceed to Payment"
-                            : "Check Payment Status"}
-                        </Link>
+                        <span className="inline-block rounded-sm border border-chalk/15 bg-ink px-3.5 py-2 text-xs text-muted">
+                          Only your Team Leader can manually lock the team
+                        </span>
                       )}
                     </div>
                   </div>
@@ -792,27 +893,24 @@ export default function UserDashboard() {
                         <h2 className="flex items-center gap-2 font-display text-lg text-chalk">
                           <FileUp className="size-5 text-tape" /> First Round PPT Submission
                         </h2>
-                        {team?.pptSubmitted && (
+                        {team?.pptSubmitted ? (
                           <span className="inline-flex items-center gap-1 text-xs text-emerald-300">
                             <ShieldCheck className="size-4" /> Submitted
+                          </span>
+                        ) : (
+                          <span className="rounded-sm border border-emerald-500/40 bg-emerald-950/30 px-2 py-0.5 font-display text-[10px] uppercase text-emerald-300">
+                            Free Entry
                           </span>
                         )}
                       </div>
                       <p className="mt-2 text-sm text-muted">
-                        Max 15 MB (.pdf, .ppt, .pptx) and up to 6 pages. No template or file-naming
-                        format required—state your theme inside the PPT.
+                        Max 15 MB (.pdf, .ppt, .pptx) and up to 6 pages. No payment required for Round 1—submitting your PPT will permanently lock your team roster if not locked yet.
                       </p>
                     </div>
                     <div className="mt-5">
-                      {isPaidVerified ? (
-                        <Link to="/submit-ppt" className={buttonClasses("primary", "text-xs")}>
-                          {team?.pptSubmitted ? "View / Replace PPT" : "Upload PPT"}
-                        </Link>
-                      ) : (
-                        <span className="inline-block rounded-sm border border-chalk/15 bg-ink px-3.5 py-2 text-xs text-muted">
-                          Unlocks automatically once payment is verified
-                        </span>
-                      )}
+                      <Link to="/submit-ppt" className={buttonClasses("primary", "text-xs")}>
+                        {team?.pptSubmitted ? "View / Replace PPT" : "Upload PPT"}
+                      </Link>
                     </div>
                   </div>
                 </div>
@@ -840,7 +938,7 @@ export default function UserDashboard() {
                         {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                       </button>
                     )}
-                    {!isRosterLocked && (
+                    {!isRosterLocked && (!isLeader || (stage === "ONBOARDING" && paymentStatus === "UNPAID")) && (
                       <button
                         type="button"
                         onClick={() => setLeaveModalOpen(true)}
@@ -850,9 +948,21 @@ export default function UserDashboard() {
                         {isLeader ? "Leave & Disband Team" : "Leave Team"}
                       </button>
                     )}
+                    {!isRosterLocked && isLeader && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLockAckChecked(false);
+                          setLockModalOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-sm border border-tape/60 bg-tape/15 px-3 py-1.5 font-display text-xs text-tape hover:bg-tape/25"
+                      >
+                        <Lock className="size-3.5" /> Lock Team
+                      </button>
+                    )}
                     {isRosterLocked && (
-                      <span className="text-xs text-muted">
-                        Roster locked after payment submission
+                      <span className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-500/40 bg-emerald-950/30 px-2.5 py-1 text-xs text-emerald-200">
+                        <Lock className="size-3" /> Roster Permanently Locked
                       </span>
                     )}
                   </div>
@@ -860,29 +970,29 @@ export default function UserDashboard() {
 
                 <ul className="mt-5 divide-y divide-chalk/10">
                   {members.map((m) => (
-                    <li key={m.id} className="flex items-center justify-between gap-4 py-3">
-                      <div className="flex items-center gap-3">
+                    <li key={m.id} className="flex items-center justify-between gap-3 py-3">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
                         {m.profilePhotoUrl ? (
                           <img
                             src={m.profilePhotoUrl}
                             alt={m.fullName}
-                            className="size-10 rounded-full object-cover ring-1 ring-tape/40"
+                            className="size-10 shrink-0 rounded-full object-cover ring-1 ring-tape/40"
                           />
                         ) : (
-                          <div className="grid size-10 place-items-center rounded-full bg-ink font-display text-sm text-tape">
+                          <div className="grid size-10 shrink-0 place-items-center rounded-full bg-ink font-display text-sm text-tape">
                             {(m.fullName || "U")[0]}
                           </div>
                         )}
-                        <div>
-                          <p className="text-sm font-medium text-chalk">
-                            {m.fullName || m.email}
+                        <div className="min-w-0 flex-1">
+                          <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-chalk">
+                            <span className="truncate">{m.fullName || m.email}</span>
                             {m.isLeader && (
-                              <span className="ml-2 rounded-sm bg-tape/20 px-1.5 py-0.5 text-[10px] uppercase text-tape">
+                              <span className="shrink-0 rounded-sm bg-tape/20 px-1.5 py-0.5 text-[10px] uppercase text-tape">
                                 Leader
                               </span>
                             )}
                           </p>
-                          <p className="text-xs text-muted">{m.college || m.email}</p>
+                          <p className="truncate text-xs text-muted">{m.college || m.email}</p>
                         </div>
                       </div>
 
@@ -890,7 +1000,7 @@ export default function UserDashboard() {
                         <button
                           type="button"
                           onClick={() => handleKickMember(m.id, m.fullName || m.email)}
-                          className="inline-flex items-center gap-1 text-xs text-evidence-glow hover:underline"
+                          className="inline-flex shrink-0 items-center gap-1 text-xs text-evidence-glow hover:underline"
                         >
                           <UserMinus className="size-3.5" /> Remove
                         </button>
@@ -966,26 +1076,25 @@ export default function UserDashboard() {
                 <strong className="text-tape">Pending Verification</strong>.
               </p>
               <p className="text-xs text-muted">
-                Please do not pay again. Manual verification takes approximately 1 week—once
-                verified, you will receive a confirmation email and your PPT upload will unlock
-                automatically.
+                Please do not pay again. Once verified by our organising team, you will receive a
+                confirmation email and your Offline Round seat at GCETTB will be officially confirmed.
               </p>
             </div>
           ) : paymentStatus === "REJECTED" ? (
             <p className="text-sm text-evidence-glow">
-              Your previous payment submission was rejected. Please proceed to the payment page to
-              re-submit valid proof.
+              Your previous Offline Round payment submission was rejected. Please proceed to the
+              payment page to re-submit valid proof.
             </p>
           ) : isPaidVerified ? (
             <p className="text-sm text-emerald-300">
-              Your registration payment has been verified. Your team is fully registered and PPT
-              submission is unlocked.
+              Your Offline Round payment has been verified. Your team is officially confirmed and
+              eligible for the Grand Offline Finale at GCETTB.
             </p>
           ) : (
             <p className="text-sm text-muted">
               {isLeader
-                ? "Your team registration payment is currently UNPAID. Complete the UPI payment and submit proof to lock your team and unlock PPT submission."
-                : "Your team registration payment is currently UNPAID. Your team leader needs to complete payment for the team."}
+                ? "Your Offline Round payment is currently UNPAID. Complete the UPI payment and submit proof to confirm your team's eligibility for the offline finale."
+                : "Your Offline Round payment is currently UNPAID. Your team leader needs to complete payment to confirm your offline finale seat."}
             </p>
           )}
 
@@ -1009,6 +1118,50 @@ export default function UserDashboard() {
                 Proceed to Payment
               </Link>
             )}
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={lockModalOpen}
+        onClose={() => !lockingTeam && setLockModalOpen(false)}
+        title="Permanently Lock Your Team?"
+      >
+        <div className="space-y-4 text-sm text-chalk/85">
+          <div className="flex items-start gap-2.5 rounded-sm border border-evidence/50 bg-[#240b0d] p-3.5 text-xs text-chalk">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-evidence-glow" />
+            <p>
+              <strong>Warning:</strong> This will <strong>permanently lock your team</strong>. Once locked, you <strong>cannot add or remove any team member</strong>, and members will no longer be able to leave or disband the team.
+            </p>
+          </div>
+          <label className="flex cursor-pointer items-start gap-2.5 text-xs text-chalk">
+            <input
+              type="checkbox"
+              checked={lockAckChecked}
+              onChange={(e) => setLockAckChecked(e.target.checked)}
+              className="mt-0.5 accent-evidence"
+            />
+            <span>
+              I understand that this will permanently lock <strong>{team?.name}</strong> ({memberCount} member{memberCount === 1 ? "" : "s"}) and I will not be able to add or remove any team member.
+            </span>
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              disabled={lockingTeam}
+              onClick={() => setLockModalOpen(false)}
+              className={buttonClasses("ghost", "text-xs")}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!lockAckChecked || lockingTeam}
+              onClick={handleConfirmLockTeam}
+              className={buttonClasses("primary", "gap-1.5 text-xs disabled:opacity-50")}
+            >
+              <Lock className="size-3.5" /> {lockingTeam ? "Locking..." : "Confirm Permanent Lock"}
+            </button>
           </div>
         </div>
       </Modal>
@@ -1041,7 +1194,7 @@ export default function UserDashboard() {
             <p className="text-sm text-muted">
               Are you sure you want to leave <strong className="text-chalk">{team?.name}</strong>?
               Your teammates will be notified by email, and you will be able to join another team
-              or create your own before payment.
+              or create your own before locking your team.
             </p>
           )}
           <div className="flex justify-end gap-2 pt-2">

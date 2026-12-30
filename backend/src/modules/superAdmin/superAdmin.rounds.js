@@ -308,9 +308,19 @@ export async function handleDownloadLeaderboardTemplate(_req, res) {
     `SELECT t.team_code, t.team_name, t.track, fl.final_rank, fl.final_score, fl.remarks
      FROM teams t
      LEFT JOIN final_leaderboard fl ON fl.team_id = t.id
-     WHERE t.stage_status = 'OFFLINE_ROUND_SELECTED'
+     WHERE t.stage_status = 'OFFLINE_ROUND_SELECTED' AND t.payment_status = 'APPROVED'
      ORDER BY t.track ASC, COALESCE(fl.final_rank, 999999) ASC, t.team_name ASC`
   );
+
+  if (rows.length === 0) {
+    rows = await query(
+      `SELECT t.team_code, t.team_name, t.track, fl.final_rank, fl.final_score, fl.remarks
+       FROM teams t
+       LEFT JOIN final_leaderboard fl ON fl.team_id = t.id
+       WHERE t.stage_status = 'OFFLINE_ROUND_SELECTED'
+       ORDER BY t.track ASC, COALESCE(fl.final_rank, 999999) ASC, t.team_name ASC`
+    );
+  }
 
   if (rows.length === 0) {
     rows = await query(

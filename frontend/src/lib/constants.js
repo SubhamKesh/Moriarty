@@ -30,11 +30,11 @@ export const SPONSOR_TIERS = [
 ];
 
 export const TEAM_STAGES = [
-  { key: "ONBOARDING", label: "Onboarding", route: null },
-  { key: "REGISTERED", label: "Fully Registered", route: "/payment" },
+  { key: "ONBOARDING", label: "Onboarding & Team Setup", route: null },
+  { key: "REGISTERED", label: "Team Locked (Free)", route: null },
   { key: "FIRST_ROUND", label: "First Round (PPT Judging)", route: "/submit-ppt" },
   { key: "SECOND_ROUND_SELECTED", label: "Round 2 (Online Eval)", route: "/round-2" },
-  { key: "OFFLINE_ROUND_SELECTED", label: "Offline Round (GCETTB)", route: "/offline-round" },
+  { key: "OFFLINE_ROUND_SELECTED", label: "Offline Round & Payment", route: "/offline-round" },
   { key: "FINAL_RESULTS", label: "Final Results & Leaderboard", route: "/final-results" },
 ];
 

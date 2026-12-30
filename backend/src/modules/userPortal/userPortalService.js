@@ -11,7 +11,15 @@ const TEAM_CODE_LENGTH = 8;
 
 export const VALID_TRACKS = new Set(['HARDWARE', 'SOFTWARE']);
 export const DEFAULT_PRE_PAYMENT_POPUP_TEXT =
-  'Once you pay your whole team would get locked. Only team leader pays for the whole team.';
+  'All offline round fees are strictly non-refundable. Only the team leader pays for the entire team.';
+export const DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TITLE =
+  'Complete Payment to Confirm Offline Round Eligibility';
+export const DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TEXT =
+  'Congratulations on qualifying for the Grand Offline Round at GCETTB! To confirm your team\'s seat and be eligible for the offline finale, your team leader must complete the registration fee payment and submit payment proof below.';
+export const DEFAULT_PAYMENT_PENDING_TITLE =
+  'Payment Proof Received — Verification Pending';
+export const DEFAULT_PAYMENT_PENDING_TEXT =
+  'Thank you for submitting your offline round payment proof. Our organising team is manually verifying your transaction. Please do not pay again—you will receive a confirmation email once verified and your Offline Round seat is confirmed.';
 
 export function parsePaymentJsonObject(raw) {
   if (!raw) return {};
@@ -142,9 +150,10 @@ async function loadPaymentSettings(conn = null) {
   const rows = conn ? (await conn.execute(sql))[0] : await query(sql);
   if (rows.length > 0) {
     const extraConfig = parsePaymentJsonObject(rows[0].extra_config_json);
-    const rawPopup = typeof extraConfig.prePaymentPopupText === 'string'
-      ? extraConfig.prePaymentPopupText.trim()
-      : '';
+    const pickExtra = (key, fallback) =>
+      typeof extraConfig[key] === 'string' && extraConfig[key].trim()
+        ? extraConfig[key].trim()
+        : fallback;
     return {
       isPaymentRequired: Boolean(rows[0].is_payment_required),
       hardwareFeePerPersonInr: Number(rows[0].hardware_fee_per_person_inr),
@@ -154,7 +163,17 @@ async function loadPaymentSettings(conn = null) {
       confirmationEtaText: rows[0].confirmation_eta_text,
       instructionsText: rows[0].instructions_text,
       refundPolicyNote: rows[0].refund_policy_note || null,
-      prePaymentPopupText: rawPopup || DEFAULT_PRE_PAYMENT_POPUP_TEXT,
+      prePaymentPopupText: pickExtra('prePaymentPopupText', DEFAULT_PRE_PAYMENT_POPUP_TEXT),
+      offlinePaymentEligibilityTitle: pickExtra(
+        'offlinePaymentEligibilityTitle',
+        DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TITLE
+      ),
+      offlinePaymentEligibilityText: pickExtra(
+        'offlinePaymentEligibilityText',
+        DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TEXT
+      ),
+      paymentPendingTitle: pickExtra('paymentPendingTitle', DEFAULT_PAYMENT_PENDING_TITLE),
+      paymentPendingText: pickExtra('paymentPendingText', DEFAULT_PAYMENT_PENDING_TEXT),
       extraConfig,
     };
   }
@@ -170,6 +189,10 @@ async function loadPaymentSettings(conn = null) {
       'Scan the UPI QR code matching your track and team size, then upload your payment proof.',
     refundPolicyNote: null,
     prePaymentPopupText: DEFAULT_PRE_PAYMENT_POPUP_TEXT,
+    offlinePaymentEligibilityTitle: DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TITLE,
+    offlinePaymentEligibilityText: DEFAULT_OFFLINE_PAYMENT_ELIGIBILITY_TEXT,
+    paymentPendingTitle: DEFAULT_PAYMENT_PENDING_TITLE,
+    paymentPendingText: DEFAULT_PAYMENT_PENDING_TEXT,
     extraConfig: {},
   };
 }
@@ -491,23 +514,54 @@ async function loadRoundProgressionSettings(conn = null) {
  * - Scopes Step 6 Top 20 leaderboard strictly to the team's own track.
  */
 export async function getUserRoundStagePayload(userId) {
-  const settings = await getRoundProgressionSettings();
+  const [settings, paySettings] = await Promise.all([
+    getRoundProgressionSettings(),
+    getPaymentSettings(),
+  ]);
   const userRows = await query('SELECT team_id FROM users WHERE id = ? LIMIT 1', [userId]);
   const teamId = userRows[0]?.team_id || null;
 
   let team = null;
   if (teamId) {
     const tRows = await query(
-      'SELECT id, team_code, team_name, track, stage_status FROM teams WHERE id = ? LIMIT 1',
+      `SELECT t.id, t.team_code, t.team_name, t.track, t.stage_status,
+              t.leader_user_id, t.is_roster_locked, t.payment_status,
+              t.amount_expected_inr, t.utr_number, t.payment_submitted_at,
+              t.rejection_reason, t.extra_payment_fields_json,
+              (SELECT COUNT(*) FROM users m WHERE m.team_id = t.id) AS member_count
+       FROM teams t
+       WHERE t.id = ?
+       LIMIT 1`,
       [teamId]
     );
     if (tRows.length) {
+      const r = tRows[0];
+      const memberCount = Number(r.member_count || 1);
+      const feePerPerson =
+        r.track === 'HARDWARE'
+          ? paySettings.hardwareFeePerPersonInr
+          : paySettings.softwareFeePerPersonInr;
+      const extraPay = parsePaymentJsonObject(r.extra_payment_fields_json);
+      const creditAmountInr = Math.max(0, Math.floor(Number(extraPay.paymentCreditInr) || 0));
+      const baseTotalAmount = feePerPerson * memberCount;
+      const fixedAmountInr =
+        r.amount_expected_inr ?? Math.max(0, baseTotalAmount - creditAmountInr);
       team = {
-        id: tRows[0].id,
-        code: tRows[0].team_code,
-        name: tRows[0].team_name,
-        track: tRows[0].track,
-        stageStatus: tRows[0].stage_status,
+        id: r.id,
+        code: r.team_code,
+        name: r.team_name,
+        track: r.track,
+        stageStatus: r.stage_status,
+        isLeader: Number(r.leader_user_id) === Number(userId),
+        isRosterLocked: Boolean(r.is_roster_locked),
+        paymentStatus: r.payment_status || 'UNPAID',
+        memberCount,
+        feePerPerson,
+        creditAmountInr,
+        fixedAmountInr,
+        utrNumber: r.utr_number || null,
+        paymentSubmittedAt: r.payment_submitted_at || null,
+        rejectionReason: r.rejection_reason || null,
       };
     }
   }
@@ -616,6 +670,19 @@ export async function getUserRoundStagePayload(userId) {
         : stage === 'OFFLINE_ROUND_NOT_SELECTED' || stage === 'SECOND_ROUND_NOT_SELECTED'
           ? 'NOT_SELECTED'
           : 'PENDING',
+      paymentStatus: team?.paymentStatus || 'UNPAID',
+      isLeader: Boolean(team?.isLeader),
+      memberCount: team?.memberCount || 1,
+      feePerPerson: team?.feePerPerson ?? null,
+      fixedAmountInr: team?.fixedAmountInr ?? null,
+      utrNumber: team?.utrNumber || null,
+      paymentSubmittedAt: team?.paymentSubmittedAt || null,
+      rejectionReason: team?.rejectionReason || null,
+      confirmationEtaText: paySettings.confirmationEtaText,
+      offlinePaymentEligibilityTitle: paySettings.offlinePaymentEligibilityTitle,
+      offlinePaymentEligibilityText: paySettings.offlinePaymentEligibilityText,
+      paymentPendingTitle: paySettings.paymentPendingTitle,
+      paymentPendingText: paySettings.paymentPendingText,
       selectedMessage: clearedRound2 ? settings.offlineSelectedMessage : null,
       notSelectedMessage: settings.offlineNotSelectedMessage,
     },

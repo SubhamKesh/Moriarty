@@ -23,7 +23,7 @@ const DEFAULT_GUIDE_QUESTIONS = [
     id: "q3",
     question: "What Happens When You Refer Friends?",
     answer:
-      "Friends who sign up through your referral URL appear immediately under Invited Friends with their live registration stage. Once their payment is verified, the referral counts as successful.",
+      "Friends who sign up through your referral URL appear immediately under Invited Friends with their live registration stage. Once their team is locked or submits their Round 1 PPT, the referral counts as successful.",
   },
 ];
 
@@ -46,11 +46,11 @@ const DEFAULT_SETTINGS = {
   top2RewardText: "Exclusive Moriarty Merch Pack & Runner-Up Certificate",
   top3RewardText: "Collector's Goodie Box & Merit Certificate",
   basicRulesText:
-    "Self-referrals, same-team referrals, and duplicate accounts are disqualified. Only registrations with verified payment count toward the Benefit Bar. Ties in Benefit Points are broken by total successful referrals.",
+    "Self-referrals, same-team referrals, and duplicate accounts are disqualified. Only teams that have locked their roster or submitted their Round 1 PPT count toward the Benefit Bar. Ties in Benefit Points are broken by total successful referrals.",
 };
 
 function stateBadgeClass(state) {
-  if (state === "Fully Registered" || state === "PPT Submitted" || state === "Round 2 Selected") {
+  if (state === "Team Locked" || state === "Fully Registered" || state === "PPT Submitted" || state === "Round 2 Selected" || state === "Offline Selected" || state === "Offline Confirmed") {
     return "border-emerald-400/55 bg-emerald-950/50 text-emerald-200";
   }
   if (state === "Payment Pending") {
