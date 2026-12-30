@@ -16,9 +16,9 @@
     "language": "en-IN",
     "ogLocale": "en_IN",
     "themeColor": "#0c0c0e",
-    "defaultOgImage": "/og-base.jpg",
+    "defaultOgImage": "/og-base.webp",
     "defaultOgImageAlt": "MORIARTY 2K27 — GCETTB Inter-College Software and Hardware Hackathon, Rs 1,00,000+ Prize Pool",
-    "inviteOgImage": "/og-invite.jpg",
+    "inviteOgImage": "/og-invite.webp",
     "inviteOgImageAlt": "You are invited to MORIARTY 2K27 — Inter-College Software and Hardware Hackathon at GCETTB Berhampore",
     "brandKeywords": [
       "Moriarty 2K27",
@@ -85,7 +85,7 @@
     "ogDescription": "You've been invited to crack the case at MORIARTY 2K27. Software & Hardware tracks, ₹1,00,000+ prize pool, hybrid hackathon at GCETTB Berhampore.",
     "twitterTitle": "You're Invited to MORIARTY 2K27 — GCETTB Hackathon",
     "twitterDescription": "Join MORIARTY 2K27 (Software & Hardware tracks) — ₹1,00,000+ prize pool. Open to B.Tech, Polytechnic, B.Sc & Class 11–12 students across India.",
-    "ogImage": "/og-invite.jpg"
+    "ogImage": "/og-invite.webp"
   },
   "pages": {
     "home": {

@@ -19,12 +19,12 @@ npm run build
 - `dist/404.html` (`noindex, nofollow`)
 
 ## 2. Share Cards (`1200×630`)
-- **Base Card:** `frontend/public/og-base.jpg` (`129 KB`) — used for normal links across the site.
-- **Invite Card:** `frontend/public/og-invite.jpg` (`121 KB`) — used for `https://moriarty.gcettb.in/register?ref=CODE` (contains zero referrer PII).
+- **Base Card:** `frontend/public/og-base.webp` — used for normal links across the site.
+- **Invite Card:** `frontend/public/og-invite.webp` — used for `https://moriarty.gcettb.in/register?ref=CODE` (contains zero referrer PII).
 - Both are sized under 150 KB to stay well below WhatsApp's ~300 KB preview limit.
 
 ## 3. Hostinger Shared Hosting Deployment
-Upload the full contents of `frontend/dist/` (including `.htaccess`, `robots.txt`, `sitemap.xml`, `site.webmanifest`, `og-base.jpg`, `og-invite.jpg`, `register-invite.html`, `404.html`, and all prerendered route folders) to your `public_html` directory for `moriarty.gcettb.in`.
+Upload the full contents of `frontend/dist/` (including `.htaccess`, `robots.txt`, `sitemap.xml`, `site.webmanifest`, `og-base.webp`, `og-invite.webp`, `register-invite.html`, `404.html`, and all prerendered route folders) to your `public_html` directory for `moriarty.gcettb.in`.
 
 For the backend subdomain (`api.moriarty.gcettb.in`), `backend/src/core/http.js` sends `X-Robots-Tag: noindex, nofollow` on all responses and `backend/src/server.js` serves `GET /robots.txt` with `Disallow: /`.
 
