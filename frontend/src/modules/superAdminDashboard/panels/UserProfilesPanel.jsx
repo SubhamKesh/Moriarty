@@ -22,10 +22,167 @@ import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
 function statusBadgeClass(status) {
-  if (status === "APPROVED") return "border-emerald-500/50 bg-emerald-950/50 text-emerald-300";
-  if (status === "PENDING_VERIFICATION") return "border-amber-500/50 bg-amber-950/40 text-tape";
+  if (status === "APPROVED") return "border-emerald-500/50 bg-emerald-950/60 text-emerald-300";
+  if (status === "PENDING_VERIFICATION") return "border-amber-500/50 bg-amber-950/50 text-amber-200";
   if (status === "REJECTED") return "border-evidence/60 bg-evidence/20 text-evidence-glow";
+  return "border-chalk/25 bg-ink text-muted";
+}
+
+function trackBadgeClass(track) {
+  const t = String(track || "").toUpperCase();
+  if (t === "SOFTWARE") return "border-sky-400/45 bg-sky-950/55 text-sky-200";
+  if (t === "HARDWARE") return "border-amber-400/45 bg-amber-950/55 text-amber-200";
   return "border-chalk/20 bg-board text-muted";
+}
+
+const TEAM_ACCENTS = [
+  {
+    card: "border-sky-500/35 border-l-sky-400",
+    header: "bg-sky-950/35 border-sky-500/20",
+    iconBox: "border-sky-400/40 bg-sky-500/15 text-sky-300",
+    title: "text-sky-100",
+    pill: "border-sky-400/45 bg-sky-950/60 text-sky-200",
+    dot: "bg-sky-400",
+  },
+  {
+    card: "border-amber-500/35 border-l-amber-400",
+    header: "bg-amber-950/30 border-amber-500/20",
+    iconBox: "border-amber-400/40 bg-amber-500/15 text-amber-300",
+    title: "text-amber-100",
+    pill: "border-amber-400/45 bg-amber-950/60 text-amber-200",
+    dot: "bg-amber-400",
+  },
+  {
+    card: "border-emerald-500/35 border-l-emerald-400",
+    header: "bg-emerald-950/30 border-emerald-500/20",
+    iconBox: "border-emerald-400/40 bg-emerald-500/15 text-emerald-300",
+    title: "text-emerald-100",
+    pill: "border-emerald-400/45 bg-emerald-950/60 text-emerald-200",
+    dot: "bg-emerald-400",
+  },
+  {
+    card: "border-violet-500/35 border-l-violet-400",
+    header: "bg-violet-950/35 border-violet-500/20",
+    iconBox: "border-violet-400/40 bg-violet-500/15 text-violet-300",
+    title: "text-violet-100",
+    pill: "border-violet-400/45 bg-violet-950/60 text-violet-200",
+    dot: "bg-violet-400",
+  },
+  {
+    card: "border-rose-500/35 border-l-rose-400",
+    header: "bg-rose-950/30 border-rose-500/20",
+    iconBox: "border-rose-400/40 bg-rose-500/15 text-rose-300",
+    title: "text-rose-100",
+    pill: "border-rose-400/45 bg-rose-950/60 text-rose-200",
+    dot: "bg-rose-400",
+  },
+  {
+    card: "border-cyan-500/35 border-l-cyan-400",
+    header: "bg-cyan-950/35 border-cyan-500/20",
+    iconBox: "border-cyan-400/40 bg-cyan-500/15 text-cyan-300",
+    title: "text-cyan-100",
+    pill: "border-cyan-400/45 bg-cyan-950/60 text-cyan-200",
+    dot: "bg-cyan-400",
+  },
+  {
+    card: "border-orange-500/35 border-l-orange-400",
+    header: "bg-orange-950/30 border-orange-500/20",
+    iconBox: "border-orange-400/40 bg-orange-500/15 text-orange-300",
+    title: "text-orange-100",
+    pill: "border-orange-400/45 bg-orange-950/60 text-orange-200",
+    dot: "bg-orange-400",
+  },
+  {
+    card: "border-fuchsia-500/35 border-l-fuchsia-400",
+    header: "bg-fuchsia-950/35 border-fuchsia-500/20",
+    iconBox: "border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-300",
+    title: "text-fuchsia-100",
+    pill: "border-fuchsia-400/45 bg-fuchsia-950/60 text-fuchsia-200",
+    dot: "bg-fuchsia-400",
+  },
+];
+
+const UNASSIGNED_ACCENT = {
+  card: "border-dashed border-chalk/30 border-l-chalk/45",
+  header: "bg-ink/90 border-chalk/15",
+  iconBox: "border-chalk/25 bg-board text-muted",
+  title: "text-chalk/85",
+  pill: "border-dashed border-chalk/25 bg-ink text-muted",
+  dot: "bg-chalk/40",
+};
+
+function hashIndex(seed, mod) {
+  const str = String(seed || "");
+  let h = 0;
+  for (let i = 0; i < str.length; i += 1) {
+    h = (h * 31 + str.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h) % mod;
+}
+
+function getTeamAccent(teamSeed) {
+  if (!teamSeed) return UNASSIGNED_ACCENT;
+  return TEAM_ACCENTS[hashIndex(teamSeed, TEAM_ACCENTS.length)];
+}
+
+function getPaymentGroupAccent(status) {
+  if (status === "APPROVED") {
+    return {
+      card: "border-emerald-500/40 border-l-emerald-400",
+      header: "bg-emerald-950/35 border-emerald-500/25",
+      iconBox: "border-emerald-400/45 bg-emerald-500/15 text-emerald-300",
+      title: "text-emerald-200",
+    };
+  }
+  if (status === "PENDING_VERIFICATION") {
+    return {
+      card: "border-amber-500/40 border-l-amber-400",
+      header: "bg-amber-950/30 border-amber-500/25",
+      iconBox: "border-amber-400/45 bg-amber-500/15 text-amber-300",
+      title: "text-amber-200",
+    };
+  }
+  if (status === "REJECTED") {
+    return {
+      card: "border-evidence/50 border-l-rose-400",
+      header: "bg-rose-950/30 border-rose-500/25",
+      iconBox: "border-rose-400/45 bg-rose-500/15 text-rose-300",
+      title: "text-rose-200",
+    };
+  }
+  return {
+    card: "border-chalk/25 border-l-zinc-400",
+    header: "bg-ink border-chalk/15",
+    iconBox: "border-chalk/25 bg-board text-muted",
+    title: "text-chalk",
+  };
+}
+
+function getGroupStyle(grp, groupBy) {
+  if (groupBy === "TEAM") {
+    if (grp.isUnassigned) return UNASSIGNED_ACCENT;
+    return getTeamAccent(grp.teamSeed || grp.key);
+  }
+  if (groupBy === "PAYMENT") {
+    return getPaymentGroupAccent(grp.paymentStatus);
+  }
+  if (groupBy === "GDG") {
+    if (grp.key === "gdg-yes") {
+      return {
+        card: "border-emerald-500/40 border-l-emerald-400",
+        header: "bg-emerald-950/35 border-emerald-500/25",
+        iconBox: "border-emerald-400/45 bg-emerald-500/15 text-emerald-300",
+        title: "text-emerald-200",
+      };
+    }
+    return {
+      card: "border-chalk/25 border-l-tape/70",
+      header: "bg-ink border-chalk/15",
+      iconBox: "border-chalk/25 bg-board text-tape",
+      title: "text-chalk",
+    };
+  }
+  return TEAM_ACCENTS[hashIndex(grp.key, TEAM_ACCENTS.length)];
 }
 
 function formatDateTime(ts) {
@@ -154,15 +311,25 @@ export default function UserProfilesPanel() {
       let title;
       let subtitle = "";
 
+      let meta = {};
+
       if (groupBy === "TEAM") {
         if (u.teamId) {
           key = `team-${u.teamId}`;
           title = u.teamName || `Team #${u.teamId}`;
-          subtitle = `${u.teamCode || "—"} · ${u.track || "—"}`;
+          subtitle = "";
+          meta = {
+            isUnassigned: false,
+            teamSeed: String(u.teamId || u.teamCode || u.teamName),
+            teamCode: u.teamCode || "",
+            track: u.track || "",
+            paymentStatus: u.paymentStatus || "UNPAID",
+          };
         } else {
           key = "team-unassigned";
           title = "Unassigned Participants (No Team Yet)";
           subtitle = "Users who have not created or joined a team";
+          meta = { isUnassigned: true };
         }
       } else if (groupBy === "COLLEGE") {
         const college = (u.college || u.collegeName || "").trim() || "College Not Provided";
@@ -176,11 +343,12 @@ export default function UserProfilesPanel() {
       } else {
         const st = u.paymentStatus || "UNPAID";
         key = `pay-${st}`;
-        title = `Payment Status: ${st}`;
+        title = `Payment Status: ${st.replace(/_/g, " ")}`;
+        meta = { paymentStatus: st };
       }
 
       if (!map.has(key)) {
-        map.set(key, { key, title, subtitle, members: [] });
+        map.set(key, { key, title, subtitle, ...meta, members: [] });
       }
       map.get(key).members.push(u);
     }
@@ -301,16 +469,41 @@ export default function UserProfilesPanel() {
           No user details found.
         </div>
       ) : (
-        <div className="space-y-5">
-          {groups.map((grp) => (
-            <div key={grp.key} className="overflow-hidden rounded-sm border border-chalk/15 bg-board">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-chalk/15 bg-ink px-4 py-3">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <Users className="size-4 text-tape" />
+        <div className="space-y-8">
+          {groups.map((grp) => {
+            const grpStyle = getGroupStyle(grp, groupBy);
+            return (
+            <div
+              key={grp.key}
+              className={`overflow-hidden rounded-md border border-l-4 bg-board shadow-md shadow-black/40 ${grpStyle.card}`}
+            >
+              <div className={`flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 ${grpStyle.header}`}>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className={`flex size-8 shrink-0 items-center justify-center rounded-sm border ${grpStyle.iconBox}`}>
+                    {groupBy === "COLLEGE" ? (
+                      <Building2 className="size-4" />
+                    ) : groupBy === "PAYMENT" ? (
+                      <ShieldCheck className="size-4" />
+                    ) : (
+                      <Users className="size-4" />
+                    )}
+                  </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-display text-sm text-chalk">{grp.title}</span>
-                      <span className="rounded-sm bg-board px-2 py-0.5 text-[11px] text-muted">
+                      <span className={`font-display text-sm font-semibold tracking-wide ${grpStyle.title}`}>
+                        {grp.title}
+                      </span>
+                      {groupBy === "TEAM" && grp.teamCode && (
+                        <span className="rounded-sm border border-chalk/20 bg-board/80 px-2 py-0.5 font-mono text-[11px] text-tape">
+                          {grp.teamCode}
+                        </span>
+                      )}
+                      {groupBy === "TEAM" && grp.track && (
+                        <span className={`rounded-sm border px-2 py-0.5 font-display text-[10px] uppercase ${trackBadgeClass(grp.track)}`}>
+                          {grp.track}
+                        </span>
+                      )}
+                      <span className="rounded-sm border border-chalk/15 bg-board/80 px-2 py-0.5 text-[11px] text-chalk/80">
                         {grp.members.length} member{grp.members.length === 1 ? "" : "s"}
                       </span>
                     </div>
@@ -319,11 +512,18 @@ export default function UserProfilesPanel() {
                     )}
                   </div>
                 </div>
+                {groupBy === "TEAM" && !grp.isUnassigned && grp.paymentStatus && (
+                  <span
+                    className={`inline-block rounded-sm border px-2.5 py-1 font-display text-[10px] uppercase tracking-wider ${statusBadgeClass(grp.paymentStatus)}`}
+                  >
+                    {grp.paymentStatus.replace(/_/g, " ")}
+                  </span>
+                )}
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-chalk/10 bg-ink/40 font-display uppercase text-muted">
+                  <thead className="border-b border-chalk/10 bg-ink/50 font-display uppercase text-muted">
                     <tr>
                       <th className="px-4 py-2.5">Participant</th>
                       <th className="px-4 py-2.5">College</th>
@@ -338,8 +538,9 @@ export default function UserProfilesPanel() {
                   <tbody className="divide-y divide-chalk/10">
                     {grp.members.map((u) => {
                       const paymentStatus = u.paymentStatus || "UNPAID";
+                      const memberTeamAccent = getTeamAccent(u.teamId || u.teamCode || u.teamName);
                       return (
-                        <tr key={u.id} className="hover:bg-ink/30">
+                        <tr key={u.id} className="even:bg-ink/25 hover:bg-ink/50 transition-colors">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2.5">
                               {u.profilePhotoUrl ? (
@@ -382,7 +583,21 @@ export default function UserProfilesPanel() {
                           </td>
                           {groupBy !== "TEAM" && (
                             <td className="px-4 py-3">
-                              <p className="text-chalk">{u.teamName || "No team"}</p>
+                              {u.teamName ? (
+                                <span
+                                  className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 text-[11px] font-medium ${memberTeamAccent.pill}`}
+                                >
+                                  <span className={`size-1.5 shrink-0 rounded-full ${memberTeamAccent.dot}`} />
+                                  <span>{u.teamName}</span>
+                                  {u.teamCode && (
+                                    <span className="font-mono text-[10px] opacity-75">({u.teamCode})</span>
+                                  )}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center rounded-sm border border-dashed border-chalk/25 bg-ink/70 px-2 py-0.5 text-[11px] text-muted">
+                                  No team
+                                </span>
+                              )}
                             </td>
                           )}
                           <td className="px-4 py-3">
@@ -429,7 +644,8 @@ export default function UserProfilesPanel() {
                 </table>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

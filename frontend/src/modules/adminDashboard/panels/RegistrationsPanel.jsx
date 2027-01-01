@@ -7,6 +7,66 @@ import Modal from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 
+const TEAM_CHIP_STYLES = [
+  "border-sky-400/45 bg-sky-500/20 text-sky-200",
+  "border-amber-400/45 bg-amber-500/20 text-amber-200",
+  "border-emerald-400/45 bg-emerald-500/20 text-emerald-200",
+  "border-violet-400/45 bg-violet-500/20 text-violet-200",
+  "border-rose-400/45 bg-rose-500/20 text-rose-200",
+  "border-cyan-400/45 bg-cyan-500/20 text-cyan-200",
+  "border-orange-400/45 bg-orange-500/20 text-orange-200",
+  "border-fuchsia-400/45 bg-fuchsia-500/20 text-fuchsia-200",
+];
+
+function getTeamChipStyle(seed) {
+  const str = String(seed || "");
+  let h = 0;
+  for (let i = 0; i < str.length; i += 1) {
+    h = (h * 31 + str.charCodeAt(i)) | 0;
+  }
+  return TEAM_CHIP_STYLES[Math.abs(h) % TEAM_CHIP_STYLES.length];
+}
+
+function getRegistrationStatusStyle(status) {
+  if (status === "APPROVED") {
+    return {
+      card: "border-emerald-500/40 border-l-emerald-400 hover:border-emerald-400/60",
+      header: "bg-emerald-950/30 border-emerald-500/20",
+      badge: "border-emerald-500/50 bg-emerald-950/60 text-emerald-300",
+      label: "APPROVED",
+    };
+  }
+  if (status === "PENDING_VERIFICATION") {
+    return {
+      card: "border-amber-500/40 border-l-amber-400 hover:border-amber-400/60",
+      header: "bg-amber-950/25 border-amber-500/20",
+      badge: "border-amber-500/50 bg-amber-950/55 text-amber-200",
+      label: "PENDING VERIFICATION",
+    };
+  }
+  if (status === "REJECTED") {
+    return {
+      card: "border-evidence/50 border-l-rose-400 hover:border-rose-400/65",
+      header: "bg-rose-950/30 border-rose-500/20",
+      badge: "border-evidence/60 bg-evidence/20 text-evidence-glow",
+      label: "REJECTED",
+    };
+  }
+  return {
+    card: "border-chalk/25 border-l-zinc-400 hover:border-chalk/40",
+    header: "bg-ink/85 border-chalk/15",
+    badge: "border-chalk/25 bg-ink text-muted",
+    label: "UNPAID",
+  };
+}
+
+function getTrackBadgeClass(track) {
+  const t = String(track || "").toUpperCase();
+  if (t === "SOFTWARE") return "border-sky-400/45 bg-sky-950/55 text-sky-200";
+  if (t === "HARDWARE") return "border-amber-400/45 bg-amber-950/55 text-amber-200";
+  return "border-chalk/20 bg-board text-muted";
+}
+
 export default function RegistrationsPanel() {
   const toast = useToast();
   const { user } = useAuth();
@@ -315,32 +375,53 @@ export default function RegistrationsPanel() {
         </select>
       </div>
 
-      <div className="overflow-x-auto rounded-sm border border-chalk/15">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-chalk/15 bg-ink font-display uppercase text-tape">
-            <tr>
-              <th className="px-4 py-3">Team / Leader</th>
-              <th className="px-4 py-3">Track</th>
-              <th className="px-4 py-3">UTR / Account Holder</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-chalk/10 bg-board">
-            {loading ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-muted">Loading...</td>
-              </tr>
-            ) : rows.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-muted">No registrations found.</td>
-              </tr>
-            ) : (
-              rows.map((r) => (
-                <tr key={r.id} className="hover:bg-ink/40">
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="font-medium text-chalk">{r.teamName || r.name}</p>
+      {loading ? (
+        <div className="rounded-md border border-chalk/15 bg-board px-4 py-10 text-center text-sm text-muted">
+          Loading...
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="rounded-md border border-chalk/15 bg-board px-4 py-10 text-center text-sm text-muted">
+          No registrations found.
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {rows.map((r) => {
+            const st = getRegistrationStatusStyle(r.paymentStatus || "UNPAID");
+            const teamName = r.teamName || r.name || "Untitled Team";
+            const teamCode = r.teamCode || r.code || "";
+            const teamChip = getTeamChipStyle(r.id || teamCode || teamName);
+            const initials = teamName
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((w) => w[0])
+              .join("")
+              .toUpperCase() || "TM";
+
+            return (
+              <div
+                key={r.id}
+                className={`overflow-hidden rounded-md border border-l-4 bg-board shadow-md shadow-black/35 transition ${st.card}`}
+              >
+                <div className={`flex flex-wrap items-center justify-between gap-2.5 border-b px-4 py-2.5 ${st.header}`}>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <div
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-sm border font-display text-xs font-semibold ${teamChip}`}
+                    >
+                      {initials}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-display text-sm font-semibold text-chalk">{teamName}</p>
+                      {teamCode && (
+                        <span className="rounded-sm border border-chalk/20 bg-board/80 px-2 py-0.5 font-mono text-[11px] text-tape">
+                          {teamCode}
+                        </span>
+                      )}
+                      {r.track && (
+                        <span className={`rounded-sm border px-2 py-0.5 font-display text-[10px] uppercase ${getTrackBadgeClass(r.track)}`}>
+                          {r.track}
+                        </span>
+                      )}
                       {r.isRosterLocked ? (
                         <span className="inline-flex items-center gap-1 rounded-sm border border-emerald-500/40 bg-emerald-950/40 px-1.5 py-0.5 font-display text-[10px] uppercase text-emerald-300">
                           <Lock className="size-2.5" /> Locked
@@ -361,106 +442,122 @@ export default function RegistrationsPanel() {
                         </span>
                       )}
                     </div>
-                    <p className="text-muted">{r.leaderName} · {r.memberCount || 1} member(s)</p>
-                  </td>
-                  <td className="px-4 py-3 text-muted">{r.track}</td>
-                  <td className="px-4 py-3">
-                    <p className="font-mono text-chalk">
-                      {r.noAdditionalPayment ? "₹0 (Credit Covered)" : r.utr || "—"}
-                    </p>
-                    <p className="text-muted">
-                      {r.noAdditionalPayment ? "No extra payment needed" : r.accountHolderName || "—"}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-sm border border-chalk/20 px-2 py-0.5 font-display uppercase text-tape">
-                      {r.paymentStatus || "UNPAID"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handleInspect(r)}
-                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-chalk/20 px-2.5 py-1.5 text-xs text-chalk hover:border-tape"
-                      >
-                        <Eye className="size-3.5" />{" "}
-                        {Number(r.paymentHistoryCount || 0) > 0
-                          ? `View Proof & History (${r.paymentHistoryCount})`
-                          : "View Payment Screenshot"}
-                      </button>
-                      <button
-                        type="button"
-                        title="Approve payment & send confirmation mail"
-                        disabled={r.paymentStatus === "UNPAID" || verifyingId === r.id}
-                        onClick={() => handleVerify(r)}
-                        className="rounded-sm border border-emerald-500/50 bg-emerald-950/40 p-1.5 text-emerald-300 hover:bg-emerald-900/50 disabled:opacity-35"
-                      >
-                        <Check className="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        title="Reject payment & send rejection mail"
-                        disabled={r.paymentStatus === "UNPAID" || verifyingId === r.id}
-                        onClick={() => {
-                          setRejectReason("");
-                          setRejectRow(r);
-                        }}
-                        className="rounded-sm border border-evidence/60 bg-evidence/20 p-1.5 text-evidence-glow disabled:opacity-35"
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                      {r.isRosterLocked && (
-                        <button
-                          type="button"
-                          title="Emergency: unlock team roster so members can be added or removed"
-                          onClick={() => openRosterUnlockModal(r)}
-                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-sky-400/60 bg-sky-950/40 px-2.5 py-1.5 text-xs text-sky-200 hover:bg-sky-900/50"
-                        >
-                          <LockOpen className="size-3.5" /> Unlock Team
-                        </button>
-                      )}
-                      {r.paymentStatus === "APPROVED" && (
-                        <button
-                          type="button"
-                          title="Unlock verified payment & roster so team can edit members and pay again"
-                          onClick={() => openUnlockModal(r)}
-                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-amber-400/60 bg-amber-950/40 px-2.5 py-1.5 text-xs text-amber-200 hover:bg-amber-900/50"
-                        >
-                          <LockOpen className="size-3.5" /> Unlock Payment
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={r.paymentStatus !== "APPROVED" || resendingId === r.id}
-                        title={
-                          r.paymentStatus === "APPROVED"
-                            ? "Resend confirmation mail"
-                            : "Available after payment is approved"
-                        }
-                        onClick={() => handleResendEmail(r)}
-                        className="whitespace-nowrap rounded-sm border border-chalk/20 px-2.5 py-1.5 text-xs text-chalk hover:border-tape disabled:opacity-35"
-                      >
-                        {resendingId === r.id ? "Sending..." : "Resend Confirmation Mail"}
-                      </button>
-                      {isSuperAdmin && (
-                        <button
-                          type="button"
-                          title="Delete team registration from database"
-                          onClick={() => setDeleteRow(r)}
-                          className="rounded-sm border border-evidence/50 bg-evidence/10 p-1.5 text-evidence-glow transition hover:border-evidence hover:bg-evidence/25"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      )}
+                  </div>
+
+                  <span
+                    className={`rounded-sm border px-2.5 py-1 font-display text-[10px] uppercase tracking-wider ${st.badge}`}
+                  >
+                    {st.label}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3 text-xs">
+                  <div className="grid flex-1 min-w-[260px] gap-3 sm:grid-cols-2">
+                    <div>
+                      <p className="font-display text-[10px] uppercase tracking-wider text-muted">Leader & Roster</p>
+                      <p className="mt-0.5 font-medium text-chalk">
+                        {r.leaderName || "—"} ·{" "}
+                        <span className="text-muted">
+                          {r.memberCount || 1} member{(r.memberCount || 1) === 1 ? "" : "s"}
+                        </span>
+                      </p>
                     </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+                    <div>
+                      <p className="font-display text-[10px] uppercase tracking-wider text-muted">UTR / Account Holder</p>
+                      <p className="mt-0.5 font-mono text-chalk">
+                        {r.noAdditionalPayment ? "₹0 (Credit Covered)" : r.utr || "—"}
+                        {r.amount != null && !r.noAdditionalPayment ? (
+                          <span className="ml-2 font-sans text-tape">₹{r.amount}</span>
+                        ) : null}
+                      </p>
+                      <p className="text-muted">
+                        {r.noAdditionalPayment ? "No extra payment needed" : r.accountHolderName || "—"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleInspect(r)}
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-chalk/20 bg-ink/60 px-2.5 py-1.5 text-xs text-chalk hover:border-tape"
+                    >
+                      <Eye className="size-3.5" />{" "}
+                      {Number(r.paymentHistoryCount || 0) > 0
+                        ? `View Proof & History (${r.paymentHistoryCount})`
+                        : "View Payment Screenshot"}
+                    </button>
+                    <button
+                      type="button"
+                      title="Approve payment & send confirmation mail"
+                      disabled={r.paymentStatus === "UNPAID" || verifyingId === r.id}
+                      onClick={() => handleVerify(r)}
+                      className="rounded-sm border border-emerald-500/50 bg-emerald-950/40 p-1.5 text-emerald-300 hover:bg-emerald-900/50 disabled:opacity-35"
+                    >
+                      <Check className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Reject payment & send rejection mail"
+                      disabled={r.paymentStatus === "UNPAID" || verifyingId === r.id}
+                      onClick={() => {
+                        setRejectReason("");
+                        setRejectRow(r);
+                      }}
+                      className="rounded-sm border border-evidence/60 bg-evidence/20 p-1.5 text-evidence-glow disabled:opacity-35"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                    {r.isRosterLocked && (
+                      <button
+                        type="button"
+                        title="Emergency: unlock team roster so members can be added or removed"
+                        onClick={() => openRosterUnlockModal(r)}
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-sky-400/60 bg-sky-950/40 px-2.5 py-1.5 text-xs text-sky-200 hover:bg-sky-900/50"
+                      >
+                        <LockOpen className="size-3.5" /> Unlock Team
+                      </button>
+                    )}
+                    {r.paymentStatus === "APPROVED" && (
+                      <button
+                        type="button"
+                        title="Unlock verified payment & roster so team can edit members and pay again"
+                        onClick={() => openUnlockModal(r)}
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-amber-400/60 bg-amber-950/40 px-2.5 py-1.5 text-xs text-amber-200 hover:bg-amber-900/50"
+                      >
+                        <LockOpen className="size-3.5" /> Unlock Payment
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={r.paymentStatus !== "APPROVED" || resendingId === r.id}
+                      title={
+                        r.paymentStatus === "APPROVED"
+                          ? "Resend confirmation mail"
+                          : "Available after payment is approved"
+                      }
+                      onClick={() => handleResendEmail(r)}
+                      className="whitespace-nowrap rounded-sm border border-chalk/20 bg-ink/60 px-2.5 py-1.5 text-xs text-chalk hover:border-tape disabled:opacity-35"
+                    >
+                      {resendingId === r.id ? "Sending..." : "Resend Confirmation Mail"}
+                    </button>
+                    {isSuperAdmin && (
+                      <button
+                        type="button"
+                        title="Delete team registration from database"
+                        onClick={() => setDeleteRow(r)}
+                        className="rounded-sm border border-evidence/50 bg-evidence/10 p-1.5 text-evidence-glow transition hover:border-evidence hover:bg-evidence/25"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {totalPages > 1 && (
         <div className="flex items-center justify-center gap-4">
@@ -492,7 +589,7 @@ export default function RegistrationsPanel() {
                   <span className="ml-1.5 text-emerald-300">(−₹{inspectRow.creditAmountInr} credit)</span>
                 )}
               </p>
-              <p className="text-muted">Status: <strong className="text-tape">{inspectRow.paymentStatus || "UNPAID"}</strong></p>
+              <p className="text-muted">Status: <span className={`ml-1 inline-block rounded-sm border px-1.5 py-0.5 font-display text-[10px] uppercase ${getRegistrationStatusStyle(inspectRow.paymentStatus || "UNPAID").badge}`}>{getRegistrationStatusStyle(inspectRow.paymentStatus || "UNPAID").label}</span></p>
             </div>
 
             {inspectRow.rejectionReason && (
