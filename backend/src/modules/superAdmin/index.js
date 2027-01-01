@@ -5,6 +5,7 @@ import {
   invalidatePublicCmsCache,
   invalidateSettingsCache,
 } from '../../core/cache.js';
+import { handleGetSuperAdminOverview } from './superAdmin.overview.js';
 import {
   handleCreateStaff,
   handleDeleteStaff,
@@ -89,6 +90,9 @@ function withInvalidation(handler, invalidateFn) {
 }
 
 export function registerSuperAdminModule(router) {
+  // 0. General Dashboard Overview (Aggregated Metrics)
+  router.get('/api/v1/superadmin/overview', requireAuth, sa, handleGetSuperAdminOverview);
+
   // Upload signing (payment_qr, judge_reference)
   router.post('/api/v1/superadmin/uploads/sign', requireAuth, requireCsrf, sa, handleSuperAdminUploadSign);
 

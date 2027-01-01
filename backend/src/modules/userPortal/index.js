@@ -804,6 +804,7 @@ async function handleCompleteOnboarding(req, res) {
       ...(body.department ? { department: String(body.department).trim().slice(0, 120) } : {}),
       ...(body.yearOfStudy ? { yearOfStudy: String(body.yearOfStudy).trim().slice(0, 40) } : {}),
       gdgChapterMember: Boolean(body.gdgChapterMember ?? body.socials?.gdgChapterMember ?? false),
+      discordJoined: Boolean(body.discordJoined ?? body.socials?.discordJoined ?? false),
     });
   }
 

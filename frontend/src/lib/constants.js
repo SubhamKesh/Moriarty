@@ -63,6 +63,7 @@ export const MODULAR_ADMIN_SECTIONS = [
 ];
 
 export const SUPER_ADMIN_SECTIONS = [
+  { key: "general_dashboard", label: "General Dashboard", short: "Overview" },
   { key: "staff_management", label: "Staff & Role Management", short: "Staff & Roles" },
   { key: "payment_settings", label: "Payment & UPI Settings", short: "Payment Settings" },
   { key: "user_profiles", label: "User Details & Payment Status", short: "User Details" },

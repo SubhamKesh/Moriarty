@@ -2,6 +2,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Crown,
   LogOut,
+  LayoutDashboard,
   Users,
   CreditCard,
   UserCheck,
@@ -31,6 +32,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { MODULAR_ADMIN_SECTIONS, SUPER_ADMIN_SECTIONS } from "@/lib/constants";
 import { ADMIN_PANEL_MAP } from "@/modules/adminDashboard/panels/panelMap";
+import GeneralDashboardPanel from "./panels/GeneralDashboardPanel";
 import StaffManagementPanel from "./panels/StaffManagementPanel";
 import PaymentSettingsPanel from "./panels/PaymentSettingsPanel";
 import UserProfilesPanel from "./panels/UserProfilesPanel";
@@ -45,6 +47,7 @@ import LandingSectionOrderPanel from "./panels/LandingSectionOrderPanel";
 import ReferralDashboardPanel from "./panels/ReferralDashboardPanel";
 
 const SUPER_PANEL_MAP = {
+  general_dashboard: GeneralDashboardPanel,
   swags: SwagsPanel,
   collaborators: CollaboratorsPanel,
   staff_management: StaffManagementPanel,
@@ -59,6 +62,7 @@ const SUPER_PANEL_MAP = {
 };
 
 const SECTION_ICONS = {
+  general_dashboard: LayoutDashboard,
   staff_management: Users,
   payment_settings: CreditCard,
   user_profiles: UserCheck,
@@ -92,11 +96,11 @@ export default function SuperAdminShell() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const requestedTab = searchParams.get("tab") || "staff_management";
+  const requestedTab = searchParams.get("tab") || "general_dashboard";
   const activeKey =
     SUPER_PANEL_MAP[requestedTab] || ADMIN_PANEL_MAP[requestedTab]
       ? requestedTab
-      : "staff_management";
+      : "general_dashboard";
 
   const setActiveKey = (key) => {
     setSearchParams({ tab: key }, { replace: true });
@@ -195,7 +199,7 @@ export default function SuperAdminShell() {
       </aside>
 
       <main className="flex-1 p-6 md:p-10">
-        {ActivePanel && <ActivePanel />}
+        {ActivePanel && <ActivePanel onNavigateTab={setActiveKey} />}
       </main>
     </div>
   );
