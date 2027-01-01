@@ -465,6 +465,55 @@ async function loadPublicNotices({ type, themeId }) {
   return rows.map(mapNotice);
 }
 
+async function sendInquiryToDiscordWebhook({ inquiryId, senderName, senderEmail, subject, message }) {
+  const webhookUrl = String(process.env.DISCORD_INQUIRY_WEBHOOK_URL || '').trim();
+  if (!webhookUrl) return;
+  if (!/^https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\//i.test(webhookUrl)) {
+    console.warn('[publicCms] DISCORD_INQUIRY_WEBHOOK_URL ignored: invalid Discord webhook URL.');
+    return;
+  }
+
+  const isForum = String(process.env.DISCORD_INQUIRY_IS_FORUM || 'true').toLowerCase() !== 'false';
+  const safeSubject = String(subject || 'Website Inquiry').trim();
+  const threadName = `#${inquiryId} — ${safeSubject}`.slice(0, 100);
+  const safeMessage = String(message || '—').trim().slice(0, 3500);
+  const frontendBase = String(process.env.FRONTEND_URL || 'https://moriarty.gcettb.in').replace(/\/+$/, '');
+  const adminLink = `${frontendBase}/superadmin/dashboard?tab=inquiries`;
+
+  const payload = {
+    username: 'Moriarty Inquiries',
+    allowed_mentions: { parse: [] },
+    ...(isForum ? { thread_name: threadName } : {}),
+    embeds: [
+      {
+        title: `New Ticket #${inquiryId}: ${safeSubject.slice(0, 200)}`,
+        color: 0x9e1c20,
+        description: safeMessage,
+        fields: [
+          { name: 'From', value: String(senderName || '—').slice(0, 256), inline: true },
+          { name: 'Email', value: String(senderEmail || '—').slice(0, 256), inline: true },
+          { name: 'Status', value: 'NEW', inline: true },
+          { name: 'Admin Panel', value: `[Open Contact Inquiries](${adminLink})`, inline: false },
+        ],
+        timestamp: new Date().toISOString(),
+        footer: { text: 'Moriarty 2K27 • Website Inquiry' },
+      },
+    ],
+  };
+
+  const res = await fetch(webhookUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Discord webhook responded ${res.status}: ${errText.slice(0, 200)}`);
+  }
+}
+
 /**
  * POST /api/v1/public/inquiries
  */
@@ -495,6 +544,21 @@ export async function createContactInquiry({ senderName, senderEmail, subject, m
     })
     .catch((err) => {
       console.error('[publicCms] Inquiry notification email failed:', err?.message || err);
+    });
+
+  // Non-blocking Discord Forum ticket post
+  Promise.resolve()
+    .then(() =>
+      sendInquiryToDiscordWebhook({
+        inquiryId: result.insertId,
+        senderName,
+        senderEmail,
+        subject,
+        message,
+      })
+    )
+    .catch((err) => {
+      console.error('[publicCms] Discord inquiry ticket failed:', err?.message || err);
     });
 
   return {
