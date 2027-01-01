@@ -34,6 +34,11 @@ function normalizePathname(pathname = "/") {
   return pathname.replace(/\/+$/, "") || "/";
 }
 
+function withTrailingSlash(route = "/") {
+  if (!route || route === "/") return "/";
+  return route.endsWith("/") ? route : `${route}/`;
+}
+
 export function isPrivateRoute(pathname) {
   const norm = normalizePathname(pathname);
   return PRIVATE_PREFIXES.some((prefix) => norm === prefix || norm.startsWith(`${prefix}/`));
@@ -49,7 +54,7 @@ export function resolveSeoForLocation(pathname = "/", search = "") {
     return {
       title: `Portal | ${g.siteName}`,
       description: pages.home.metaDescription,
-      canonical: `${origin}${norm}`,
+      canonical: `${origin}${withTrailingSlash(norm)}`,
       robots: "noindex, nofollow",
       ogTitle: pages.home.ogTitle,
       ogDescription: pages.home.ogDescription,
@@ -71,7 +76,7 @@ export function resolveSeoForLocation(pathname = "/", search = "") {
     return {
       title,
       description: page.metaDescription,
-      canonical: `${origin}${norm}`,
+      canonical: `${origin}${withTrailingSlash(norm)}`,
       robots: page.indexable ? "index, follow" : page.robots || "noindex, follow",
       ogTitle: page.ogTitle,
       ogDescription: page.ogDescription,
@@ -115,7 +120,7 @@ export function resolveSeoForLocation(pathname = "/", search = "") {
   return {
     title: page.titleTemplate,
     description: page.metaDescription,
-    canonical: `${origin}${norm === "/" ? "/" : norm}`,
+    canonical: `${origin}${withTrailingSlash(norm)}`,
     robots: page.indexable ? "index, follow" : page.robots || "noindex, follow",
     ogTitle: isInvite ? inviteCard.ogTitle : page.ogTitle,
     ogDescription: isInvite ? inviteCard.ogDescription : page.ogDescription,
@@ -138,13 +143,16 @@ export function buildJsonLd(pathname, page) {
   const origin = g.canonicalOrigin;
   const ev = g.event;
   const org = g.organization;
+  const isFreeEvent = Boolean(
+    ev.isAccessibleForFree ?? (Number(ev.softwareFeeInr) === 0 && Number(ev.hardwareFeeInr) === 0)
+  );
 
   const orgSchema = {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: org.name,
     alternateName: org.alternateName,
-    url: origin,
+    url: `${origin}/`,
     sameAs: org.sameAs,
   };
   if (org.logoUrl && !org.logoUrl.includes("PLACEHOLDER")) {
@@ -158,7 +166,7 @@ export function buildJsonLd(pathname, page) {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: g.siteName,
-    url: origin,
+    url: `${origin}/`,
     inLanguage: g.language,
   };
 
@@ -169,13 +177,14 @@ export function buildJsonLd(pathname, page) {
     description: SEO_CONFIG.pages.home.metaDescription,
     startDate: ev.startDate,
     endDate: ev.endDate,
+    isAccessibleForFree: isFreeEvent,
     eventAttendanceMode: "https://schema.org/MixedEventAttendanceMode",
     eventStatus: "https://schema.org/EventScheduled",
     image: [`${origin}${g.defaultOgImage}`],
     location: [
       {
         "@type": "VirtualLocation",
-        url: origin,
+        url: `${origin}/`,
       },
       {
         "@type": "Place",
@@ -193,26 +202,30 @@ export function buildJsonLd(pathname, page) {
     organizer: {
       "@type": "Organization",
       name: org.name,
-      url: origin,
+      url: `${origin}/`,
     },
     offers: [
       {
         "@type": "Offer",
-        name: "Software Track Registration (per member)",
+        name: isFreeEvent
+          ? "Software Track Registration (Free Entry)"
+          : "Software Track Registration (per member)",
         price: String(ev.softwareFeeInr),
         priceCurrency: "INR",
         availability: "https://schema.org/InStock",
-        url: `${origin}/register`,
+        url: `${origin}/register/`,
         validFrom: ev.registrationOpens,
         validThrough: ev.registrationDeadline,
       },
       {
         "@type": "Offer",
-        name: "Hardware Track Registration (per member)",
+        name: isFreeEvent
+          ? "Hardware Track Registration (Free Entry)"
+          : "Hardware Track Registration (per member)",
         price: String(ev.hardwareFeeInr),
         priceCurrency: "INR",
         availability: "https://schema.org/InStock",
-        url: `${origin}/register`,
+        url: `${origin}/register/`,
         validFrom: ev.registrationOpens,
         validThrough: ev.registrationDeadline,
       },
@@ -230,12 +243,21 @@ export function buildJsonLd(pathname, page) {
       "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: g.siteName, item: `${origin}/` },
-        { "@type": "ListItem", position: 2, name: page?.ogTitle || g.siteName, item: `${origin}${pathname}` },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: page?.ogTitle || g.siteName,
+          item: `${origin}${withTrailingSlash(pathname)}`,
+        },
       ],
     });
   }
 
   if (pathname === "/faq") {
+    const trackAnswer = isFreeEvent
+      ? `Entry is completely free for both tracks. Software track allows ${ev.softwareTeamSize} (with special recognition for the best solo participant), and Hardware track allows ${ev.hardwareTeamSize}.`
+      : `Software track allows ${ev.softwareTeamSize} at ₹${ev.softwareFeeInr} per member (with special recognition for the best solo participant). Hardware track allows ${ev.hardwareTeamSize} at ₹${ev.hardwareFeeInr} per member.`;
+
     schemas.push({
       "@context": "https://schema.org",
       "@type": "FAQPage",
@@ -250,10 +272,12 @@ export function buildJsonLd(pathname, page) {
         },
         {
           "@type": "Question",
-          name: "What are the Software and Hardware team sizes and registration fees?",
+          name: isFreeEvent
+            ? "What are the Software and Hardware team sizes and is entry free?"
+            : "What are the Software and Hardware team sizes and registration fees?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: `Software track allows ${ev.softwareTeamSize} at ₹${ev.softwareFeeInr} per member (with special recognition for the best solo participant). Hardware track allows ${ev.hardwareTeamSize} at ₹${ev.hardwareFeeInr} per member.`,
+            text: trackAnswer,
           },
         },
         {

@@ -3,21 +3,36 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0c0c0e" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Consolidated into a single Google Fonts stylesheet (Special Elite is bundled locally via @fontsource/special-elite) -->
+    <!-- Non-render-blocking Google Fonts stylesheet (Special Elite is bundled locally via @fontsource/special-elite) -->
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Cormorant+Garamond:wght@400;500;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@800;900&display=swap"
+    />
     <link
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Cormorant+Garamond:wght@400;500;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@800;900&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Cormorant+Garamond:wght@400;500;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@800;900&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <!-- SEO_HEAD_START -->
     <title>MORIARTY 2K27 | GCETTB Software &amp; Hardware Hackathon</title>
     <meta
       name="description"
-      content="MORIARTY 2K27 is a hybrid Software &amp; Hardware hackathon by GCETTB Berhampore with a ₹1,00,000+ prize pool for B.Tech, Polytechnic, B.Sc &amp; Class 11–12 students."
+      content="MORIARTY 2K27 is a free-entry hybrid Software &amp; Hardware hackathon by GCETTB Berhampore with a ₹1,00,000+ prize pool for college &amp; Class 11–12 students."
     />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://moriarty.gcettb.in/" />
@@ -27,21 +42,22 @@
     <meta property="og:title" content="MORIARTY 2K27 — Inter-College Software &amp; Hardware Hackathon" />
     <meta
       property="og:description"
-      content="Every problem leaves clues. Hybrid hackathon by GDG on Campus &amp; IEEE GCETTB with ₹1,00,000+ prize pool. Finals on 16–17 Mar 2027 at GCETTB Berhampore."
+      content="Every problem leaves clues. Free-entry hybrid hackathon by GDG on Campus &amp; IEEE GCETTB with ₹1,00,000+ prize pool. Finals on 16–17 Mar 2027."
     />
     <meta property="og:url" content="https://moriarty.gcettb.in/" />
     <meta property="og:image" content="https://moriarty.gcettb.in/og-base.webp" />
+    <meta property="og:image:type" content="image/webp" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="MORIARTY 2K27 — GCETTB Inter-College Software and Hardware Hackathon, Rs 1,00,000+ Prize Pool"
+      content="MORIARTY 2K27 — GCETTB Inter-College Software and Hardware Hackathon, Free Entry, Rs 1,00,000+ Prize Pool"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="MORIARTY 2K27 | GCETTB Software &amp; Hardware Hackathon" />
     <meta
       name="twitter:description"
-      content="Hybrid Software &amp; Hardware hackathon with ₹1,00,000+ prize pool. Open to B.Tech, Polytechnic, B.Sc &amp; Class 11–12 students across India."
+      content="Free-entry hybrid Software &amp; Hardware hackathon with ₹1,00,000+ prize pool. Open to B.Tech, Polytechnic, B.Sc &amp; Class 11–12 students across India."
     />
     <meta name="twitter:image" content="https://moriarty.gcettb.in/og-base.webp" />
     <!-- SEO_HEAD_END -->

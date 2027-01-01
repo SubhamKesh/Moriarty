@@ -5,8 +5,7 @@
     "metaKeywordsNote": "Google Search ignores <meta name='keywords'>. It is emitted only as a low-value optional tag for legacy parsers; real ranking signals come from page titles, headings, visible body copy, and structured data.",
     "validation": "Run `npm run seo:check` inside frontend/ after editing. It fails with clear errors if titles exceed 60 chars, descriptions fall outside 70-160 chars, primary keywords repeat across pages, or required fields are missing.",
     "needsFromYou": [
-      "Replace global.event.contactEmail placeholder ('CONTACT_EMAIL_PLACEHOLDER') once you confirm the official public event email.",
-      "Add multi-size favicons and replace global.organization.logoUrl placeholder ('ORGANIZATION_LOGO_URL_PLACEHOLDER') when your final logo files are ready."
+      "Replace global.event.contactEmail placeholder ('CONTACT_EMAIL_PLACEHOLDER') once you confirm the official public event email."
     ]
   },
   "global": {
@@ -17,9 +16,9 @@
     "ogLocale": "en_IN",
     "themeColor": "#0c0c0e",
     "defaultOgImage": "/og-base.webp",
-    "defaultOgImageAlt": "MORIARTY 2K27 — GCETTB Inter-College Software and Hardware Hackathon, Rs 1,00,000+ Prize Pool",
+    "defaultOgImageAlt": "MORIARTY 2K27 — GCETTB Inter-College Software and Hardware Hackathon, Free Entry, Rs 1,00,000+ Prize Pool",
     "inviteOgImage": "/og-invite.webp",
-    "inviteOgImageAlt": "You are invited to MORIARTY 2K27 — Inter-College Software and Hardware Hackathon at GCETTB Berhampore",
+    "inviteOgImageAlt": "You are invited to MORIARTY 2K27 — Free-Entry Inter-College Software and Hardware Hackathon at GCETTB Berhampore",
     "brandKeywords": [
       "Moriarty 2K27",
       "Moriarty Hackathon",
@@ -42,6 +41,7 @@
       "motto": "OBSERVE. DEDUCE. BUILD. PRESENT.",
       "edition": "GCETTB Centenary Celebration (1927–2027)",
       "attendanceMode": "Hybrid",
+      "isAccessibleForFree": true,
       "registrationOpens": "2026-12-16T19:00:00+05:30",
       "round1Opens": "2027-01-01T22:00:00+05:30",
       "registrationDeadline": "2027-02-13T23:59:00+05:30",
@@ -51,8 +51,8 @@
       "startDate": "2027-03-16T09:00:00+05:30",
       "endDate": "2027-03-17T18:00:00+05:30",
       "prizePoolText": "₹1,00,000+",
-      "softwareFeeInr": 49,
-      "hardwareFeeInr": 99,
+      "softwareFeeInr": 0,
+      "hardwareFeeInr": 0,
       "softwareTeamSize": "1–5 members (solo permitted)",
       "hardwareTeamSize": "1–4 members",
       "eligibility": "Open to B.Tech, Polytechnic, B.Sc, undergraduate college students, and Class 11–12 students across India.",
@@ -69,22 +69,19 @@
     "organization": {
       "name": "GDG on Campus GCETTB & IEEE GCETTB Student Branch",
       "alternateName": "MORIARTY 2K27 Organising Committee",
-      "logoUrl": "ORGANIZATION_LOGO_URL_PLACEHOLDER",
+      "logoUrl": "https://moriarty.gcettb.in/icon-512.png",
       "sameAs": [
         "https://www.instagram.com/gdg.gcett.b",
-        "https://www.linkedin.com/showcase/google-developer-groups/about/",
-        "https://x.com/googledevgroups",
         "https://discord.gg/bhV8jN3gFZ",
-        "https://whatsapp.com/channel/0029VbErWCnAojYpOfeSwA0k",
-        "https://www.youtube.com/gdgs"
+        "https://whatsapp.com/channel/0029VbErWCnAojYpOfeSwA0k"
       ]
     }
   },
   "inviteCard": {
     "ogTitle": "You're Invited to MORIARTY 2K27 — GCETTB Hackathon",
-    "ogDescription": "You've been invited to crack the case at MORIARTY 2K27. Software & Hardware tracks, ₹1,00,000+ prize pool, hybrid hackathon at GCETTB Berhampore.",
+    "ogDescription": "You've been invited to crack the case at MORIARTY 2K27. Free entry, Software & Hardware tracks, ₹1,00,000+ prize pool at GCETTB Berhampore.",
     "twitterTitle": "You're Invited to MORIARTY 2K27 — GCETTB Hackathon",
-    "twitterDescription": "Join MORIARTY 2K27 (Software & Hardware tracks) — ₹1,00,000+ prize pool. Open to B.Tech, Polytechnic, B.Sc & Class 11–12 students across India.",
+    "twitterDescription": "Join MORIARTY 2K27 for free (Software & Hardware tracks) — ₹1,00,000+ prize pool. Open to college & Class 11–12 students across India.",
     "ogImage": "/og-invite.webp"
   },
   "pages": {
@@ -97,12 +94,12 @@
       "primaryKeyword": "Moriarty 2K27 hackathon",
       "secondaryKeywords": [
         "GCETTB hackathon 2027",
-        "inter-college software and hardware hackathon",
+        "free inter-college software and hardware hackathon",
         "student hackathon India 2027",
         "West Bengal engineering hackathon"
       ],
       "longTailKeywords": [
-        "hybrid software and hardware hackathon in West Bengal",
+        "free hybrid software and hardware hackathon in West Bengal",
         "college hackathon for B.Tech Polytechnic B.Sc and Class 11-12 students",
         "24 hour offline hackathon at GCETTB Berhampore"
       ],
@@ -122,11 +119,11 @@
         "IEEE GCETTB"
       ],
       "titleTemplate": "MORIARTY 2K27 | GCETTB Software & Hardware Hackathon",
-      "metaDescription": "MORIARTY 2K27 is a hybrid Software & Hardware hackathon by GCETTB Berhampore with a ₹1,00,000+ prize pool for B.Tech, Polytechnic, B.Sc & Class 11–12 students.",
+      "metaDescription": "MORIARTY 2K27 is a free-entry hybrid Software & Hardware hackathon by GCETTB Berhampore with a ₹1,00,000+ prize pool for college & Class 11–12 students.",
       "ogTitle": "MORIARTY 2K27 — Inter-College Software & Hardware Hackathon",
-      "ogDescription": "Every problem leaves clues. Hybrid hackathon by GDG on Campus & IEEE GCETTB with ₹1,00,000+ prize pool. Finals on 16–17 Mar 2027 at GCETTB Berhampore.",
+      "ogDescription": "Every problem leaves clues. Free-entry hybrid hackathon by GDG on Campus & IEEE GCETTB with ₹1,00,000+ prize pool. Finals on 16–17 Mar 2027.",
       "twitterTitle": "MORIARTY 2K27 | GCETTB Software & Hardware Hackathon",
-      "twitterDescription": "Hybrid Software & Hardware hackathon with ₹1,00,000+ prize pool. Open to B.Tech, Polytechnic, B.Sc & Class 11–12 students across India.",
+      "twitterDescription": "Free-entry hybrid Software & Hardware hackathon with ₹1,00,000+ prize pool. Open to B.Tech, Polytechnic, B.Sc & Class 11–12 students across India.",
       "imageAltSuggestions": [
         "MORIARTY 2K27 official crime-dossier emblem for GCETTB Berhampore hackathon",
         "GCETTB Berhampore Centenary Software and Hardware Hackathon showcase"
@@ -141,17 +138,17 @@
       "changefreq": "weekly",
       "primaryKeyword": "Moriarty 2K27 registration",
       "secondaryKeywords": [
-        "register for GCETTB hackathon",
+        "free register for GCETTB hackathon",
         "student hackathon registration India 2027",
         "software and hardware hackathon signup"
       ],
       "longTailKeywords": [
-        "how to register for Moriarty 2K27 hackathon online",
-        "hackathon registration for Polytechnic and Class 11-12 students in India"
+        "how to register for Moriarty 2K27 hackathon online for free",
+        "free hackathon registration for Polytechnic and Class 11-12 students in India"
       ],
       "questionKeywords": [
         "How do I register for MORIARTY 2K27?",
-        "What is the registration fee for MORIARTY 2K27?",
+        "Is MORIARTY 2K27 hackathon free to enter?",
         "What is the last date to register for MORIARTY 2K27?"
       ],
       "locationKeywords": [
@@ -164,15 +161,15 @@
         "GCETTB"
       ],
       "titleTemplate": "Register for MORIARTY 2K27 | GCETTB Hackathon",
-      "metaDescription": "Register for MORIARTY 2K27 before 13 Feb 2027. Software (₹49/member, 1–5) & Hardware (₹99/member, 1–4) tracks for B.Tech, Polytechnic, B.Sc & Class 11–12.",
+      "metaDescription": "Register free for MORIARTY 2K27 before 13 Feb 2027. Free-entry Software (1–5) & Hardware (1–4) tracks for B.Tech, Polytechnic, B.Sc & Class 11–12.",
       "ogTitle": "Register for MORIARTY 2K27 — GCETTB Hackathon",
-      "ogDescription": "Sign up your team or go solo for MORIARTY 2K27 before 13 Feb 2027. Software & Hardware tracks with a ₹1,00,000+ prize pool.",
+      "ogDescription": "Free entry! Sign up your team or go solo for MORIARTY 2K27 before 13 Feb 2027. Software & Hardware tracks with a ₹1,00,000+ prize pool.",
       "twitterTitle": "Register for MORIARTY 2K27 | GCETTB Hackathon",
-      "twitterDescription": "Register before 13 Feb 2027 for MORIARTY 2K27 Software & Hardware tracks. Open to B.Tech, Polytechnic, B.Sc & Class 11–12 students.",
+      "twitterDescription": "Free entry! Register before 13 Feb 2027 for MORIARTY 2K27 Software & Hardware tracks. Open to B.Tech, Polytechnic, B.Sc & Class 11–12 students.",
       "imageAltSuggestions": [
         "MORIARTY 2K27 participant registration portal"
       ],
-      "notes": "Canonical stays /register even when ?ref=CODE is present; .htaccess serves register-invite.html for ?ref= URLs."
+      "notes": "Canonical stays /register/ even when ?ref=CODE is present; .htaccess serves register-invite.html for ?ref= URLs."
     },
     "faq": {
       "route": "/faq",
@@ -183,7 +180,7 @@
       "primaryKeyword": "Moriarty 2K27 FAQ",
       "secondaryKeywords": [
         "hackathon eligibility rules India",
-        "Moriarty hackathon team size and fees",
+        "Moriarty hackathon team size and free entry",
         "GCETTB hackathon PPT round rules"
       ],
       "longTailKeywords": [
@@ -193,7 +190,7 @@
       "questionKeywords": [
         "Who is eligible for MORIARTY 2K27?",
         "Can I participate solo in MORIARTY 2K27?",
-        "What are the Software and Hardware team sizes and registration fees?",
+        "What are the Software and Hardware team sizes and is entry free?",
         "When is the offline 24-hour hackathon finale at GCETTB Berhampore?",
         "What are the key deadlines for Round 1 PPT submission and Round 2 screening?"
       ],
@@ -207,12 +204,12 @@
         "GDG on Campus GCETTB",
         "IEEE GCETTB"
       ],
-      "titleTemplate": "MORIARTY 2K27 FAQ | Rules, Eligibility, Fees & Rounds",
-      "metaDescription": "Answers to MORIARTY 2K27 FAQs: eligibility for B.Tech, Polytechnic, B.Sc & Class 11–12 students, team sizes, ₹49/₹99 fees, PPT submission, and finale dates.",
-      "ogTitle": "MORIARTY 2K27 FAQ — Eligibility, Tracks, Fees & Timeline",
-      "ogDescription": "Everything you need to know about MORIARTY 2K27: eligibility, solo entry, Software & Hardware tracks, fees, and the 16–17 Mar 2027 finale.",
-      "twitterTitle": "MORIARTY 2K27 FAQ | Rules, Eligibility & Fees",
-      "twitterDescription": "Eligibility, team size, ₹49/₹99 fees, Round 1 PPT rules, and offline finale details for MORIARTY 2K27 at GCETTB Berhampore.",
+      "titleTemplate": "MORIARTY 2K27 FAQ | Rules, Eligibility & Free Entry",
+      "metaDescription": "Answers to MORIARTY 2K27 FAQs: free entry, eligibility for B.Tech, Polytechnic, B.Sc & Class 11–12 students, team sizes, PPT rules, and finale dates.",
+      "ogTitle": "MORIARTY 2K27 FAQ — Eligibility, Tracks, Free Entry & Timeline",
+      "ogDescription": "Everything you need to know about MORIARTY 2K27: free entry, eligibility, solo participation, Software & Hardware tracks, and the 16–17 Mar 2027 finale.",
+      "twitterTitle": "MORIARTY 2K27 FAQ | Rules, Eligibility & Free Entry",
+      "twitterDescription": "Free entry, eligibility, team size, Round 1 PPT rules, and offline finale details for MORIARTY 2K27 at GCETTB Berhampore.",
       "imageAltSuggestions": [
         "MORIARTY 2K27 frequently asked questions dossier"
       ],
@@ -391,7 +388,7 @@
         "MORIARTY 2K27"
       ],
       "titleTemplate": "Terms & Conditions | MORIARTY 2K27 Hackathon",
-      "metaDescription": "Official participant terms, fee policies, PPT submission rules, and judging guidelines for MORIARTY 2K27 at GCETTB Berhampore.",
+      "metaDescription": "Official participant terms, eligibility rules, PPT submission guidelines, and judging criteria for MORIARTY 2K27 at GCETTB Berhampore.",
       "ogTitle": "Terms & Conditions — MORIARTY 2K27",
       "ogDescription": "Official rules and participant agreement for MORIARTY 2K27.",
       "twitterTitle": "Terms & Conditions | MORIARTY 2K27",

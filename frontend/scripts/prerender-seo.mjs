@@ -5,8 +5,8 @@
  *   - public/robots.txt + dist/robots.txt
  *   - public/sitemap.xml + dist/sitemap.xml
  *   - public/site.webmanifest + dist/site.webmanifest
- *   - Static prerendered HTML for /, /register, /faq, /how-to-reach, /notices, /gallery
- *   - Static noindex,follow shells for /terms, /organisers/ieee, /organisers/gdg
+ *   - Static prerendered HTML for /, /register/, /faq/, /how-to-reach/, /notices/, /gallery/
+ *   - Static noindex,follow shells for /terms/, /organisers/ieee/, /organisers/gdg/
  *   - dist/register-invite.html (for .htaccess rewrite on /register?ref=CODE)
  *   - dist/404.html (noindex, nofollow)
  *
@@ -31,6 +31,9 @@ const { global: g, pages, inviteCard } = seo;
 const origin = g.canonicalOrigin;
 const ev = g.event;
 const org = g.organization;
+const isFreeEvent = Boolean(
+  ev.isAccessibleForFree ?? (Number(ev.softwareFeeInr) === 0 && Number(ev.hardwareFeeInr) === 0)
+);
 
 function esc(str = "") {
   return String(str)
@@ -38,6 +41,18 @@ function esc(str = "") {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function withTrailingSlash(route = "/") {
+  if (!route || route === "/") return "/";
+  return route.endsWith("/") ? route : `${route}/`;
+}
+
+function ogImageMime(url = "") {
+  if (/\.jpe?g(\?|$)/i.test(url)) return "image/jpeg";
+  if (/\.png(\?|$)/i.test(url)) return "image/png";
+  if (/\.webp(\?|$)/i.test(url)) return "image/webp";
+  return "";
 }
 
 // 2. Generate robots.txt, sitemap.xml, site.webmanifest (written to both public/ and dist/)
@@ -68,7 +83,7 @@ const sitemapEntries = Object.values(pages)
   .filter((p) => p.indexable && p.inSitemap && !p.route.includes(":"))
   .map(
     (p) => `  <url>
-    <loc>${origin}${p.route === "/" ? "/" : p.route}</loc>
+    <loc>${origin}${withTrailingSlash(p.route)}</loc>
     <lastmod>${today}</lastmod>
     <changefreq>${p.changefreq || "weekly"}</changefreq>
     <priority>${Number(p.sitemapPriority ?? 0.7).toFixed(1)}</priority>
@@ -94,9 +109,16 @@ const manifestJson = JSON.stringify(
     lang: g.language,
     icons: [
       {
-        src: "/favicon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
+        src: "/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any maskable",
       },
     ],
   },
@@ -118,7 +140,7 @@ function buildSchemas(route, page) {
     "@type": "Organization",
     name: org.name,
     alternateName: org.alternateName,
-    url: origin,
+    url: `${origin}/`,
     sameAs: org.sameAs,
   };
   if (org.logoUrl && !org.logoUrl.includes("PLACEHOLDER")) orgSchema.logo = org.logoUrl;
@@ -128,7 +150,7 @@ function buildSchemas(route, page) {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: g.siteName,
-    url: origin,
+    url: `${origin}/`,
     inLanguage: g.language,
   };
 
@@ -139,11 +161,12 @@ function buildSchemas(route, page) {
     description: pages.home.metaDescription,
     startDate: ev.startDate,
     endDate: ev.endDate,
+    isAccessibleForFree: isFreeEvent,
     eventAttendanceMode: "https://schema.org/MixedEventAttendanceMode",
     eventStatus: "https://schema.org/EventScheduled",
     image: [`${origin}${g.defaultOgImage}`],
     location: [
-      { "@type": "VirtualLocation", url: origin },
+      { "@type": "VirtualLocation", url: `${origin}/` },
       {
         "@type": "Place",
         name: ev.venue.name,
@@ -157,25 +180,29 @@ function buildSchemas(route, page) {
         },
       },
     ],
-    organizer: { "@type": "Organization", name: org.name, url: origin },
+    organizer: { "@type": "Organization", name: org.name, url: `${origin}/` },
     offers: [
       {
         "@type": "Offer",
-        name: "Software Track Registration (per member)",
+        name: isFreeEvent
+          ? "Software Track Registration (Free Entry)"
+          : "Software Track Registration (per member)",
         price: String(ev.softwareFeeInr),
         priceCurrency: "INR",
         availability: "https://schema.org/InStock",
-        url: `${origin}/register`,
+        url: `${origin}/register/`,
         validFrom: ev.registrationOpens,
         validThrough: ev.registrationDeadline,
       },
       {
         "@type": "Offer",
-        name: "Hardware Track Registration (per member)",
+        name: isFreeEvent
+          ? "Hardware Track Registration (Free Entry)"
+          : "Hardware Track Registration (per member)",
         price: String(ev.hardwareFeeInr),
         priceCurrency: "INR",
         availability: "https://schema.org/InStock",
-        url: `${origin}/register`,
+        url: `${origin}/register/`,
         validFrom: ev.registrationOpens,
         validThrough: ev.registrationDeadline,
       },
@@ -192,11 +219,15 @@ function buildSchemas(route, page) {
       "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: g.siteName, item: `${origin}/` },
-        { "@type": "ListItem", position: 2, name: page.ogTitle, item: `${origin}${route}` },
+        { "@type": "ListItem", position: 2, name: page.ogTitle, item: `${origin}${withTrailingSlash(route)}` },
       ],
     });
   }
   if (route === "/faq") {
+    const trackAnswer = isFreeEvent
+      ? `Entry is completely free for both tracks. Software track allows ${ev.softwareTeamSize} (with special recognition for the best solo participant), and Hardware track allows ${ev.hardwareTeamSize}.`
+      : `Software track allows ${ev.softwareTeamSize} at ₹${ev.softwareFeeInr} per member (with special recognition for the best solo participant). Hardware track allows ${ev.hardwareTeamSize} at ₹${ev.hardwareFeeInr} per member.`;
+
     list.push({
       "@context": "https://schema.org",
       "@type": "FAQPage",
@@ -208,10 +239,12 @@ function buildSchemas(route, page) {
         },
         {
           "@type": "Question",
-          name: "What are the Software and Hardware team sizes and registration fees?",
+          name: isFreeEvent
+            ? "What are the Software and Hardware team sizes and is entry free?"
+            : "What are the Software and Hardware team sizes and registration fees?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: `Software track allows ${ev.softwareTeamSize} at ₹${ev.softwareFeeInr} per member (with special recognition for the best solo participant). Hardware track allows ${ev.hardwareTeamSize} at ₹${ev.hardwareFeeInr} per member.`,
+            text: trackAnswer,
           },
         },
         {
@@ -230,6 +263,14 @@ function buildSchemas(route, page) {
             text: `The 24-hour offline hackathon and Hardware finale take place on 16–17 March 2027 at ${ev.venue.name}, ${ev.venue.streetAddress}, ${ev.venue.addressLocality}, ${ev.venue.addressRegion} ${ev.venue.postalCode}.`,
           },
         },
+        {
+          "@type": "Question",
+          name: "What are the registration and Round 1 PPT submission deadlines?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Registration opens on 16 Dec 2026 (7:00 PM IST), Round 1 PPT submission opens on 1 Jan 2027 (10:00 PM IST), and both registration and Round 1 submission close on 13 Feb 2027 (11:59 PM IST).",
+          },
+        },
       ],
     });
   }
@@ -238,9 +279,12 @@ function buildSchemas(route, page) {
 
 // 4. Semantic crawlable fallback HTML inside <div id="root"> (replaced cleanly by React on mount)
 function buildFallbackBody(route, title, description) {
-  const nav = `<nav aria-label="Primary"><a href="/">Home</a> | <a href="/register">Register</a> | <a href="/faq">FAQ</a> | <a href="/how-to-reach">How to Reach</a> | <a href="/notices">Notices</a> | <a href="/gallery">Gallery</a></nav>`;
+  const nav = `<nav aria-label="Primary"><a href="/">Home</a> | <a href="/register/">Register</a> | <a href="/faq/">FAQ</a> | <a href="/how-to-reach/">How to Reach</a> | <a href="/notices/">Notices</a> | <a href="/gallery/">Gallery</a></nav>`;
   if (route === "/") {
-    return `<main style="background:#0c0c0e;color:#ece3d6;font-family:system-ui,sans-serif;padding:2rem;max-width:960px;margin:0 auto">${nav}<h1>${esc(ev.officialName)}</h1><p>${esc(ev.tagline)} ${esc(ev.motto)}</p><p>${esc(description)}</p><ul><li><strong>Organisers:</strong> ${esc(org.name)} (${esc(ev.edition)})</li><li><strong>Format:</strong> ${esc(ev.attendanceMode)} — Online Round 1 PPT &amp; Round 2 Screening + Offline 24-Hour Finale on 16–17 March 2027</li><li><strong>Venue:</strong> ${esc(ev.venue.name)}, ${esc(ev.venue.streetAddress)}, ${esc(ev.venue.addressLocality)}, ${esc(ev.venue.addressRegion)} ${esc(ev.venue.postalCode)}</li><li><strong>Eligibility:</strong> ${esc(ev.eligibility)}</li><li><strong>Tracks &amp; Fees:</strong> Software (${esc(ev.softwareTeamSize)}, ₹${ev.softwareFeeInr}/member) &amp; Hardware (${esc(ev.hardwareTeamSize)}, ₹${ev.hardwareFeeInr}/member)</li><li><strong>Prize Pool:</strong> ${esc(ev.prizePoolText)}</li></ul></main>`;
+    const tracksLine = isFreeEvent
+      ? `<li><strong>Tracks &amp; Entry:</strong> Free Entry — Software (${esc(ev.softwareTeamSize)}) &amp; Hardware (${esc(ev.hardwareTeamSize)})</li>`
+      : `<li><strong>Tracks &amp; Fees:</strong> Software (${esc(ev.softwareTeamSize)}, ₹${ev.softwareFeeInr}/member) &amp; Hardware (${esc(ev.hardwareTeamSize)}, ₹${ev.hardwareFeeInr}/member)</li>`;
+    return `<main style="background:#0c0c0e;color:#ece3d6;font-family:system-ui,sans-serif;padding:2rem;max-width:960px;margin:0 auto">${nav}<h1>${esc(ev.officialName)}</h1><p>${esc(ev.tagline)} ${esc(ev.motto)}</p><p>${esc(description)}</p><ul><li><strong>Organisers:</strong> ${esc(org.name)} (${esc(ev.edition)})</li><li><strong>Format:</strong> ${esc(ev.attendanceMode)} — Online Round 1 PPT &amp; Round 2 Screening + Offline 24-Hour Finale on 16–17 March 2027</li><li><strong>Venue:</strong> ${esc(ev.venue.name)}, ${esc(ev.venue.streetAddress)}, ${esc(ev.venue.addressLocality)}, ${esc(ev.venue.addressRegion)} ${esc(ev.venue.postalCode)}</li><li><strong>Eligibility:</strong> ${esc(ev.eligibility)}</li>${tracksLine}<li><strong>Prize Pool:</strong> ${esc(ev.prizePoolText)}</li></ul></main>`;
   }
   return `<main style="background:#0c0c0e;color:#ece3d6;font-family:system-ui,sans-serif;padding:2rem;max-width:960px;margin:0 auto">${nav}<h1>${esc(title)}</h1><p>${esc(description)}</p><p>${esc(ev.officialName)} · ${esc(ev.venue.name)}, ${esc(ev.venue.addressLocality)}, ${esc(ev.venue.addressRegion)} · ${esc(ev.prizePoolText)} Prize Pool.</p></main>`;
 }
@@ -269,6 +313,7 @@ function renderPageHtml({
   keywords,
   schemas,
 }) {
+  const mime = ogImageMime(ogImage);
   const seoBlock = [
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(description)}" />`,
@@ -282,6 +327,7 @@ function renderPageHtml({
     `<meta property="og:description" content="${esc(ogDescription)}" />`,
     `<meta property="og:url" content="${esc(canonical)}" />`,
     `<meta property="og:image" content="${esc(ogImage)}" />`,
+    mime ? `<meta property="og:image:type" content="${esc(mime)}" />` : "",
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
     `<meta property="og:image:alt" content="${esc(ogImageAlt)}" />`,
@@ -318,7 +364,7 @@ const written = [];
 
 for (const page of Object.values(pages)) {
   if (page.route.includes(":")) continue;
-  const canonical = `${origin}${page.route === "/" ? "/" : page.route}`;
+  const canonical = `${origin}${withTrailingSlash(page.route)}`;
   const html = renderPageHtml({
     route: page.route,
     title: page.titleTemplate,
@@ -347,7 +393,7 @@ for (const ch of ["ieee", "gdg"]) {
     route,
     title: `${ch.toUpperCase()} Organisers | ${g.siteName}`,
     description: page.metaDescription,
-    canonical: `${origin}${route}`,
+    canonical: `${origin}${withTrailingSlash(route)}`,
     robots: page.indexable ? "index, follow" : page.robots || "noindex, follow",
     ogTitle: page.ogTitle,
     ogDescription: page.ogDescription,
@@ -371,7 +417,7 @@ writeOut(
     route: "/register",
     title: regPage.titleTemplate,
     description: regPage.metaDescription,
-    canonical: `${origin}/register`,
+    canonical: `${origin}/register/`,
     robots: "index, follow",
     ogTitle: inviteCard.ogTitle,
     ogDescription: inviteCard.ogDescription,

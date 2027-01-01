@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build-time SEO validator for frontend/seo/seo-keywords.json.
+ * Build-time SEO validator for frontend/seo/seo-keywords.json and public SEO assets.
  * Zero external dependencies — uses only Node.js built-ins.
  * Run via: npm run seo:check
  */
@@ -9,7 +9,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SEO_FILE = path.resolve(__dirname, "../seo/seo-keywords.json");
+const ROOT = path.resolve(__dirname, "..");
+const SEO_FILE = path.join(ROOT, "seo", "seo-keywords.json");
+const PUBLIC_DIR = path.join(ROOT, "public");
 
 const errors = [];
 const warnings = [];
@@ -58,13 +60,48 @@ if (data.global) {
       fail(`global.${arrField} must be a non-empty array.`);
     }
   }
+
   // Guard against accidental phone numbers in SEO config
   const rawJson = JSON.stringify(data);
   if (/\+91[\s-]?\d{5}[\s-]?\d{5}|\b[6-9]\d{9}\b/.test(rawJson)) {
     fail("Phone number detected in seo-keywords.json — remove phone numbers per privacy/SEO rule.");
   }
+
+  // Verify OG image assets exist and stay below WhatsApp's 300 KB preview limit
+  for (const [label, relPath] of [
+    ["global.defaultOgImage", data.global.defaultOgImage],
+    ["global.inviteOgImage", data.global.inviteOgImage],
+    ["inviteCard.ogImage", data.inviteCard?.ogImage],
+  ]) {
+    if (typeof relPath === "string" && relPath.startsWith("/")) {
+      const fullPath = path.join(PUBLIC_DIR, relPath.slice(1));
+      if (!fs.existsSync(fullPath)) {
+        fail(`${label} points to missing file: public/${relPath.slice(1)}`);
+      } else {
+        const sizeBytes = fs.statSync(fullPath).size;
+        if (sizeBytes > 300 * 1024) {
+          fail(`${label} (public/${relPath.slice(1)}) is ${(sizeBytes / 1024).toFixed(1)} KB (must be <= 300 KB for WhatsApp previews).`);
+        }
+      }
+    }
+  }
+
+  // Verify PWA & Apple touch icons exist
+  for (const iconFile of ["apple-touch-icon.png", "icon-192.png", "icon-512.png"]) {
+    if (!fs.existsSync(path.join(PUBLIC_DIR, iconFile))) {
+      fail(`Missing required icon asset: public/${iconFile}`);
+    }
+  }
+
+  // Guard against leftover paid-fee copy when event is free
+  const ev = data.global.event || {};
+  const isFree = Boolean(ev.isAccessibleForFree ?? (Number(ev.softwareFeeInr) === 0 && Number(ev.hardwareFeeInr) === 0));
+  if (isFree && /₹\s*(49|99)\b|\b(49|99)\s*\/\s*member/i.test(rawJson)) {
+    fail("Event is marked free, but leftover ₹49/₹99 fee text was found in seo-keywords.json.");
+  }
+
   // Surface placeholders as warnings (not hard build failures)
-  if (data.global.event?.contactEmail === "CONTACT_EMAIL_PLACEHOLDER") {
+  if (ev.contactEmail === "CONTACT_EMAIL_PLACEHOLDER") {
     warn("global.event.contactEmail is still a placeholder (omitted from JSON-LD until set).");
   }
   if (data.global.organization?.logoUrl === "ORGANIZATION_LOGO_URL_PLACEHOLDER") {
@@ -162,8 +199,6 @@ if (data.pages && typeof data.pages === "object") {
     }
 
     // Basic keyword stuffing check:
-    // - No more than 12 total keywords per array
-    // - Primary keyword shouldn't repeat > 2 times inside metaDescription
     for (const arrField of REQUIRED_ARRAY_FIELDS) {
       if (Array.isArray(page[arrField]) && page[arrField].length > 12) {
         fail(`pages.${pageKey}.${arrField} has ${page[arrField].length} entries (max 12 to prevent keyword stuffing).`);
