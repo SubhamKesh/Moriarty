@@ -130,8 +130,6 @@ export default function OnboardingWizard() {
     setErrors((prev) => (prev[field] ? { ...prev, [field]: "" } : prev));
   };
 
-  const hardwareFee = siteSettings?.hardwareFee ?? 99;
-  const softwareFee = siteSettings?.softwareFee ?? 49;
   const whatsappUrl =
     siteSettings?.whatsappChannelUrl ||
     siteSettings?.whatsapp_channel_url ||
@@ -344,8 +342,8 @@ export default function OnboardingWizard() {
                   </label>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {[
-                      { id: "HARDWARE", label: "Hardware Track", fee: hardwareFee },
-                      { id: "SOFTWARE", label: "Software Track", fee: softwareFee },
+                      { id: "HARDWARE", label: "Hardware Track" },
+                      { id: "SOFTWARE", label: "Software Track" },
                     ].map((t) => (
                       <button
                         key={t.id}
@@ -358,7 +356,6 @@ export default function OnboardingWizard() {
                         }`}
                       >
                         <p className="font-display text-base">{t.label}</p>
-                        <p className="mt-1 text-xs text-tape">Free for Rounds 1–2 · ₹{t.fee}/person if selected for Offline Finale</p>
                       </button>
                     ))}
                   </div>
