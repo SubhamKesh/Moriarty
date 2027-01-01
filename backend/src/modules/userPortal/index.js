@@ -90,9 +90,22 @@ async function handleUpdateProfile(req, res) {
     );
   }
 
+  const hasWhatsappField =
+    body.whatsappChannelJoined !== undefined || body.whatsappJoined !== undefined;
+  const nextWhatsappJoined = hasWhatsappField
+    ? Boolean(body.whatsappChannelJoined ?? body.whatsappJoined)
+    : null;
+
+  const hasSocialsUpdate =
+    (body.socials && typeof body.socials === 'object') ||
+    body.department !== undefined ||
+    body.yearOfStudy !== undefined ||
+    body.gdgChapterMember !== undefined ||
+    body.discordJoined !== undefined;
+
   await withTransaction(async (conn) => {
     const [rows] = await conn.execute(
-      'SELECT team_id, selected_track FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+      'SELECT team_id, selected_track, socials_json, whatsapp_channel_joined FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
       [req.user.id]
     );
     if (!rows.length) {
@@ -106,6 +119,51 @@ async function handleUpdateProfile(req, res) {
       );
     }
 
+    let nextSocialsJson = null;
+    if (hasSocialsUpdate) {
+      let existingSocials = {};
+      if (rows[0].socials_json) {
+        try {
+          existingSocials =
+            typeof rows[0].socials_json === 'string'
+              ? JSON.parse(rows[0].socials_json)
+              : rows[0].socials_json;
+          if (!existingSocials || typeof existingSocials !== 'object') existingSocials = {};
+        } catch {
+          existingSocials = {};
+        }
+      }
+
+      const merged = { ...existingSocials };
+      if (body.socials && typeof body.socials === 'object') {
+        for (const k of ['github', 'linkedin', 'instagram', 'twitter', 'portfolio']) {
+          if (body.socials[k] !== undefined) {
+            merged[k] = String(body.socials[k] || '').trim().slice(0, 255);
+          }
+        }
+      }
+      if (body.department !== undefined) {
+        merged.department = String(body.department || '').trim().slice(0, 120);
+      }
+      if (body.yearOfStudy !== undefined) {
+        merged.yearOfStudy = String(body.yearOfStudy || '').trim().slice(0, 40);
+      }
+      if (body.gdgChapterMember !== undefined) {
+        merged.gdgChapterMember = Boolean(body.gdgChapterMember);
+      }
+      if (body.discordJoined !== undefined) {
+        merged.discordJoined = Boolean(body.discordJoined);
+      }
+      nextSocialsJson = JSON.stringify(merged);
+    }
+
+    const finalWhatsapp =
+      nextWhatsappJoined !== null
+        ? nextWhatsappJoined
+          ? 1
+          : 0
+        : rows[0].whatsapp_channel_joined;
+
     await conn.execute(
       `UPDATE users
        SET full_name = ?,
@@ -113,7 +171,9 @@ async function handleUpdateProfile(req, res) {
            college_name = ?,
            selected_track = COALESCE(?, selected_track),
            profile_image_url = COALESCE(?, profile_image_url),
-           profile_image_asset_id = COALESCE(?, profile_image_asset_id)
+           profile_image_asset_id = COALESCE(?, profile_image_asset_id),
+           socials_json = COALESCE(?, socials_json),
+           whatsapp_channel_joined = ?
        WHERE id = ?`,
       [
         fullName,
@@ -122,6 +182,8 @@ async function handleUpdateProfile(req, res) {
         selectedTrack,
         profileImageUrl || null,
         profileImageAssetId || null,
+        nextSocialsJson,
+        finalWhatsapp,
         req.user.id,
       ]
     );
@@ -1514,6 +1576,63 @@ async function handleSubmitPpt(req, res) {
  */
 
 /**
+ * PUT /api/v1/user/team/name
+ * Allows the team leader to rename the team before the roster is locked.
+ */
+async function handleRenameTeam(req, res) {
+  const body = await readJsonBody(req);
+  const nextName = String(body.teamName || body.name || '').trim();
+
+  if (!nextName || nextName.length > 120) {
+    throw new AppError('INVALID_TEAM_NAME', 'Team name is required (max 120 characters).', 400);
+  }
+
+  await withTransaction(async (conn) => {
+    const [uRows] = await conn.execute(
+      'SELECT team_id FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+      [req.user.id]
+    );
+    const teamId = uRows[0]?.team_id;
+    if (!teamId) {
+      throw new AppError('TEAM_NOT_FOUND', 'You are not part of a team.', 404);
+    }
+
+    const [tRows] = await conn.execute(
+      'SELECT id, team_name, leader_user_id, is_roster_locked FROM teams WHERE id = ? LIMIT 1 FOR UPDATE',
+      [teamId]
+    );
+    if (!tRows.length) {
+      throw new AppError('TEAM_NOT_FOUND', 'Team not found.', 404);
+    }
+    const team = tRows[0];
+
+    if (Number(team.leader_user_id) !== Number(req.user.id)) {
+      throw new AppError('LEADER_ONLY', 'Only the team leader can rename the team.', 403);
+    }
+    if (team.is_roster_locked) {
+      throw new AppError(
+        'TEAM_LOCKED',
+        'Team name cannot be changed after the team roster is locked.',
+        409
+      );
+    }
+
+    const [dupRows] = await conn.execute(
+      'SELECT id FROM teams WHERE LOWER(team_name) = LOWER(?) AND id <> ? LIMIT 1',
+      [nextName, team.id]
+    );
+    if (dupRows.length) {
+      throw new AppError('TEAM_NAME_TAKEN', 'Another team already uses that name.', 409);
+    }
+
+    await conn.execute('UPDATE teams SET team_name = ? WHERE id = ?', [nextName, team.id]);
+  });
+
+  const payload = await buildUserPortalPayload(req.user.id);
+  sendOk(res, payload);
+}
+
+/**
  * GET /api/v1/user/referrals
  */
 async function handleGetUserReferrals(req, res) {
@@ -1548,6 +1667,8 @@ export function registerUserPortalModule(router) {
   router.post('/api/v1/teams/members/:memberId/remove', ...userMutateGuards, handleRemoveTeamMember);
   router.post('/api/v1/user/team/lock', ...userMutateGuards, handleLockTeam);
   router.post('/api/v1/teams/lock', ...userMutateGuards, handleLockTeam);
+  router.put('/api/v1/user/team/name', ...userMutateGuards, handleRenameTeam);
+  router.patch('/api/v1/user/team/name', ...userMutateGuards, handleRenameTeam);
 
   // Signed Cloudinary uploads (profile_image, payment_proof, ppt_submission)
   router.post('/api/v1/user/uploads/sign', ...userMutateGuards, uploadSignLimiter, handleSignUserUpload);

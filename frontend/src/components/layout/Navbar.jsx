@@ -14,6 +14,7 @@ import {
   Phone,
   Camera,
   Loader2,
+  Pencil,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useBootstrap } from "@/context/BootstrapContext";
@@ -70,6 +71,36 @@ export default function Navbar() {
   const [photoError, setPhotoError] = useState("");
   const profileRef = useRef(null);
   const photoInputRef = useRef(null);
+  const modalPhotoInputRef = useRef(null);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingModalPhoto, setUploadingModalPhoto] = useState(false);
+  const [profileTeamMeta, setProfileTeamMeta] = useState({
+    hasTeam: false,
+    isLeader: false,
+    isRosterLocked: false,
+    originalTeamName: "",
+  });
+  const [profileForm, setProfileForm] = useState({
+    fullName: "",
+    phone: "",
+    college: "",
+    department: "",
+    yearOfStudy: "",
+    track: "SOFTWARE",
+    teamName: "",
+    profilePhotoUrl: "",
+    profileImageAssetId: null,
+    github: "",
+    linkedin: "",
+    portfolio: "",
+    instagram: "",
+    twitter: "",
+    gdgChapterMember: false,
+    whatsappJoined: false,
+    discordJoined: false,
+  });
 
   const { user, isAuthenticated, logout, getDashboardRoute, setUser, refreshAuth } = useAuth();
   const { siteSettings } = useBootstrap();
@@ -141,6 +172,150 @@ export default function Navbar() {
     if (uploadingPhoto) return;
     setPhotoError("");
     photoInputRef.current?.click();
+  };
+
+  const openEditProfileModal = async () => {
+    setProfileOpen(false);
+    setEditModalOpen(true);
+    setLoadingProfile(true);
+
+    const hydrate = (u, t) => {
+      const socials = u?.socials && typeof u.socials === "object" ? u.socials : {};
+      const hasTeam = Boolean(t || u?.teamId);
+      const isLeader = Boolean(t ? t.isLeader : u?.isLeader);
+      const isRosterLocked = Boolean(t?.isRosterLocked || t?.is_roster_locked);
+      const currentTeamName = t?.name || t?.teamName || u?.teamName || "";
+      setProfileTeamMeta({
+        hasTeam,
+        isLeader,
+        isRosterLocked,
+        originalTeamName: currentTeamName,
+      });
+      setProfileForm({
+        fullName: u?.fullName || "",
+        phone: u?.phone || "",
+        college: u?.collegeName || u?.college || "",
+        department: socials.department || u?.department || "",
+        yearOfStudy: socials.yearOfStudy || u?.yearOfStudy || "",
+        track: u?.selectedTrack || u?.track || t?.track || "SOFTWARE",
+        teamName: currentTeamName,
+        profilePhotoUrl: u?.profilePhotoUrl || u?.profileImageUrl || "",
+        profileImageAssetId: u?.profileImageAssetId || null,
+        github: socials.github || "",
+        linkedin: socials.linkedin || "",
+        portfolio: socials.portfolio || "",
+        instagram: socials.instagram || "",
+        twitter: socials.twitter || "",
+        gdgChapterMember: Boolean(socials.gdgChapterMember ?? u?.gdgChapterMember),
+        whatsappJoined: Boolean(u?.whatsappChannelJoined ?? u?.whatsappJoined),
+        discordJoined: Boolean(socials.discordJoined ?? u?.discordJoined),
+      });
+    };
+
+    hydrate(user, null);
+
+    try {
+      const res = await api.get("/user/me");
+      if (res?.user) {
+        hydrate(res.user, res.team || null);
+      }
+    } catch {
+      // Keep hydrated auth context values if /user/me fails
+    } finally {
+      setLoadingProfile(false);
+    }
+  };
+
+  const handleModalPhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast?.error?.("Please select an image file (JPG, PNG, or WebP).");
+      return;
+    }
+    setUploadingModalPhoto(true);
+    try {
+      const uploaded = await uploadImageWebP(file, {
+        scope: "auth",
+        purpose: "profile_image",
+      });
+      setProfileForm((p) => ({
+        ...p,
+        profilePhotoUrl: uploaded.url,
+        profileImageAssetId: uploaded.assetId || null,
+      }));
+      toast?.success?.("Photo uploaded. Click Save Changes to apply.");
+    } catch (err) {
+      toast?.error?.(err?.message || "Could not upload profile photo.");
+    } finally {
+      setUploadingModalPhoto(false);
+    }
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    if (savingProfile || uploadingModalPhoto) return;
+    const fullName = profileForm.fullName.trim();
+    const college = profileForm.college.trim();
+    if (!fullName) {
+      toast?.error?.("Full name is required.");
+      return;
+    }
+    if (!college) {
+      toast?.error?.("College / Institution name is required.");
+      return;
+    }
+
+    const canRename =
+      profileTeamMeta.hasTeam && profileTeamMeta.isLeader && !profileTeamMeta.isRosterLocked;
+    const nextTeamName = profileForm.teamName.trim();
+    if (canRename && !nextTeamName) {
+      toast?.error?.("Team name cannot be empty.");
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const payload = {
+        fullName,
+        phone: profileForm.phone.trim(),
+        collegeName: college,
+        department: profileForm.department.trim(),
+        yearOfStudy: profileForm.yearOfStudy.trim(),
+        gdgChapterMember: Boolean(profileForm.gdgChapterMember),
+        whatsappJoined: Boolean(profileForm.whatsappJoined),
+        discordJoined: Boolean(profileForm.discordJoined),
+        socials: {
+          github: profileForm.github.trim(),
+          linkedin: profileForm.linkedin.trim(),
+          portfolio: profileForm.portfolio.trim(),
+          instagram: profileForm.instagram.trim(),
+          twitter: profileForm.twitter.trim(),
+        },
+      };
+      if (!profileTeamMeta.hasTeam && profileForm.track) {
+        payload.selectedTrack = profileForm.track;
+      }
+      if (profileForm.profilePhotoUrl) {
+        payload.profileImageUrl = profileForm.profilePhotoUrl;
+        payload.profileImageAssetId = profileForm.profileImageAssetId || null;
+      }
+
+      await api.put("/user/profile", payload);
+
+      if (canRename && nextTeamName !== profileTeamMeta.originalTeamName) {
+        await api.put("/user/team/name", { teamName: nextTeamName });
+      }
+
+      await refreshAuth?.();
+      toast?.success?.("Profile updated successfully.");
+      setEditModalOpen(false);
+    } catch (err) {
+      toast?.error?.(err?.message || "Could not update profile.");
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   const handlePhotoChange = async (e) => {
@@ -413,8 +588,18 @@ export default function Navbar() {
                         </div>
                       )}
 
-                      {/* Logout Action */}
-                      <div className="border-t border-chalk/10 bg-ink/50 p-3">
+                      {/* Profile Actions */}
+                      <div className="space-y-2 border-t border-chalk/10 bg-ink/50 p-3">
+                        {user?.role === "USER" && (
+                          <button
+                            type="button"
+                            onClick={openEditProfileModal}
+                            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-tape/50 bg-tape/15 px-3 py-2 font-display text-xs uppercase tracking-wider text-tape transition hover:border-tape hover:bg-tape/25"
+                          >
+                            <Pencil className="size-3.5" aria-hidden="true" />
+                            Edit Profile
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={requestLogout}
@@ -501,6 +686,280 @@ export default function Navbar() {
             </button>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={editModalOpen}
+        onClose={() => !savingProfile && setEditModalOpen(false)}
+        title="Edit Your Profile"
+        maxWidth="max-w-2xl"
+      >
+        <form onSubmit={handleSaveProfile} className="max-h-[78vh] space-y-4 overflow-y-auto pr-1 text-sm">
+          {loadingProfile && (
+            <p className="text-xs text-muted">Loading latest profile details...</p>
+          )}
+
+          {/* Profile Photo */}
+          <div className="flex flex-wrap items-center gap-4 rounded-sm border border-chalk/15 bg-ink/60 p-3.5">
+            {profileForm.profilePhotoUrl ? (
+              <img
+                src={profileForm.profilePhotoUrl}
+                alt={profileForm.fullName || "Profile photo"}
+                className="size-16 shrink-0 rounded-full object-cover ring-2 ring-tape/40"
+              />
+            ) : (
+              <div className="flex size-16 shrink-0 items-center justify-center rounded-full bg-board font-display text-lg text-tape ring-2 ring-chalk/20">
+                {getInitials(profileForm.fullName, user?.email)}
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-xs uppercase tracking-wider text-chalk">Profile Photo</p>
+              <p className="mt-0.5 text-xs text-muted">
+                JPG, PNG, or WebP. Automatically optimized before saving.
+              </p>
+              <input
+                ref={modalPhotoInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleModalPhotoUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={uploadingModalPhoto}
+                onClick={() => modalPhotoInputRef.current?.click()}
+                className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-chalk/25 bg-board px-3 py-1.5 font-display text-[11px] uppercase tracking-wider text-chalk transition hover:border-tape hover:text-tape disabled:opacity-50"
+              >
+                <Camera className="size-3.5" />
+                {uploadingModalPhoto
+                  ? "Uploading..."
+                  : profileForm.profilePhotoUrl
+                    ? "Change Photo"
+                    : "Upload Photo"}
+              </button>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block font-display text-[11px] uppercase tracking-wider text-muted">
+                Full Name *
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={120}
+                value={profileForm.fullName}
+                onChange={(e) => setProfileForm((p) => ({ ...p, fullName: e.target.value }))}
+                className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk focus:border-tape focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-display text-[11px] uppercase tracking-wider text-muted">
+                Phone Number
+              </label>
+              <input
+                type="tel"
+                maxLength={20}
+                placeholder="e.g. +91 9876543210"
+                value={profileForm.phone}
+                onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))}
+                className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk focus:border-tape focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block font-display text-[11px] uppercase tracking-wider text-muted">
+              College / Institution *
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={200}
+              value={profileForm.college}
+              onChange={(e) => setProfileForm((p) => ({ ...p, college: e.target.value }))}
+              className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk focus:border-tape focus:outline-none"
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block font-display text-[11px] uppercase tracking-wider text-muted">
+                Department / Branch
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                placeholder="e.g. CSE, ECE, IT"
+                value={profileForm.department}
+                onChange={(e) => setProfileForm((p) => ({ ...p, department: e.target.value }))}
+                className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk focus:border-tape focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-display text-[11px] uppercase tracking-wider text-muted">
+                Year of Study
+              </label>
+              <select
+                value={profileForm.yearOfStudy}
+                onChange={(e) => setProfileForm((p) => ({ ...p, yearOfStudy: e.target.value }))}
+                className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk focus:border-tape focus:outline-none"
+              >
+                <option value="">Select year</option>
+                <option value="1st Year">1st Year</option>
+                <option value="2nd Year">2nd Year</option>
+                <option value="3rd Year">3rd Year</option>
+                <option value="4th Year">4th Year</option>
+                <option value="PG / Other">PG / Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block font-display text-[11px] uppercase tracking-wider text-muted">
+                Track {profileTeamMeta.hasTeam ? "(Locked)" : ""}
+              </label>
+              <select
+                disabled={profileTeamMeta.hasTeam}
+                value={profileForm.track}
+                onChange={(e) => setProfileForm((p) => ({ ...p, track: e.target.value }))}
+                className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk focus:border-tape focus:outline-none disabled:opacity-55"
+              >
+                <option value="SOFTWARE">SOFTWARE</option>
+                <option value="HARDWARE">HARDWARE</option>
+              </select>
+            </div>
+          </div>
+
+          {profileTeamMeta.hasTeam && (
+            <div>
+              <label className="mb-1 block font-display text-[11px] uppercase tracking-wider text-muted">
+                Team Name{" "}
+                {profileTeamMeta.isRosterLocked
+                  ? "(Locked)"
+                  : !profileTeamMeta.isLeader
+                    ? "(Leader Only)"
+                    : ""}
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                disabled={!profileTeamMeta.isLeader || profileTeamMeta.isRosterLocked}
+                value={profileForm.teamName}
+                onChange={(e) => setProfileForm((p) => ({ ...p, teamName: e.target.value }))}
+                className="w-full rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk focus:border-tape focus:outline-none disabled:opacity-55"
+              />
+            </div>
+          )}
+
+          <div className="space-y-3 rounded-sm border border-chalk/15 bg-ink/50 p-3.5">
+            <p className="font-display text-xs uppercase tracking-wider text-tape">
+              Social &amp; Portfolio Links (Optional)
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs text-muted">GitHub</label>
+                <input
+                  type="url"
+                  placeholder="https://github.com/username"
+                  value={profileForm.github}
+                  onChange={(e) => setProfileForm((p) => ({ ...p, github: e.target.value }))}
+                  className="w-full rounded-sm border border-chalk/20 bg-board px-3 py-1.5 text-xs text-chalk focus:border-tape focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-muted">LinkedIn</label>
+                <input
+                  type="url"
+                  placeholder="https://linkedin.com/in/username"
+                  value={profileForm.linkedin}
+                  onChange={(e) => setProfileForm((p) => ({ ...p, linkedin: e.target.value }))}
+                  className="w-full rounded-sm border border-chalk/20 bg-board px-3 py-1.5 text-xs text-chalk focus:border-tape focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-muted">Portfolio / Website</label>
+                <input
+                  type="url"
+                  placeholder="https://yoursite.dev"
+                  value={profileForm.portfolio}
+                  onChange={(e) => setProfileForm((p) => ({ ...p, portfolio: e.target.value }))}
+                  className="w-full rounded-sm border border-chalk/20 bg-board px-3 py-1.5 text-xs text-chalk focus:border-tape focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-muted">Instagram</label>
+                <input
+                  type="url"
+                  placeholder="https://instagram.com/username"
+                  value={profileForm.instagram}
+                  onChange={(e) => setProfileForm((p) => ({ ...p, instagram: e.target.value }))}
+                  className="w-full rounded-sm border border-chalk/20 bg-board px-3 py-1.5 text-xs text-chalk focus:border-tape focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs text-muted">X (Twitter)</label>
+                <input
+                  type="url"
+                  placeholder="https://x.com/username"
+                  value={profileForm.twitter}
+                  onChange={(e) => setProfileForm((p) => ({ ...p, twitter: e.target.value }))}
+                  className="w-full rounded-sm border border-chalk/20 bg-board px-3 py-1.5 text-xs text-chalk focus:border-tape focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2 rounded-sm border border-chalk/15 bg-ink/50 p-3.5 text-xs text-chalk/90">
+            <p className="font-display text-xs uppercase tracking-wider text-tape">
+              Community &amp; Chapter Status
+            </p>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={profileForm.gdgChapterMember}
+                onChange={(e) => setProfileForm((p) => ({ ...p, gdgChapterMember: e.target.checked }))}
+                className="accent-tape"
+              />
+              <span>I am a GDG on Campus chapter member</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={profileForm.whatsappJoined}
+                onChange={(e) => setProfileForm((p) => ({ ...p, whatsappJoined: e.target.checked }))}
+                className="accent-tape"
+              />
+              <span>Joined the official WhatsApp community</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={profileForm.discordJoined}
+                onChange={(e) => setProfileForm((p) => ({ ...p, discordJoined: e.target.checked }))}
+                className="accent-tape"
+              />
+              <span>Joined the official Discord server</span>
+            </label>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              disabled={savingProfile}
+              onClick={() => setEditModalOpen(false)}
+              className={buttonClasses("ghost", "text-xs")}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingProfile || uploadingModalPhoto}
+              className={buttonClasses("primary", "text-xs disabled:opacity-60")}
+            >
+              {savingProfile ? "Saving..." : "Save Profile Changes"}
+            </button>
+          </div>
+        </form>
       </Modal>
     </>
   );
