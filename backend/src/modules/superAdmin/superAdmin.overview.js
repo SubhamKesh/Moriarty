@@ -272,7 +272,7 @@ export async function handleGetSuperAdminOverview(req, res) {
       unpaidTeams += 1;
     }
 
-    if (pay !== 'APPROVED') {
+    if (pay !== 'APPROVED' && t.stage_status === 'OFFLINE_ROUND_SELECTED') {
       const memberColleges = teamMemberColleges.get(Number(t.id)) || [];
       if (memberColleges.length > 0 && memberColleges.every((c) => isGcettbCollege(c))) {
         gcettbFreeQueue += 1;

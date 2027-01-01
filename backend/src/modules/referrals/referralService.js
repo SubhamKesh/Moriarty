@@ -20,7 +20,7 @@ export const DEFAULT_GUIDE_QUESTIONS = [
     id: 'q3',
     question: 'What Happens When You Refer Friends?',
     answer:
-      'Friends who sign up through your referral URL appear immediately under Invited Friends with their live registration stage. Once their payment is verified, the referral counts as successful.',
+      'Friends who sign up through your referral URL appear immediately under Invited Friends with their live registration stage. Eligible referrals are credited after verification.',
   },
 ];
 
@@ -49,7 +49,7 @@ export const DEFAULT_REFERRAL_SETTINGS = {
   top2RewardText: 'Exclusive Moriarty Merch Pack & Runner-Up Certificate',
   top3RewardText: "Collector's Goodie Box & Merit Certificate",
   basicRulesText:
-    'Self-referrals, same-team referrals, and duplicate accounts are disqualified. Only registrations with verified payment count toward the Benefit Bar. Ties in Benefit Points are broken by total successful referrals.',
+    'Only genuine, eligible referrals count toward Benefit Points. Organisers review all entries before final rewards.',
 };
 
 function normalizeGuideQuestions(raw, legacyRow = null) {
@@ -488,10 +488,17 @@ export async function reconcileReferralsForTeamPayment(conn, { teamId, decision 
   const currentUtr = String(currentTeam.utr_number || '').trim().toUpperCase();
 
   for (const m of members) {
-    // Respect prior explicit admin disqualification
+    // Respect prior permanent disqualifications (never overwrite back to CREDITED)
+    const PERMANENT_DQ_REASONS = new Set([
+      'ADMIN_DISQUALIFIED',
+      'EMAIL_ALIAS_DUPLICATE',
+      'GCETTB_FEE_WAIVED',
+      'REFERRER_BANNED',
+      'SAME_TEAM',
+    ]);
     if (
       m.referral_status === 'DISQUALIFIED' &&
-      m.disqualification_reason === 'ADMIN_DISQUALIFIED'
+      PERMANENT_DQ_REASONS.has(m.disqualification_reason)
     ) {
       continue;
     }
@@ -527,42 +534,32 @@ export async function reconcileReferralsForTeamPayment(conn, { teamId, decision 
       continue;
     }
 
-    // Rule: Duplicate phone number check against referrer or other credited referrals
+    // Rule: Flag duplicate phone numbers for admin review instead of auto-disqualifying
+    // (protects genuine siblings or friends sharing a parent's phone while keeping abuse visible)
+    let fraudFlag = null;
     const normPhone = normalizePhone(m.phone);
     const normRefPhone = normalizePhone(m.referrer_phone);
     if (settings.blockDuplicatePhone && normPhone.length === 10) {
       if (normPhone === normRefPhone) {
-        await conn.execute(
-          `UPDATE referrals
-           SET status = 'DISQUALIFIED', disqualification_reason = 'DUPLICATE_PHONE', fraud_flag = 'DUPLICATE_PHONE'
-           WHERE id = ?`,
-          [m.referral_id]
+        fraudFlag = 'DUPLICATE_PHONE';
+      } else {
+        const [phoneDupes] = await conn.execute(
+          `SELECT r2.id
+           FROM referrals r2
+           JOIN users u2 ON u2.id = r2.referred_user_id
+           WHERE r2.status = 'CREDITED'
+             AND r2.referred_user_id <> ?
+             AND RIGHT(REGEXP_REPLACE(COALESCE(u2.phone, ''), '[^0-9]', ''), 10) = ?
+           LIMIT 1`,
+          [m.user_id, normPhone]
         );
-        continue;
-      }
-      const [phoneDupes] = await conn.execute(
-        `SELECT r2.id
-         FROM referrals r2
-         JOIN users u2 ON u2.id = r2.referred_user_id
-         WHERE r2.status = 'CREDITED'
-           AND r2.referred_user_id <> ?
-           AND RIGHT(REGEXP_REPLACE(COALESCE(u2.phone, ''), '[^0-9]', ''), 10) = ?
-         LIMIT 1`,
-        [m.user_id, normPhone]
-      );
-      if (phoneDupes.length > 0) {
-        await conn.execute(
-          `UPDATE referrals
-           SET status = 'DISQUALIFIED', disqualification_reason = 'DUPLICATE_PHONE', fraud_flag = 'DUPLICATE_PHONE'
-           WHERE id = ?`,
-          [m.referral_id]
-        );
-        continue;
+        if (phoneDupes.length > 0) {
+          fraudFlag = 'DUPLICATE_PHONE';
+        }
       }
     }
 
     // Rule: Flag if paid by same bank account holder or same UTR as referrer's own team
-    let fraudFlag = null;
     if (settings.flagSamePayer && m.referrer_team_id && Number(m.referrer_team_id) !== Number(teamId)) {
       const [refTeams] = await conn.execute(
         'SELECT utr_number, payer_account_holder_name FROM teams WHERE id = ? LIMIT 1',
@@ -592,6 +589,45 @@ export async function reconcileReferralsForTeamPayment(conn, { teamId, decision 
       [fraudFlag, teamId, m.referral_id]
     );
   }
+}
+
+/**
+ * Immediately flag/disqualify same-team referrals when a participant joins a team.
+ */
+export async function reconcileSameTeamReferralsForMember(conn, { userId, teamId }) {
+  if (!userId || !teamId) return;
+  const settings = await getReferralSettings(conn);
+  if (!settings.blockSameTeam) return;
+
+  // Case 1: The joining user was referred by someone already in this team
+  await conn.execute(
+    `UPDATE referrals r
+     JOIN users refu ON refu.id = r.referrer_user_id
+     SET r.status = 'DISQUALIFIED',
+         r.disqualification_reason = 'SAME_TEAM',
+         r.fraud_flag = 'SAME_TEAM',
+         r.credited_team_id = NULL,
+         r.credited_at = NULL
+     WHERE r.referred_user_id = ?
+       AND refu.team_id = ?
+       AND r.status <> 'DISQUALIFIED'`,
+    [userId, teamId]
+  );
+
+  // Case 2: The joining user had referred someone already in this team
+  await conn.execute(
+    `UPDATE referrals r
+     JOIN users u ON u.id = r.referred_user_id
+     SET r.status = 'DISQUALIFIED',
+         r.disqualification_reason = 'SAME_TEAM',
+         r.fraud_flag = 'SAME_TEAM',
+         r.credited_team_id = NULL,
+         r.credited_at = NULL
+     WHERE r.referrer_user_id = ?
+       AND u.team_id = ?
+       AND r.status <> 'DISQUALIFIED'`,
+    [userId, teamId]
+  );
 }
 
 function deriveParticipantState(row) {
@@ -660,7 +696,7 @@ export async function buildUserReferralDashboard(userId) {
 
   // Build leaderboard maintained by Benefit Points (with tie-breaker on successful referrals)
   const requirePaidClause = settings.requireReferrerPaid
-    ? "AND (rt.is_roster_locked = 1 OR rt.payment_status = 'APPROVED')"
+    ? "AND (EXISTS (SELECT 1 FROM ppt_submissions ps WHERE ps.team_id = rt.id) OR rt.payment_status = 'APPROVED')"
     : '';
 
   const lbRows = await query(

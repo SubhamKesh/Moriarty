@@ -57,6 +57,7 @@ function mapUserRow(u, gcettbTeamSet = new Set()) {
     isGcettbStudent: isGcettbCollege(u.college_name),
     isGcettbTeamEligible: Boolean(
       u.team_id &&
+        u.stage_status === 'OFFLINE_ROUND_SELECTED' &&
         u.payment_status !== 'APPROVED' &&
         gcettbTeamSet.has(Number(u.team_id))
     ),
@@ -393,6 +394,14 @@ export async function handleApproveGcettbUser(req, res) {
         paymentStatus: 'APPROVED',
         stageStatus: team.stage_status,
       };
+    }
+
+    if (team.stage_status !== 'OFFLINE_ROUND_SELECTED') {
+      throw new AppError(
+        'OFFLINE_ROUND_REQUIRED',
+        'GCETTB fee waiver only applies after the team is selected for the Offline Round.',
+        409
+      );
     }
 
     const [members] = await conn.execute(

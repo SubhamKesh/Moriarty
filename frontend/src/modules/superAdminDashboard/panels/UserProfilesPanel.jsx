@@ -253,7 +253,7 @@ export default function UserProfilesPanel() {
     try {
       const res = await api.post(`/superadmin/users/${approveTarget.id}/gcettb-approve`);
       toast.success(
-        `Approved ${res?.teamName || approveTarget.teamName || approveTarget.fullName} (GCETTB payment bypassed — PPT upload unlocked).`
+        `Approved ${res?.teamName || approveTarget.teamName || approveTarget.fullName} (GCETTB Offline Round fee waived).`
       );
       setApproveTarget(null);
       await load();
@@ -413,8 +413,8 @@ export default function UserProfilesPanel() {
             </p>
             <p className="leading-relaxed text-paper/85">
               The blue <strong className="text-sky-200">Approve</strong> button automatically appears beside students and teams where{" "}
-              <strong>every member is from GCETTB</strong> (Government College of Engineering and Textile Technology, Berhampore) and payment is not yet approved. Clicking it directly approves them for{" "}
-              <strong>free participation</strong> (?0 waiver), locks their roster, bypasses the payment wall, and unlocks PPT upload immediately (excluded from Referral Benefit Points).
+              <strong>every member is from GCETTB</strong> (Government College of Engineering and Textile Technology, Berhampore) have reached the Offline Round, and payment is not yet approved. Clicking it directly approves them for{" "}
+              <strong>free participation</strong> (?0 waiver), locks their roster, and bypasses the Offline Round payment wall (excluded from Referral Benefit Points).
             </p>
           </div>
           <button
@@ -612,7 +612,7 @@ export default function UserProfilesPanel() {
                               {u.isGcettbTeamEligible && (
                                 <button
                                   type="button"
-                                  title="Approve GCETTB team to bypass payment wall & unlock PPT upload"
+                                  title="Approve GCETTB team to waive Offline Round fee"
                                   onClick={() => setApproveTarget(u)}
                                   className="inline-flex cursor-pointer items-center gap-1 rounded-sm border border-sky-400/75 bg-sky-600/25 px-2.5 py-1 font-display text-[11px] font-medium text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/35"
                                 >

@@ -1,6 +1,7 @@
 import {
   buildUserReferralDashboard,
   reconcileReferralsForTeamLock,
+  reconcileSameTeamReferralsForMember,
 } from '../referrals/referralService.js';
 import { isValidCloudinaryUrl, signCloudinaryUpload } from '../../core/cloudinarySign.js';
 import { query, withTransaction } from '../../core/db.js';
@@ -404,6 +405,11 @@ async function handleJoinTeam(req, res) {
       [team.id, team.track, req.user.id]
     );
 
+    await reconcileSameTeamReferralsForMember(conn, {
+      userId: req.user.id,
+      teamId: team.id,
+    });
+
     return {
       id: team.id,
       code: team.team_code,
@@ -692,8 +698,6 @@ async function handleLockTeam(req, res) {
         [nextStage, team.id]
       );
     }
-
-    await reconcileReferralsForTeamLock(conn, { teamId: team.id, locked: true });
 
     return {
       teamId: team.id,
