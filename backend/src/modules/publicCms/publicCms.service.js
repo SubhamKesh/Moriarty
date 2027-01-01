@@ -479,6 +479,19 @@ async function sendInquiryToDiscordWebhook({ inquiryId, senderName, senderEmail,
   const safeMessage = String(message || '—').trim().slice(0, 3500);
   const frontendBase = String(process.env.FRONTEND_URL || 'https://moriarty.gcettb.in').replace(/\/+$/, '');
   const adminLink = `${frontendBase}/superadmin/dashboard?tab=inquiries`;
+  const safeName = String(senderName || 'there').trim();
+  const safeEmail = String(senderEmail || '').trim();
+  const gmailParams = new URLSearchParams({
+    view: 'cm',
+    fs: '1',
+    to: safeEmail,
+    su: `Re: [Moriarty 2K27 #${inquiryId}] ${safeSubject}`.slice(0, 180),
+    body: `Hi ${safeName},\n\nThanks for reaching out to Moriarty 2K27.\n\n`,
+  });
+  const gmailReplyLink = safeEmail ? `https://mail.google.com/mail/?${gmailParams.toString()}` : null;
+  const actionsValue = gmailReplyLink
+    ? `[Reply in Gmail](${gmailReplyLink})  •  [Open Admin Inquiries](${adminLink})`
+    : `[Open Admin Inquiries](${adminLink})`;
 
   const payload = {
     username: 'Moriarty Inquiries',
@@ -493,7 +506,7 @@ async function sendInquiryToDiscordWebhook({ inquiryId, senderName, senderEmail,
           { name: 'From', value: String(senderName || '—').slice(0, 256), inline: true },
           { name: 'Email', value: String(senderEmail || '—').slice(0, 256), inline: true },
           { name: 'Status', value: 'NEW', inline: true },
-          { name: 'Admin Panel', value: `[Open Contact Inquiries](${adminLink})`, inline: false },
+          { name: 'Quick Actions', value: actionsValue.slice(0, 1024), inline: false },
         ],
         timestamp: new Date().toISOString(),
         footer: { text: 'Moriarty 2K27 • Website Inquiry' },
