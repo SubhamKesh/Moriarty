@@ -78,6 +78,11 @@ import {
   handleToggleReferrerBan,
   handleUpdateReferralSettings,
 } from './superAdmin.referrals.js';
+import {
+  handleGetContactDirectory,
+  handleGetContactLogs,
+  handleSendContactEmail,
+} from './superAdmin.contact.js';
 
 const sa = requireRole('SUPER_ADMIN');
 
@@ -164,4 +169,9 @@ export function registerSuperAdminModule(router) {
   router.put('/api/v1/superadmin/referrals/settings', requireAuth, requireCsrf, sa, handleUpdateReferralSettings);
   router.post('/api/v1/superadmin/referrals/:id/status', requireAuth, requireCsrf, sa, handleModerateReferral);
   router.post('/api/v1/superadmin/referrals/users/:userId/ban', requireAuth, requireCsrf, sa, handleToggleReferrerBan);
+
+  // 8. Super Admin Contact Panel (Direct & Bulk SMTP)
+  router.get('/api/v1/superadmin/contact/directory', requireAuth, sa, handleGetContactDirectory);
+  router.get('/api/v1/superadmin/contact/logs', requireAuth, sa, handleGetContactLogs);
+  router.post('/api/v1/superadmin/contact/send', requireAuth, requireCsrf, sa, handleSendContactEmail);
 }

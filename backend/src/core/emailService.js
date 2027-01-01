@@ -79,9 +79,25 @@ function wrapEmailHtml(title, bodyHtml) {
  * @param {{ to: string, subject: string, text: string, html?: string }} options
  * @returns {Promise<{ sent: boolean, skipped?: boolean, messageId?: string, error?: string }>}
  */
-export async function sendMail({ to, subject, text, html }) {
+export function getSmtpConfigSummary() {
+  return {
+    configured: Boolean((process.env.SMTP_HOST || '').trim()),
+    from: (process.env.EMAIL_FROM || 'Moriarty Hackathon <noreply@example.com>').trim(),
+    defaultReplyTo: (process.env.EMAIL_REPLY_TO || 'support@example.com').trim(),
+  };
+}
+
+export function buildBrandedEmailHtml(title, messageText) {
+  return wrapEmailHtml(title, `<p style="margin:0;">${formatMultilineHtml(messageText)}</p>`);
+}
+
+export async function sendMail({ to, subject, text, html, replyTo: replyToOverride }) {
   const from = (process.env.EMAIL_FROM || 'Moriarty Hackathon <noreply@example.com>').trim();
-  const replyTo = (process.env.EMAIL_REPLY_TO || 'support@example.com').trim();
+  const replyTo = (
+    (typeof replyToOverride === 'string' && replyToOverride.trim()) ||
+    process.env.EMAIL_REPLY_TO ||
+    'support@example.com'
+  ).trim();
   const transporter = getTransporter();
 
   if (!transporter) {

@@ -27,6 +27,7 @@ import {
   Share2,
   Code2,
   ArrowUpDown,
+  Mail,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useBootstrap } from "@/context/BootstrapContext";
@@ -45,6 +46,7 @@ import SwagsPanel from "./panels/SwagsPanel";
 import CollaboratorsPanel from "./panels/CollaboratorsPanel";
 import LandingSectionOrderPanel from "./panels/LandingSectionOrderPanel";
 import ReferralDashboardPanel from "./panels/ReferralDashboardPanel";
+import ContactPanel from "./panels/ContactPanel";
 
 const SUPER_PANEL_MAP = {
   general_dashboard: GeneralDashboardPanel,
@@ -53,6 +55,7 @@ const SUPER_PANEL_MAP = {
   staff_management: StaffManagementPanel,
   payment_settings: PaymentSettingsPanel,
   user_profiles: UserProfilesPanel,
+  contact_panel: ContactPanel,
   referral_dashboard: ReferralDashboardPanel,
   judge_control: JudgeControlPanel,
   landing_order: LandingSectionOrderPanel,
@@ -66,6 +69,7 @@ const SECTION_ICONS = {
   staff_management: Users,
   payment_settings: CreditCard,
   user_profiles: UserCheck,
+  contact_panel: Mail,
   referral_dashboard: Gift,
   judge_control: Gavel,
   swags: Gift,
