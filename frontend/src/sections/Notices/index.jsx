@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Megaphone, FileText, Trophy } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  ExternalLink,
+  Megaphone,
+  FileText,
+  Trophy,
+} from "lucide-react";
 import Container from "@/components/ui/Container";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { NOTICE_TYPES } from "@/lib/constants";
 import { RichContent } from "@/lib/textFormat";
+
+const COLLAPSED_MAX_HEIGHT = 160;
 
 const TYPE_META = {
   GENERAL: { label: "General", icon: Megaphone, badge: "bg-chalk/10 text-chalk" },
@@ -18,6 +29,134 @@ function formatNoticeTypeLabel(key) {
     .replace(/_/g, " ")
     .toLowerCase()
     .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function NoticeCard({ notice: n, themes, standalone = false }) {
+  const [expanded, setExpanded] = useState(false);
+  const [isOverflowing, setIsOverflowing] = useState(false);
+  const bodyRef = useRef(null);
+
+  const typeKey = String(n.type || n.noticeType || "GENERAL").toUpperCase();
+  const meta = TYPE_META[typeKey] || TYPE_META.GENERAL;
+  const Icon = meta.icon;
+  const badgeLabel = formatNoticeTypeLabel(typeKey);
+  const link = n.externalUrl || n.external_url || n.externalDocUrl || n.link || "";
+  const bodyContent = n.summary || n.body || n.bodyText || n.description || "";
+  const themeLabel =
+    n.themeName ||
+    n.theme_name ||
+    themes?.find((t) => String(t.id) === String(n.themeId || n.theme_id))?.title;
+
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el || !bodyContent) {
+      setIsOverflowing(false);
+      return;
+    }
+
+    const measure = () => {
+      setIsOverflowing(el.scrollHeight > COLLAPSED_MAX_HEIGHT + 12);
+    };
+
+    measure();
+    let ro;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(measure);
+      ro.observe(el);
+    }
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      if (ro) ro.disconnect();
+    };
+  }, [bodyContent]);
+
+  return (
+    <article
+      className={`flex min-w-0 flex-col justify-between rounded-sm border border-[#c8b183]/20 bg-ink/80 p-5 transition hover:border-[#c8b183]/50 sm:p-6 ${
+        standalone
+          ? ""
+          : "w-[85vw] max-w-[340px] shrink-0 snap-start sm:w-[360px] sm:max-w-none md:w-[400px] lg:w-[420px]"
+      }`}
+    >
+      <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-0.5 font-display text-[11px] uppercase tracking-wider ${meta.badge}`}
+          >
+            <Icon className="size-3" aria-hidden="true" />
+            {badgeLabel}
+          </span>
+          {n.publishedAt && (
+            <span className="ml-auto shrink-0 text-xs text-muted">{n.publishedAt}</span>
+          )}
+        </div>
+        {themeLabel && (
+          <div className="mt-2">
+            <span className="inline-block max-w-full truncate rounded-sm border border-tape/30 px-2 py-0.5 text-xs text-tape">
+              {themeLabel}
+            </span>
+          </div>
+        )}
+        <h3 className="mt-3 font-display text-xl text-chalk">{n.title}</h3>
+        {bodyContent && (
+          <div className="mt-2">
+            <div
+              ref={bodyRef}
+              className={`relative transition-[max-height] duration-300 ${
+                !expanded && isOverflowing ? "max-h-[160px] overflow-hidden" : ""
+              }`}
+            >
+              <RichContent
+                text={bodyContent}
+                className="text-sm leading-relaxed text-muted"
+              />
+              {!expanded && isOverflowing && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-ink via-ink/85 to-transparent"
+                />
+              )}
+            </div>
+            {isOverflowing && (
+              <button
+                type="button"
+                onClick={() => setExpanded((prev) => !prev)}
+                aria-expanded={expanded}
+                className="mt-2 inline-flex items-center gap-1 font-display text-xs uppercase tracking-wider text-tape transition hover:text-chalk"
+              >
+                {expanded ? (
+                  <>
+                    Show less
+                    <ChevronUp className="size-3.5" aria-hidden="true" />
+                  </>
+                ) : (
+                  <>
+                    Read more
+                    <ChevronDown className="size-3.5" aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {link && (
+        <div className="mt-5 border-t border-chalk/10 pt-3">
+          <a
+            href={link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 font-display text-xs text-tape hover:text-chalk"
+          >
+            Open Document / Sheet
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+          </a>
+        </div>
+      )}
+    </article>
+  );
 }
 
 export default function NoticesSection({ standalone = false }) {
@@ -111,68 +250,6 @@ export default function NoticesSection({ standalone = false }) {
     [scrollByCard]
   );
 
-  const renderCard = (n) => {
-    const typeKey = (n.type || "GENERAL").toUpperCase();
-    const meta = TYPE_META[typeKey] || TYPE_META.GENERAL;
-    const Icon = meta.icon;
-    const link = n.externalUrl || n.external_url || n.link || "";
-    const themeLabel =
-      n.themeName ||
-      n.theme_name ||
-      themes?.find((t) => String(t.id) === String(n.themeId || n.theme_id))?.title;
-
-    return (
-      <article
-        key={n.id}
-        className={`flex min-w-0 flex-col justify-between rounded-sm border border-[#c8b183]/20 bg-ink/80 p-5 transition hover:border-[#c8b183]/50 sm:p-6 ${
-          standalone ? "" : "w-[85vw] max-w-[340px] shrink-0 snap-start sm:w-[360px] sm:max-w-none md:w-[400px] lg:w-[420px]"
-        }`}
-      >
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-0.5 font-display text-[11px] uppercase tracking-wider ${meta.badge}`}
-            >
-              <Icon className="size-3" aria-hidden="true" />
-              {meta.label}
-            </span>
-            {n.publishedAt && (
-              <span className="ml-auto shrink-0 text-xs text-muted">{n.publishedAt}</span>
-            )}
-          </div>
-          {themeLabel && (
-            <div className="mt-2">
-              <span className="inline-block max-w-full truncate rounded-sm border border-tape/30 px-2 py-0.5 text-xs text-tape">
-                {themeLabel}
-              </span>
-            </div>
-          )}
-          <h3 className="mt-3 font-display text-xl text-chalk">{n.title}</h3>
-          {(n.summary || n.body || n.description) && (
-            <RichContent
-              text={n.summary || n.body || n.description}
-              className="mt-2 text-sm leading-relaxed text-muted"
-            />
-          )}
-        </div>
-
-        {link && (
-          <div className="mt-5 border-t border-chalk/10 pt-3">
-            <a
-              href={link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 font-display text-xs text-tape hover:text-chalk"
-            >
-              Open Document / Sheet
-              <ExternalLink className="size-3.5" aria-hidden="true" />
-            </a>
-          </div>
-        )}
-      </article>
-    );
-  };
-
   return (
     <section
       id="notices"
@@ -249,7 +326,11 @@ export default function NoticesSection({ standalone = false }) {
             No notices match the selected filter yet.
           </div>
         ) : standalone ? (
-          <div className="grid gap-5 md:grid-cols-2">{filtered.map(renderCard)}</div>
+          <div className="grid items-start gap-5 md:grid-cols-2">
+            {filtered.map((n) => (
+              <NoticeCard key={n.id} notice={n} themes={themes} standalone />
+            ))}
+          </div>
         ) : (
           <div className="relative">
             {scrollState.canLeft && (
@@ -271,9 +352,11 @@ export default function NoticesSection({ standalone = false }) {
               role="region"
               aria-label="Notices horizontal list"
               onKeyDown={handleTrackKeyDown}
-              className="notices-scroll flex items-stretch gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4 focus:outline-none focus-visible:ring-1 focus-visible:ring-tape/60"
+              className="notices-scroll flex items-start gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4 focus:outline-none focus-visible:ring-1 focus-visible:ring-tape/60"
             >
-              {filtered.map(renderCard)}
+              {filtered.map((n) => (
+                <NoticeCard key={n.id} notice={n} themes={themes} />
+              ))}
             </div>
 
             {scrollState.isOverflowing && (

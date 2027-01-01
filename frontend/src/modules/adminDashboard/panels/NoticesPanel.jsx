@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Trash } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pencil, Trash, X } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import RichContentEditor from "@/components/ui/RichContentEditor";
 import { stripHtmlToText } from "@/lib/richContent";
+import { NoticeCard } from "@/sections/Notices";
 
 const BUILTIN_NOTICE_TYPES = [
   { key: "GENERAL", label: "General Notice" },
@@ -65,6 +66,9 @@ export default function NoticesPanel() {
   const { themes, refresh } = useBootstrap();
   const [items, setItems] = useState([]);
   const [form, setForm] = useState(EMPTY);
+  const [editingId, setEditingId] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const formRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -106,7 +110,48 @@ export default function NoticesPanel() {
     return pool.filter((s) => s.toLowerCase().includes(q) && s.toLowerCase() !== q).slice(0, 8);
   }, [form.customType, items]);
 
-  const handleAdd = async (e) => {
+  const editingNotice = useMemo(
+    () => items.find((n) => n.id === editingId) || null,
+    [items, editingId]
+  );
+
+  const previewNotice = useMemo(
+    () => ({
+      id: editingId ?? "preview",
+      type: resolvedNoticeType || "GENERAL",
+      noticeType: resolvedNoticeType || "GENERAL",
+      themeId: form.themeId ? Number(form.themeId) : null,
+      title: form.title.trim() || "Notice Title Preview",
+      bodyText:
+        form.bodyText ||
+        "Start typing your announcement above to preview how the notice card will look on the landing page—including automatic Read more collapsing for longer notices.",
+      externalDocUrl: form.externalDocUrl.trim() || "",
+      publishedAt: editingNotice?.publishedAt || "Live Preview",
+    }),
+    [editingId, editingNotice, form.bodyText, form.externalDocUrl, form.themeId, form.title, resolvedNoticeType]
+  );
+
+  const handleEdit = (n) => {
+    const rawType = normalizeTypeKey(n.noticeType || n.type) || "GENERAL";
+    const isKnownOption = noticeTypeOptions.some((opt) => opt.key === rawType);
+    setEditingId(n.id);
+    setForm({
+      noticeType: isKnownOption ? rawType : CUSTOM_SENTINEL,
+      customType: isKnownOption ? "" : formatTypeLabel(rawType),
+      title: n.title || "",
+      bodyText: n.bodyText ?? n.summary ?? "",
+      themeId: n.themeId ? String(n.themeId) : "",
+      externalDocUrl: n.externalDocUrl ?? n.externalUrl ?? "",
+    });
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setForm(EMPTY);
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!resolvedNoticeType) {
       return toast.error("Please enter a custom notice type name.");
@@ -114,25 +159,40 @@ export default function NoticesPanel() {
     if (!stripHtmlToText(form.bodyText)) {
       return toast.error("Please enter notice content.");
     }
+    const payload = {
+      noticeType: resolvedNoticeType,
+      title: form.title.trim(),
+      bodyText: form.bodyText.trim(),
+      themeId: form.themeId ? Number(form.themeId) : null,
+      externalDocUrl: form.externalDocUrl.trim() || null,
+    };
+
+    setSaving(true);
     try {
-      await api.post("/admin/notices", {
-        noticeType: resolvedNoticeType,
-        title: form.title.trim(),
-        bodyText: form.bodyText.trim(),
-        themeId: form.themeId ? Number(form.themeId) : null,
-        externalDocUrl: form.externalDocUrl.trim() || null,
-      });
-      toast.success("Notice published.");
+      if (editingId) {
+        await api.put(`/admin/notices/${editingId}`, payload);
+        toast.success("Notice updated.");
+      } else {
+        await api.post("/admin/notices", payload);
+        toast.success("Notice published.");
+      }
+      setEditingId(null);
       setForm(EMPTY);
       await Promise.all([load(), refresh?.()]);
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDelete = async (id) => {
     try {
       await api.delete(`/admin/notices/${id}`);
+      if (editingId === id) {
+        setEditingId(null);
+        setForm(EMPTY);
+      }
       toast.success("Notice deleted.");
       await Promise.all([load(), refresh?.()]);
     } catch (err) {
@@ -143,7 +203,29 @@ export default function NoticesPanel() {
   return (
     <div className="space-y-6">
       <h2 className="font-display text-2xl text-chalk">Notices &amp; Problem Statements</h2>
-      <form onSubmit={handleAdd} className="grid gap-3 rounded-sm border border-chalk/15 bg-ink p-5 sm:grid-cols-2">
+      <form
+        ref={formRef}
+        onSubmit={handleSubmit}
+        className={`grid gap-3 rounded-sm border bg-ink p-5 sm:grid-cols-2 ${
+          editingId ? "border-tape/60" : "border-chalk/15"
+        }`}
+      >
+        {editingId && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-tape/30 bg-tape/10 px-3 py-2 text-xs text-tape sm:col-span-2">
+            <span>
+              Editing existing notice: <strong className="text-chalk">{editingNotice?.title || `#${editingId}`}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={handleCancelEdit}
+              className="inline-flex items-center gap-1 rounded-sm border border-tape/40 px-2 py-0.5 text-[11px] text-tape transition hover:border-chalk hover:text-chalk"
+            >
+              <X className="size-3" aria-hidden="true" />
+              Cancel Edit
+            </button>
+          </div>
+        )}
+
         <div className="space-y-2">
           <select
             value={form.noticeType}
@@ -223,19 +305,54 @@ export default function NoticesPanel() {
             onChange={(val) => setForm((prev) => ({ ...prev, bodyText: val }))}
             placeholder="Write a formatted notice or switch to Raw HTML..."
             minHeight={150}
-            defaultPreview
-            splitPreview
-            previewTitle="Live Notice Preview"
+            defaultPreview={false}
+            splitPreview={false}
           />
         </div>
-        <button type="submit" className={buttonClasses("primary", "text-xs sm:col-span-2")}>
-          Publish Notice
-        </button>
+
+        {/* Live Notice Card Preview (exact landing page / notices card with Read more collapse) */}
+        <div className="space-y-2 rounded-sm border border-chalk/10 bg-board/70 p-4 sm:col-span-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-display text-[11px] uppercase tracking-wider text-tape">
+              Live Notice Card Preview
+            </span>
+            <span className="text-[11px] text-muted">
+              Matches landing page &amp; /notices/ (auto-collapses long notices)
+            </span>
+          </div>
+          <div className="max-w-[420px]">
+            <NoticeCard notice={previewNotice} themes={themes} standalone />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+          <button
+            type="submit"
+            disabled={saving}
+            className={buttonClasses("primary", "flex-1 text-xs")}
+          >
+            {saving ? "Saving..." : editingId ? "Save Changes" : "Publish Notice"}
+          </button>
+          {editingId && (
+            <button
+              type="button"
+              onClick={handleCancelEdit}
+              className={buttonClasses("ghost", "text-xs")}
+            >
+              Cancel
+            </button>
+          )}
+        </div>
       </form>
 
       <div className="space-y-2.5">
         {items.map((n) => (
-          <div key={n.id} className="flex items-center justify-between gap-4 rounded-sm border border-chalk/15 bg-ink p-4">
+          <div
+            key={n.id}
+            className={`flex items-center justify-between gap-4 rounded-sm border bg-ink p-4 transition ${
+              editingId === n.id ? "border-tape/60" : "border-chalk/15"
+            }`}
+          >
             <div className="min-w-0">
               <span className="font-display text-[10px] uppercase text-tape">
                 {formatTypeLabel(n.noticeType || n.type)}
@@ -247,9 +364,26 @@ export default function NoticesPanel() {
                 </p>
               )}
             </div>
-            <button type="button" onClick={() => handleDelete(n.id)} className="shrink-0 text-evidence-glow">
-              <Trash className="size-4" />
-            </button>
+            <div className="flex shrink-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => handleEdit(n)}
+                aria-label={`Edit notice ${n.title}`}
+                title="Edit notice"
+                className="text-tape transition hover:text-chalk"
+              >
+                <Pencil className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(n.id)}
+                aria-label={`Delete notice ${n.title}`}
+                title="Delete notice"
+                className="text-evidence-glow transition hover:text-chalk"
+              >
+                <Trash className="size-4" />
+              </button>
+            </div>
           </div>
         ))}
       </div>
