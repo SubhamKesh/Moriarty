@@ -216,10 +216,22 @@ export async function handleGetSuperAdminOverview(req, res) {
       const gcettb = isGcettbCollege(rawCollege);
       const normKey = gcettb
         ? '__gcettb__'
-        : rawCollege.toLowerCase().replace(/\s+/g, ' ');
+        : rawCollege
+            .toLowerCase()
+            .replace(/\([^)]*\)/g, ' ')
+            .replace(/\b(govt\.?|government)\b/g, 'government')
+            .replace(/\b(engg\.?|engineering)\b/g, 'engineering')
+            .replace(/\b(inst\.?|institute)\b/g, 'institute')
+            .replace(/\b(tech\.?|technology)\b/g, 'technology')
+            .replace(/,.*$/, '')
+            .replace(/[^a-z0-9]/g, '');
       const existing = collegeMap.get(normKey);
       if (existing) {
         existing.count += 1;
+        // Prefer the fuller formatted display name (e.g. with acronym/city)
+        if (!gcettb && rawCollege.length > existing.name.length) {
+          existing.name = rawCollege;
+        }
       } else {
         collegeMap.set(normKey, {
           name: gcettb ? 'GCETTB, Berhampore' : rawCollege,
