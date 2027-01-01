@@ -269,11 +269,9 @@ export default function App() {
                   <Route
                     path="/login"
                     element={
-                      <MaintenanceGate>
-                        <RedirectIfAuthenticated>
-                          <LoginPage />
-                        </RedirectIfAuthenticated>
-                      </MaintenanceGate>
+                      <RedirectIfAuthenticated>
+                        <LoginPage />
+                      </RedirectIfAuthenticated>
                     }
                   />
                   <Route
