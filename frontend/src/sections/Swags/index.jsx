@@ -1,9 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Gift } from "lucide-react";
 import Container from "@/components/ui/Container";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { useBootstrap } from "@/context/BootstrapContext";
 import "./swags.css";
+
+const AUTO_SCROLL_MS = 2500;
 
 export default function Swags() {
   const { swags = [] } = useBootstrap();
@@ -11,6 +13,10 @@ export default function Swags() {
 
   const [step, setStep] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [tabVisible, setTabVisible] = useState(() =>
+    typeof document === "undefined" ? true : !document.hidden
+  );
   const touchStartRef = useRef({ x: null, y: null });
   const mouseStartXRef = useRef(null);
   const wheelLockRef = useRef(0);
@@ -18,9 +24,33 @@ export default function Swags() {
   const count = items.length;
   const at = (i) => items[((i % count) + count) % count];
 
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onVisibility = () => setTabVisible(!document.hidden);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  useEffect(() => {
+    if (count < 2 || paused || dragging || !tabVisible) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setStep((s) => s + 1);
+    }, AUTO_SCROLL_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [count, paused, dragging, tabVisible, step]);
+
   // 1. Mobile Touch Swipe
   const handleTouchStart = (e) => {
     if (count < 2 || !e.touches.length) return;
+    setPaused(true);
     touchStartRef.current = {
       x: e.touches[0].clientX,
       y: e.touches[0].clientY,
@@ -38,6 +68,7 @@ export default function Swags() {
   };
 
   const handleTouchEnd = (e) => {
+    setPaused(false);
     if (touchStartRef.current.x === null || count < 2 || !e.changedTouches.length) return;
     const diffX = e.changedTouches[0].clientX - touchStartRef.current.x;
     const diffY = e.changedTouches[0].clientY - touchStartRef.current.y;
@@ -47,6 +78,11 @@ export default function Swags() {
     }
 
     touchStartRef.current = { x: null, y: null };
+  };
+
+  const handleTouchCancel = () => {
+    touchStartRef.current = { x: null, y: null };
+    setPaused(false);
   };
 
   // 2. Desktop Mouse Drag
@@ -68,9 +104,14 @@ export default function Swags() {
     setDragging(false);
   };
 
+  const handleMouseEnter = () => {
+    setPaused(true);
+  };
+
   const handleMouseLeave = () => {
     mouseStartXRef.current = null;
     setDragging(false);
+    setPaused(false);
   };
 
   // 3. Trackpad Horizontal Scroll
@@ -119,13 +160,17 @@ export default function Swags() {
               <div
                 className={`swag-stage ${dragging ? "is-dragging" : ""}`}
                 tabIndex={0}
-                aria-label="Swags carousel. Swipe left or right to browse."
+                aria-label="Swags carousel. Auto-advances; swipe left or right to browse."
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
+                onTouchCancel={handleTouchCancel}
+                onMouseEnter={handleMouseEnter}
                 onMouseDown={handleMouseDown}
                 onMouseUp={handleMouseUp}
                 onMouseLeave={handleMouseLeave}
+                onFocus={() => setPaused(true)}
+                onBlur={() => setPaused(false)}
                 onWheel={handleWheel}
                 onKeyDown={(e) => {
                   if (e.key === "ArrowRight") setStep((s) => s + 1);
