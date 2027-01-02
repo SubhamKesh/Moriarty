@@ -1,4 +1,4 @@
-import { query } from '../../core/db.js';
+import { query, withTransaction } from '../../core/db.js';
 import {
   buildBrandedEmailHtml,
   getSmtpConfigSummary,
@@ -426,21 +426,27 @@ export async function handleSendContactEmail(req, res) {
     team: r.teamName,
   }));
 
-  await logAdminAudit(req, {
-    sectionKey: 'contact_panel',
-    action: 'CONTACT_EMAIL_SEND',
-    entityId: `${mode}:${recipients.length}`,
-    afterSnapshot: {
-      mode,
-      subject: subjectRaw.slice(0, 200),
-      replyTo: replyToRaw || getSmtpConfigSummary().defaultReplyTo,
-      totalRecipients: recipients.length,
-      sentCount,
-      failedCount,
-      skippedCount,
-      sampleRecipients,
-    },
-  });
+  try {
+    await withTransaction(async (conn) => {
+      await logAdminAudit(conn, req, {
+        sectionKey: 'contact_panel',
+        action: 'CONTACT_EMAIL_SEND',
+        entityId: `${mode}:${recipients.length}`,
+        afterSnapshot: {
+          mode,
+          subject: subjectRaw.slice(0, 200),
+          replyTo: replyToRaw || getSmtpConfigSummary().defaultReplyTo,
+          totalRecipients: recipients.length,
+          sentCount,
+          failedCount,
+          skippedCount,
+          sampleRecipients,
+        },
+      });
+    });
+  } catch (auditErr) {
+    console.error('[contact_panel] Failed to record audit log:', auditErr?.message || auditErr);
+  }
 
   sendOk(res, {
     mode,
