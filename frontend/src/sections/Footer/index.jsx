@@ -95,7 +95,7 @@ export default function Footer() {
 
             <div className="mt-6">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#e5a83b]">
-                FOLLOW GDG GCETTB
+                FOLLOW GDG ON CAMPUS GCETTB
               </p>
               <ul className="mt-3 flex flex-wrap items-center gap-3">
                 {GCETTB_SOCIALS.map((s) => (
