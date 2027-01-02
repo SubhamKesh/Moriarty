@@ -93,6 +93,31 @@ function formatStageLabel(stage) {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function renderPreviewWithLinks(text) {
+  const str = String(text || "");
+  const parts = str.split(/(https?:\/\/[^\s<>()]+)/gi);
+  return parts.map((part, idx) => {
+    if (/^https?:\/\//i.test(part)) {
+      const cleanUrl = part.replace(/[.,!?;:]+$/, "");
+      const trailing = part.slice(cleanUrl.length);
+      return (
+        <span key={idx}>
+          <a
+            href={cleanUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="break-all text-[#d9c46a] underline hover:text-[#f4e4a0]"
+          >
+            {cleanUrl}
+          </a>
+          {trailing}
+        </span>
+      );
+    }
+    return part;
+  });
+}
+
 function applyPreviewVars(template, sample) {
   const r = sample || {
     fullName: "Participant",
@@ -1183,7 +1208,7 @@ export default function ContactPanel() {
                   </p>
                   <h3 className="mt-2 text-base font-bold text-[#f4f1ea]">{previewSubject}</h3>
                   <div className="mt-3 whitespace-pre-line text-xs leading-relaxed text-[#e9dfc4]">
-                    {previewBody}
+                    {renderPreviewWithLinks(previewBody)}
                   </div>
                   <p className="mt-5 border-t border-[#2e261f] pt-3 text-[11px] text-[#9a948a]">
                     Need help? Reply directly to this email to reach our support team.

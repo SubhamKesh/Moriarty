@@ -48,8 +48,27 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function linkifyAndEscape(text) {
+  const str = String(text ?? '');
+  const urlRe = /https?:\/\/[^\s<>()]+/gi;
+  let out = '';
+  let lastIdx = 0;
+  let match;
+  while ((match = urlRe.exec(str)) !== null) {
+    out += escapeHtml(str.slice(lastIdx, match.index));
+    const raw = match[0];
+    const cleanUrl = raw.replace(/[.,!?;:]+$/, '');
+    const trailing = raw.slice(cleanUrl.length);
+    const safeUrl = escapeHtml(cleanUrl);
+    out += `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="color:#d9c46a;text-decoration:underline;word-break:break-all;">${safeUrl}</a>${escapeHtml(trailing)}`;
+    lastIdx = match.index + raw.length;
+  }
+  out += escapeHtml(str.slice(lastIdx));
+  return out;
+}
+
 function formatMultilineHtml(text) {
-  return escapeHtml(text).replace(/\r?\n/g, '<br />');
+  return linkifyAndEscape(text).replace(/\r?\n/g, '<br />');
 }
 
 function wrapEmailHtml(title, bodyHtml) {
