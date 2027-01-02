@@ -9,7 +9,7 @@ import { validateOptionalSocial, validateRequired } from "@/lib/validation";
 import { useBootstrap } from "@/context/BootstrapContext";
 import { useToast } from "@/components/ui/Toast";
 import { buttonClasses } from "@/components/ui/buttonStyles";
-import SponsorCard from "@/sections/Sponsors/SponsorCard";
+import { CommunityPartnerCard, MetallicPlateCard, getTierStyle } from "@/sections/Sponsors";
 
 const SPONSOR_TYPE_SUGGESTIONS = [
   "Title Sponsor",
@@ -163,6 +163,13 @@ export default function SponsorsPanel() {
       logoUrl: form.logoUrl || null,
     };
     try {
+      if (form.tier === CUSTOM_TIER_SENTINEL && user?.role === "SUPER_ADMIN" && form.customTier.trim()) {
+        try {
+          await api.post("/superadmin/sponsor-tiers", { label: form.customTier.trim() });
+        } catch {
+          // Section may already exist
+        }
+      }
       if (editingId) {
         await api.put(`/admin/sponsors/${editingId}`, payload);
         toast.success("Sponsor / Community Partner updated.");
@@ -184,6 +191,7 @@ export default function SponsorsPanel() {
     setForm({
       name: item.name || "",
       tier: item.tier || "GOLD",
+      customTier: "",
       websiteUrl: item.websiteUrl || item.website_url || item.url || "",
       logoUrl: item.logoUrl || item.logo_url || item.logo || "",
     });
@@ -213,7 +221,11 @@ export default function SponsorsPanel() {
     }
   };
 
-  const tierLabel = resolvedTier ? formatTierLabel(resolvedTier) : "Custom Sponsor";
+  const matchedTierObj = baseTiers.find((t) => String(t.key || "").toUpperCase() === resolvedTier);
+  const tierLabel =
+    form.tier === CUSTOM_TIER_SENTINEL && form.customTier.trim()
+      ? form.customTier.trim()
+      : matchedTierObj?.label || (resolvedTier ? formatTierLabel(resolvedTier) : "Custom Sponsor");
 
   return (
     <div className="space-y-6">
@@ -346,27 +358,36 @@ export default function SponsorsPanel() {
           </div>
         </form>
 
-        {/* Live Sponsor Plaque Preview using actual SponsorCard */}
+        {/* Live Sponsor Plaque Preview matching the real landing page card */}
         {showCardPreview && (
           <div className="flex flex-col rounded-sm border border-tape/25 bg-board p-5">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 font-display text-xs uppercase tracking-wider text-tape">
                 <Eye className="size-3.5" /> Live Sponsor Plaque
               </span>
-              <span className="text-[11px] text-muted">{tierLabel}</span>
+              <span className="text-right text-[11px] text-muted">{tierLabel}</span>
             </div>
-            <div className="flex flex-1 items-center justify-center rounded-sm bg-ink/70 py-6">
-              <SponsorCard
-                sponsor={{
-                  name: form.name.trim() || "Sponsor Name",
-                  tier: tierLabel,
-                  logo: form.logoUrl || "",
-                  url: "",
-                }}
-                exhibit={items.length + 1}
-                size={form.tier === "GOLD" ? "lg" : "md"}
-                tilt={-1.5}
-              />
+            <div className="flex flex-1 items-center justify-center rounded-sm bg-ink/70 p-5">
+              {resolvedTier === "COMMUNITY_PARTNER" ? (
+                <CommunityPartnerCard
+                  preview
+                  partner={{
+                    name: form.name.trim() || "Partner Organization",
+                    logoUrl: form.logoUrl || "",
+                    websiteUrl: form.websiteUrl.trim() || "",
+                  }}
+                />
+              ) : (
+                <MetallicPlateCard
+                  preview
+                  sponsor={{
+                    name: form.name.trim() || "Sponsor Name",
+                    logoUrl: form.logoUrl || "",
+                    websiteUrl: form.websiteUrl.trim() || "",
+                  }}
+                  tier={getTierStyle(resolvedTier, tierLabel)}
+                />
+              )}
             </div>
           </div>
         )}
@@ -382,7 +403,10 @@ export default function SponsorsPanel() {
             >
               <div>
                 <span className="font-display text-[10px] uppercase tracking-wider text-tape">
-                  {s.tier === "COMMUNITY_PARTNER" ? "Community Partner (Org / Institution)" : formatTierLabel(s.tier)}
+                  {s.tier === "COMMUNITY_PARTNER"
+                    ? "Community Partner (Org / Institution)"
+                    : baseTiers.find((t) => String(t.key || "").toUpperCase() === String(s.tier || "").toUpperCase())?.label ||
+                      formatTierLabel(s.tier)}
                 </span>
                 <p className="text-sm font-medium text-chalk">{s.name}</p>
                 {url ? (

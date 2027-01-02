@@ -23,14 +23,19 @@ export default function SponsorTierManager({ tiers, items, onChange }) {
   const add = () =>
     label.trim() &&
     run(async () => {
-      await api.post("/superadmin/sponsor-tiers", { label: label.trim() });
+      const name = label.trim();
+      await api.post("/superadmin/sponsor-tiers", { label: name });
       setLabel("");
+      toast.success(`Added sponsor section "${name}".`);
     });
 
   const remove = (tier) => {
     const count = items.filter((s) => s.tier === tier.key).length;
     if (window.confirm(`Delete "${tier.label}" and its ${count} sponsor(s)?`)) {
-      run(() => api.delete(`/superadmin/sponsor-tiers/${tier.key}`));
+      run(async () => {
+        await api.delete(`/superadmin/sponsor-tiers/${tier.key}`);
+        toast.success(`Deleted "${tier.label}".`);
+      });
     }
   };
 
@@ -51,12 +56,18 @@ export default function SponsorTierManager({ tiers, items, onChange }) {
         <input
           value={label}
           onChange={(e) => setLabel(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
           maxLength={80}
-          placeholder="New section name"
+          placeholder="New section name (e.g. Research & Innovation Partner)"
           aria-label="New section name"
-          className="rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm"
+          className="min-w-[240px] flex-1 rounded-sm border border-chalk/20 bg-ink px-3 py-2 text-sm text-chalk"
         />
-        <button type="button" disabled={busy} onClick={add} className={buttonClasses("primary", "px-4 py-2 text-xs")}>
+        <button type="button" disabled={busy || !label.trim()} onClick={add} className={buttonClasses("primary", "px-4 py-2 text-xs")}>
           Add section
         </button>
       </div>

@@ -5,6 +5,7 @@ import { AppError } from '../../core/http.js';
 import { formatMaintenancePublic, getMaintenanceState } from '../../core/maintenanceService.js';
 import { getOrSetCache } from '../../core/cache.js';
 import { getSiteLimits } from '../userPortal/userPortalService.js';
+import { DEFAULT_SPONSOR_TIERS, getSponsorTiers } from '../superAdmin/superAdmin.sponsorTiers.js';
 
 const PUBLIC_CMS_TTL_MS = 60_000;
 const PUBLIC_TERMS_TTL_MS = 120_000;
@@ -116,6 +117,7 @@ async function loadPublicBootstrap() {
     maintenanceState,
     swagRows,
     collaboratorRows,
+    sponsorTiers,
   ] = await Promise.all([
     query(
       `SELECT id, name, role, team_group, photo_url, bio,
@@ -157,6 +159,7 @@ async function loadPublicBootstrap() {
        WHERE is_visible = 1
        ORDER BY sort_order ASC, id DESC`
     ).catch(() => []),
+    getSponsorTiers().catch(() => DEFAULT_SPONSOR_TIERS),
   ]);
 
   const rawSettings = settingsRows[0] || null;
@@ -190,13 +193,11 @@ async function loadPublicBootstrap() {
       }
     : null;
 
-  // Group sponsors cleanly into all 4 required tiers
-  const sponsors = {
-    GOLD: [],
-    SILVER: [],
-    BRONZE: [],
-    COMMUNITY_PARTNER: [],
-  };
+  // Group sponsors cleanly into all configured sponsor tiers
+  const sponsors = {};
+  for (const t of sponsorTiers) {
+    if (t?.key) sponsors[t.key] = [];
+  }
 
   for (const row of sponsorRows) {
     const tierKey = String(row.tier || 'COMMUNITY_PARTNER').trim().toUpperCase();
@@ -300,6 +301,7 @@ async function loadPublicBootstrap() {
       sortOrder: row.sort_order,
     })),
     sponsors,
+    sponsorTiers,
     gallery: galleryRows.map((row) => ({
       id: row.id,
       mediaType: row.media_type || (row.youtube_url ? 'VIDEO' : 'PHOTO'),

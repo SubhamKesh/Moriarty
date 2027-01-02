@@ -42,13 +42,29 @@ const METALLIC_TIERS = [
 ];
 
 const CRIMSON_TIER = {
-  plateBg: "linear-gradient(135deg, #3d070b 0%, #8f1d22 50%, #2a0508 100%)",
+  plateBg: "linear-gradient(135deg, #3d070b 0%, #7d171d 50%, #260407 100%)",
   borderColor: "#c8b183",
+  innerBorderColor: "rgba(200, 177, 131, 0.28)",
+  logoStageClass:
+    "bg-[#f6f1e7]/95 ring-1 ring-[#c8b183]/45 shadow-[inset_0_1px_3px_rgba(0,0,0,0.22),0_6px_16px_-6px_rgba(0,0,0,0.65)]",
   textColor: "#f4f1ea",
   subTextColor: "#e5cb85",
   rivetBg: "radial-gradient(circle at 35% 35%, #fff7d6, #7a5512)",
   glow: "hover:shadow-[0_20px_45px_-12px_rgba(193,18,31,0.55)]",
 };
+
+export function getTierStyle(tierKey, tierLabel) {
+  const key = String(tierKey || "").toUpperCase();
+  const metal = METALLIC_TIERS.find((m) => m.key === key);
+  if (metal) return metal;
+  const label = String(tierLabel || key.replace(/_/g, " ") || "Sponsor").trim();
+  return {
+    ...CRIMSON_TIER,
+    key: key || "CUSTOM",
+    title: label,
+    badge: label.toUpperCase(),
+  };
+}
 
 function PlateRivets({ rivetBg }) {
   const cls = "pointer-events-none absolute size-2.5 rounded-full shadow-[inset_0_1px_1px_rgba(255,255,255,0.6),0_1px_2px_rgba(0,0,0,0.6)]";
@@ -62,67 +78,76 @@ function PlateRivets({ rivetBg }) {
   );
 }
 
-function MetallicPlateCard({ sponsor, tier }) {
+export function MetallicPlateCard({ sponsor, tier, preview = false }) {
   const href = sponsor.websiteUrl || sponsor.website_url || sponsor.url || "";
   const logo = sponsor.logoUrl || sponsor.logo_url || sponsor.logo || "";
+  const logoStageCls =
+    tier.logoStageClass ||
+    "bg-white/65 ring-1 ring-black/10 shadow-[inset_0_1px_2px_rgba(255,255,255,0.7),0_4px_12px_-6px_rgba(0,0,0,0.28)]";
 
   const plate = (
     <div
-      className={`group relative flex h-full min-h-[155px] flex-col items-center justify-center overflow-hidden rounded-[3px] px-7 py-6 text-center transition duration-300 hover:-translate-y-1.5 ${tier.glow}`}
+      className={`group relative flex h-full min-h-[188px] flex-col items-center justify-between gap-3 overflow-hidden rounded-[3px] px-7 py-6 text-center transition duration-300 hover:-translate-y-1.5 ${tier.glow}`}
       style={{
         background: tier.plateBg,
         border: `1.5px solid ${tier.borderColor}`,
         boxShadow:
-          "inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -2px 6px rgba(0,0,0,0.45), 0 14px 28px -12px rgba(0,0,0,0.85)",
+          "inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -2px 6px rgba(0,0,0,0.45), 0 14px 28px -12px rgba(0,0,0,0.85)",
       }}
     >
       {/* Inner engraved hairline border */}
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-2 rounded-[2px] border border-black/25"
+        className="pointer-events-none absolute inset-2 rounded-[2px] border"
+        style={{ borderColor: tier.innerBorderColor || "rgba(0, 0, 0, 0.22)" }}
       />
       {/* Metallic diagonal sheen on hover */}
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-0 -translate-x-full bg-[linear-gradient(115deg,transparent_25%,rgba(255,255,255,0.45)_50%,transparent_75%)] transition-transform duration-700 group-hover:translate-x-full"
+        className="pointer-events-none absolute inset-0 -translate-x-full bg-[linear-gradient(115deg,transparent_25%,rgba(255,255,255,0.35)_50%,transparent_75%)] transition-transform duration-700 group-hover:translate-x-full"
       />
       <PlateRivets rivetBg={tier.rivetBg} />
 
       <span
-        className="mb-2 font-display text-[9px] font-bold uppercase tracking-[0.28em] opacity-80"
+        className="relative z-10 px-3 font-display text-[10px] font-bold uppercase leading-snug tracking-[0.22em] opacity-90"
         style={{ color: tier.subTextColor }}
       >
         {tier.badge}
       </span>
 
       {logo ? (
-        <img
-          src={logo}
-          alt={sponsor.name}
-          loading="lazy"
-          className="relative z-10 h-14 w-auto max-w-[165px] object-contain drop-shadow-[0_1px_1px_rgba(255,255,255,0.4)]"
-        />
+        <div
+          className={`relative z-10 flex h-20 w-full max-w-[210px] items-center justify-center rounded-[3px] px-4 py-2.5 ${logoStageCls}`}
+        >
+          <img
+            src={logo}
+            alt={sponsor.name}
+            loading="lazy"
+            className="max-h-14 max-w-full object-contain"
+          />
+        </div>
       ) : (
         <span
-          className="relative z-10 font-serif text-xl font-bold tracking-wide"
-          style={{ color: tier.textColor, textShadow: "0 1px 0 rgba(255,255,255,0.45)" }}
+          className="relative z-10 my-2 font-serif text-xl font-bold tracking-wide"
+          style={{ color: tier.textColor }}
         >
           {sponsor.name}
         </span>
       )}
 
       <div
-        className="relative z-10 mt-2.5 flex items-center gap-1.5 font-display text-xs font-semibold tracking-wider"
+        className="relative z-10 flex items-center justify-center gap-1.5 font-display text-xs font-semibold tracking-wider"
         style={{ color: tier.textColor }}
       >
         <span>{sponsor.name}</span>
-        {href && <ExternalLink className="size-3.5 opacity-80" aria-hidden="true" />}
+        {href && <ExternalLink className="size-3.5 shrink-0 opacity-80" aria-hidden="true" />}
       </div>
     </div>
   );
 
-  const wrapperCls =
-    "w-[78vw] max-w-[290px] shrink-0 snap-center sm:w-auto sm:max-w-none";
+  const wrapperCls = preview
+    ? "w-full max-w-[310px]"
+    : "w-[78vw] max-w-[290px] shrink-0 snap-center sm:w-auto sm:max-w-none";
 
   return href ? (
     <a
@@ -139,36 +164,39 @@ function MetallicPlateCard({ sponsor, tier }) {
   );
 }
 
-function CommunityPartnerCard({ partner }) {
+export function CommunityPartnerCard({ partner, preview = false }) {
   const href = partner.websiteUrl || partner.website_url || partner.url || "";
   const logo = partner.logoUrl || partner.logo_url || partner.logo || "";
 
   const card = (
-    <div className="group relative flex h-full min-h-[145px] flex-col items-center justify-center overflow-hidden rounded-sm border border-[#c8b183]/35 bg-[linear-gradient(160deg,#221215_0%,#140b0d_100%)] px-6 py-6 text-center shadow-[0_14px_30px_-12px_rgba(0,0,0,0.85)] transition duration-300 hover:-translate-y-1.5 hover:border-[#ebd18a]/70">
+    <div className="group relative flex h-full min-h-[172px] flex-col items-center justify-between gap-3 overflow-hidden rounded-sm border border-[#c8b183]/35 bg-[linear-gradient(160deg,#221215_0%,#140b0d_100%)] px-6 py-6 text-center shadow-[0_14px_30px_-12px_rgba(0,0,0,0.85)] transition duration-300 hover:-translate-y-1.5 hover:border-[#ebd18a]/70">
       <span aria-hidden className="absolute left-0 top-0 h-4 w-4 bg-[#c8b183]/80 [clip-path:polygon(0_0,100%_0,0_100%)]" />
       <span aria-hidden className="absolute right-0 top-0 h-4 w-4 bg-[#c8b183]/80 [clip-path:polygon(0_0,100%_0,100%_100%)]" />
-      <span className="mb-2 inline-flex items-center gap-1 font-display text-[10px] uppercase tracking-[0.22em] text-[#c8b183]">
+      <span className="inline-flex items-center gap-1 font-display text-[10px] uppercase tracking-[0.22em] text-[#c8b183]">
         <Building2 className="size-3" aria-hidden="true" /> Partner Institution / Org
       </span>
       {logo ? (
-        <img
-          src={logo}
-          alt={partner.name}
-          loading="lazy"
-          className="h-12 w-auto max-w-[155px] object-contain"
-        />
+        <div className="flex h-16 w-full max-w-[190px] items-center justify-center rounded-[3px] bg-[#f6f1e7]/95 px-3.5 py-2 ring-1 ring-[#c8b183]/35">
+          <img
+            src={logo}
+            alt={partner.name}
+            loading="lazy"
+            className="max-h-12 max-w-full object-contain"
+          />
+        </div>
       ) : (
-        <span className="font-serif text-xl text-[#f2e8d5]">{partner.name}</span>
+        <span className="my-2 font-serif text-xl text-[#f2e8d5]">{partner.name}</span>
       )}
-      <div className="mt-2.5 flex items-center gap-1.5 text-sm font-medium text-chalk">
+      <div className="flex items-center justify-center gap-1.5 text-sm font-medium text-chalk">
         <span>{partner.name}</span>
-        {href && <ExternalLink className="size-3.5 text-tape" aria-hidden="true" />}
+        {href && <ExternalLink className="size-3.5 shrink-0 text-tape" aria-hidden="true" />}
       </div>
     </div>
   );
 
-  const wrapperCls =
-    "w-[74vw] max-w-[265px] shrink-0 snap-center sm:w-auto sm:max-w-none";
+  const wrapperCls = preview
+    ? "w-full max-w-[290px]"
+    : "w-[74vw] max-w-[265px] shrink-0 snap-center sm:w-auto sm:max-w-none";
 
   return href ? (
     <a

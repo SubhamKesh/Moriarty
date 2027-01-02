@@ -83,6 +83,11 @@ import {
   handleGetContactLogs,
   handleSendContactEmail,
 } from './superAdmin.contact.js';
+import {
+  handleCreateSponsorTier,
+  handleDeleteSponsorTier,
+  handleListSponsorTiers,
+} from './superAdmin.sponsorTiers.js';
 
 const sa = requireRole('SUPER_ADMIN');
 
@@ -174,4 +179,9 @@ export function registerSuperAdminModule(router) {
   router.get('/api/v1/superadmin/contact/directory', requireAuth, sa, handleGetContactDirectory);
   router.get('/api/v1/superadmin/contact/logs', requireAuth, sa, handleGetContactLogs);
   router.post('/api/v1/superadmin/contact/send', requireAuth, requireCsrf, sa, handleSendContactEmail);
+
+  // 9. Modular Sponsor Sections (Tiers)
+  router.get('/api/v1/superadmin/sponsor-tiers', requireAuth, sa, handleListSponsorTiers);
+  router.post('/api/v1/superadmin/sponsor-tiers', requireAuth, requireCsrf, sa, withInvalidation(handleCreateSponsorTier, invalidatePublicCmsCache));
+  router.delete('/api/v1/superadmin/sponsor-tiers/:key', requireAuth, requireCsrf, sa, withInvalidation(handleDeleteSponsorTier, invalidatePublicCmsCache));
 }

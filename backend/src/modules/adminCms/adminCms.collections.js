@@ -26,7 +26,14 @@ const VALID_PRIORITIES = new Set(['NORMAL', 'IMPORTANT', 'URGENT']);
 const VALID_THEME_TRACKS = new Set(['HARDWARE', 'SOFTWARE', 'BOTH']);
 const VALID_SCENE_KEYS = new Set(['ai', 'cyber', 'chain', 'robot', 'fin', 'earth']);
 const VALID_TIMELINE_KINDS = new Set(['parchment', 'gazette', 'envelope', 'polaroid', 'telegram', 'certificate']);
-const VALID_SPONSOR_TIERS = new Set(['GOLD', 'SILVER', 'BRONZE', 'COMMUNITY_PARTNER']);
+function normalizeSponsorTier(raw) {
+  return String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 64);
+}
 const VALID_PRIZE_MODES = new Set(['SINGLE_SUMMARY', 'SPLIT_RANKED']);
 const VALID_GALLERY_TYPES = new Set(['PHOTO', 'VIDEO']);
 
@@ -720,9 +727,9 @@ export const sponsorsHandlers = {
   },
   create: async (req, res) => {
     const b = await readJsonBody(req);
-    const tier = (b.tier || '').toUpperCase();
-    if (!VALID_SPONSOR_TIERS.has(tier)) {
-      throw new AppError('VALIDATION_ERROR', 'tier must be GOLD, SILVER, BRONZE, or COMMUNITY_PARTNER.', 400);
+    const tier = normalizeSponsorTier(b.tier);
+    if (!tier || tier.length < 2) {
+      throw new AppError('VALIDATION_ERROR', 'A valid sponsor tier or section is required.', 400);
     }
     if (!b.name?.trim()) throw new AppError('VALIDATION_ERROR', 'name is required.', 400);
 
@@ -747,8 +754,8 @@ export const sponsorsHandlers = {
     if (!existing.length) throw new AppError('NOT_FOUND', 'Sponsor not found.', 404);
     const prev = existing[0];
 
-    const tier = b.tier ? b.tier.toUpperCase() : prev.tier;
-    if (!VALID_SPONSOR_TIERS.has(tier)) throw new AppError('VALIDATION_ERROR', 'Invalid sponsor tier.', 400);
+    const tier = b.tier ? normalizeSponsorTier(b.tier) : prev.tier;
+    if (!tier || tier.length < 2) throw new AppError('VALIDATION_ERROR', 'Invalid sponsor tier.', 400);
 
     await withTransaction(async (conn) => {
       await conn.execute(

@@ -46,19 +46,19 @@ function SponsorCard({
     className="pointer-events-none absolute inset-2 border border-[#c8b183]/25"
   />
 
-        {sponsor.logo ? <span className="rounded-sm bg-[#ece3d6] px-4 py-2.5 shadow-inner">
+        {sponsor.logo ? <span className="mb-5 flex h-20 w-full max-w-[12.5rem] items-center justify-center rounded-sm bg-[#f6f1e7] px-4 py-2.5 shadow-inner ring-1 ring-[#c8b183]/35">
             <img
     src={sponsor.logo}
     alt={sponsor.name}
-    className={`${size === "lg" ? "max-h-14" : "max-h-10"} max-w-[10rem] object-contain grayscale transition duration-300 group-hover:grayscale-0`}
+    className={`${size === "lg" ? "max-h-14" : "max-h-12"} max-w-full object-contain transition duration-300`}
     loading="lazy"
     draggable={false}
   />
-          </span> : <span className="font-serif text-2xl leading-tight text-[#ece3d6] text-center">
+          </span> : <span className="mb-5 font-serif text-2xl leading-tight text-[#ece3d6] text-center">
             {sponsor.name}
           </span>}
 
-        {footer && <span className="absolute bottom-3.5 left-0 right-0 text-center font-display text-[10px] uppercase tracking-[0.22em] text-[#c8b183]/80">
+        {footer && <span className="absolute bottom-3 left-3 right-3 text-center font-display text-[9px] uppercase leading-tight tracking-[0.18em] text-[#c8b183]/85">
             {footer}
           </span>}
       </div>
